@@ -1,0 +1,77 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="module">
+import * as THREE from './node_modules/three/build/three.module.js';
+const P = new URLSearchParams(location.search);
+const theme = P.get('theme') || 'night', W = +(P.get('w')||1600), H = +(P.get('h')||1000);
+const TH = {
+ night: { bg:0x070b14, ground:0x161b27, road:0x2b3243, line:0x8090b0, bldA:0x3a4459, bldB:0x444f68, roof:0x55627e, water:0x123a5e, sun:0x9fbaff, sunI:1.1, hemiS:0x6a7fa8, hemiG:0x0a0e18, hemiI:1.1, neon:true, rail:0x3c4a6a, tree:0x173826, fog:0x070b14 },
+ dusk:  { bg:0x2a1d2c, ground:0x4a4250, road:0x5d5462, line:0xd8c0a8, bldA:0x8a7c86, bldB:0x9a8a90, roof:0xb09a98, water:0x3d5f80, sun:0xffb070, sunI:2.0, hemiS:0xffc0a0, hemiG:0x2a2040, hemiI:0.9, neon:true, rail:0x6a5a6a, tree:0x3a4a30, fog:0x2a1a2a },
+ day:   { bg:0xa9c4dd, ground:0x9aa3ae, road:0x6f7782, line:0xe9edf2, bldA:0xc9ced6, bldB:0xb4bcc8, roof:0xdde2e8, water:0x4f86b8, sun:0xffffff, sunI:2.2, hemiS:0xdfeaff, hemiG:0x6a6a60, hemiI:0.9, neon:false, rail:0x8a929e, tree:0x4f7d45, fog:0xa9c4dd },
+}[theme];
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = theme==='night'?1.35:1.0;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(TH.bg); scene.fog = new THREE.Fog(TH.fog, 380, 700);
+const cam = new THREE.PerspectiveCamera(38, W/H, 1, 2000); cam.position.set(10, 390, 200); cam.lookAt(10, 0, -4);
+scene.add(new THREE.HemisphereLight(TH.hemiS, TH.hemiG, TH.hemiI));
+const sun = new THREE.DirectionalLight(TH.sun, TH.sunI); sun.position.set(theme==='dusk'?-240:-120, theme==='dusk'?190:260, 60); sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096); const sc = sun.shadow.camera; sc.left=-260; sc.right=260; sc.top=200; sc.bottom=-200; sc.far=900; sun.shadow.bias=-0.0006; scene.add(sun);
+const M = (c, o={}) => new THREE.MeshStandardMaterial(Object.assign({ color:c, roughness:0.85, metalness:0.05 }, o));
+const box = (w,h,d,mat,x,y,z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat); m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m; };
+// ground
+const g = new THREE.Mesh(new THREE.PlaneGeometry(900, 700), M(TH.ground)); g.rotation.x = -Math.PI/2; g.receiveShadow = true; scene.add(g);
+// river along the south
+const river = new THREE.Mesh(new THREE.PlaneGeometry(900, 26), M(TH.water, { roughness:0.25, metalness:0.3 })); river.rotation.x=-Math.PI/2; river.position.set(0,0.15,118); scene.add(river);
+box(900, 1.2, 3, M(TH.road), 0, 0.6, 104); box(900, 1.2, 3, M(TH.road), 0, 0.6, 132);
+// roads: grid with a wide main avenue (x = 10)
+const roadMat = M(TH.road), lineMat = M(TH.line, { emissive: theme==='night'?0x223050:0x000000 });
+const xs = [-170,-110,-50,10,70,130,190], zs = [-140,-85,-30,25,75], zb = zs.concat([106]);
+xs.forEach(x => { const w = x===10?18:9; const r = new THREE.Mesh(new THREE.PlaneGeometry(w, 260), roadMat); r.rotation.x=-Math.PI/2; r.position.set(x,0.2,-30); r.receiveShadow=true; scene.add(r); });
+zs.forEach(z => { const r = new THREE.Mesh(new THREE.PlaneGeometry(420, z===25?12:8), roadMat); r.rotation.x=-Math.PI/2; r.position.set(10,0.21,z); r.receiveShadow=true; scene.add(r); });
+// avenue center dashes + crosswalks
+for (let z=-150; z<95; z+=9) { const d = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 4), lineMat); d.rotation.x=-Math.PI/2; d.position.set(10,0.3,z); scene.add(d); }
+// bridge over the river on the avenue
+box(20, 2, 34, M(TH.rail), 10, 1, 118);
+// blocks with buildings
+const neonCols = [0x5cc8ff, 0xff8a65, 0xffc857, 0xb39dff, 0xff5c8a, 0x7fd99a];
+for (let i=0;i<xs.length-1;i++) for (let j=0;j<zb.length-1;j++) {
+  const x0 = xs[i] + (xs[i]===10?9:4.5) + 2, x1 = xs[i+1] - (xs[i+1]===10?9:4.5) - 2;
+  const z0 = zb[j] + 6, z1 = zb[j+1] - (j===zb.length-2 ? 3 : 6);
+  // plaza block (station square)
+  if (i===2 && j===1) { const p = new THREE.Mesh(new THREE.PlaneGeometry(x1-x0, z1-z0), M(theme==='day'?0xbfb7a6:0x1f2a3e)); p.rotation.x=-Math.PI/2; p.position.set((x0+x1)/2,0.25,(z0+z1)/2); p.receiveShadow=true; scene.add(p);
+    for (let k=0;k<7;k++){ const t=new THREE.Mesh(new THREE.SphereGeometry(2.6,10,8), M(TH.tree)); t.position.set(x0+5+rnd()*(x1-x0-10),3,z0+5+rnd()*(z1-z0-10)); t.castShadow=true; scene.add(t);} continue; }
+  let x = x0;
+  while (x < x1 - 4) {
+    const bw = Math.min(6 + rnd()*14, x1 - x); let z = z0;
+    while (z < z1 - 4) {
+      const bd = Math.min(7 + rnd()*14, z1 - z);
+      const near = Math.abs((x + bw/2) - 10) < 40; const h = (near ? 14 : 6) + rnd() * (near ? 34 : 18);
+      const mat = M(rnd()>0.5?TH.bldA:TH.bldB);
+      box(bw-1.2, h, bd-1.2, mat, x+bw/2, h/2, z+bd/2);
+      box(bw-2.4, 0.8, bd-2.4, M(rnd()>0.8 ? (theme==='day'?0x8fa7bf:0x55689a) : TH.roof), x+bw/2, h+0.4, z+bd/2);
+      if (rnd() > 0.55) box(2+rnd()*2, 2+rnd()*2, 2+rnd()*2, M(TH.roof), x+bw/2+(rnd()-0.5)*(bw-5), h+1.5, z+bd/2+(rnd()-0.5)*(bd-5));
+      if (TH.neon && near && rnd() > 0.35) { const c = neonCols[Math.floor(rnd()*neonCols.length)];
+        const sign = new THREE.Mesh(new THREE.BoxGeometry(0.6, Math.min(h*0.6, 3+rnd()*10), 2.4), new THREE.MeshStandardMaterial({ color:c, emissive:c, emissiveIntensity: theme==='night'?2.2:1.2 }));
+        const side = (x+bw/2) < 10 ? 1 : -1; sign.position.set(x+bw/2 + side*(bw/2-0.3), h*0.55, z+bd/2); scene.add(sign);
+        const pl = new THREE.PointLight(c, theme==='night'?140:40, 34, 2); pl.position.set(x+bw/2 + side*(bw/2+2), h*0.45, z+bd/2); scene.add(pl); }
+      z += bd;
+    }
+    x += bw;
+  }
+}
+// elevated rail: E-W line at z = -30 (+ N-S line at x = -50) on pillars, with station box
+const railMat = M(TH.rail, { roughness:0.6 });
+box(440, 2.2, 7, railMat, 10, 11, -30); box(7, 2.2, 260, railMat, -50, 13.5, -30);
+for (let x=-200; x<=220; x+=18) box(1.6, 11, 1.6, railMat, x, 5.5, -30);
+for (let z=-150; z<=95; z+=18) box(1.6, 13.5, 1.6, railMat, -50, 6.75, z);
+box(46, 6, 14, M(theme==='day'?0xe8e1d4:0x2d3d62), -50, 17, -30); // station
+// trains
+box(60, 3, 4.5, M(theme==='day'?0xf3f3f3:0xcfd8e6, { emissive: theme==='night'?0x2a3a55:0 }), 80, 13.6, -30);
+box(4.5, 3, 50, M(theme==='day'?0xe8f0d8:0xcfe0c0, { emissive: theme==='night'?0x223a22:0 }), -50, 16.1, 40);
+// street lights at night
+if (theme==='night') for (let z=-140; z<95; z+=30) { const l = new THREE.PointLight(0xffd9a0, 40, 30, 2); l.position.set(10, 6, z); scene.add(l); }
+renderer.render(scene, cam);
+window.DONE = true;
+</script></body></html>

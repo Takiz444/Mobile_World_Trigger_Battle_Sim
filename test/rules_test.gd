@@ -747,8 +747,8 @@ func _test_squad_validation() -> void:
 
 	var units := TriggerLibrary.sample_units()
 	_check(Talents.squad_total(units) == Talents.POINTS, "default squad spends the whole talent pool")
-	_check(units.size() == 3 and units[0].unit_name == "Assassin" and units[1].unit_name == "Sniper"
-		and units[2].unit_name == "Scout", "three playable characters")
+	_check(units.size() == 3 and units[0].unit_name == "Unit 1" and units[1].unit_name == "Unit 2"
+		and units[2].unit_name == "Unit 3", "three characters, default names Unit 1-3")
 	var u := UnitData.new()
 	Talents.set_points(u, "stamina", 2)
 	Talents.set_points(u, "hp", 1)

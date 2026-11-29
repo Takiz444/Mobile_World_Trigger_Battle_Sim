@@ -1,0 +1,127 @@
+class_name MatchFoundOverlay
+extends Control
+## The beat between the menu and the battle: "MATCH FOUND" slams in, your
+## squad slides in from the left and the (hidden) enemy squad from the
+## right around a VS, and a deploy bar fills. Emits `finished` (~1.9 s).
+## Enemy loadouts stay hidden: that's what the fog of war is for.
+
+signal finished
+
+const HOLD_SEC := 1.35
+
+var _bar_fill: Panel
+
+
+func _init() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+## `info`: {mode, opponent, note, rank?}.
+func play(info: Dictionary, units: Array[UnitData]) -> void:
+	add_child(BaseFx.backdrop())
+	var flash := ColorRect.new()
+	flash.color = Color(UiTheme.ACCENT, 0.0)
+	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(flash)
+
+	var col := UiKit.vbox(18)
+	col.set_anchors_preset(Control.PRESET_FULL_RECT)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.offset_left = 60
+	col.offset_right = -60
+	add_child(col)
+	var cap := UiTheme.caption(str(info.get("mode", "")), UiTheme.TEXT_DIM, 16)
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(cap)
+	var title := UiTheme.display_label("MATCH FOUND", 78, UiTheme.ACCENT, 8)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+
+	var sides := UiKit.hbox(28)
+	sides.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(sides)
+	var mine := _side("YOU", units, false)
+	sides.add_child(mine)
+	var vs := UiTheme.display_label("VS", 54, UiTheme.TEXT_DIM, 4)
+	vs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sides.add_child(vs)
+	var theirs := _side(str(info.get("opponent", "Opponent")).to_upper(), units, true)
+	sides.add_child(theirs)
+
+	var note := UiTheme.label("%s  ·  Deploying to Tokyo…" % str(info.get("note", "")), 15, UiTheme.TEXT_DIM)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(note)
+	var bar_box := CenterContainer.new()
+	col.add_child(bar_box)
+	var bar := Panel.new()
+	bar.custom_minimum_size = Vector2(420, 6)
+	bar.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.LINE, Color(0, 0, 0, 0), 3, 0))
+	bar_box.add_child(bar)
+	_bar_fill = Panel.new()
+	_bar_fill.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.ACCENT, Color(0, 0, 0, 0), 3, 0))
+	_bar_fill.size = Vector2(0, 6)
+	bar.add_child(_bar_fill)
+
+	# Choreography (layout first, then animate from offsets).
+	modulate.a = 0.0
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	title.pivot_offset = title.size * 0.5
+	title.scale = Vector2(1.6, 1.6)
+	title.modulate.a = 0.0
+	vs.pivot_offset = vs.size * 0.5
+	vs.scale = Vector2.ZERO
+	var mx := mine.position.x
+	var tx := theirs.position.x
+	mine.position.x = mx - 140.0
+	theirs.position.x = tx + 140.0
+	mine.modulate.a = 0.0
+	theirs.modulate.a = 0.0
+	note.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(self, "modulate:a", 1.0, 0.15)
+	tw.set_parallel(true)
+	tw.tween_property(title, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(title, "modulate:a", 1.0, 0.18)
+	tw.tween_property(flash, "color:a", 0.18, 0.08)
+	tw.chain().tween_property(flash, "color:a", 0.0, 0.35)
+	tw.tween_property(mine, "position:x", mx, 0.38).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(theirs, "position:x", tx, 0.38).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mine, "modulate:a", 1.0, 0.3)
+	tw.tween_property(theirs, "modulate:a", 1.0, 0.3)
+	tw.chain().tween_property(vs, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(note, "modulate:a", 1.0, 0.25)
+	tw.tween_property(_bar_fill, "size:x", 420.0, HOLD_SEC).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await tw.finished
+	finished.emit()
+
+
+## One team card: three badges with names. Hidden enemies show "?" with
+## dashed rings.
+func _side(heading: String, units: Array[UnitData], hidden: bool) -> Control:
+	var card := UiKit.card(UiTheme.SURFACE, Color(UiTheme.DANGER, 0.5) if hidden else Color(UiTheme.ACCENT, 0.5), 18, 18)
+	card.custom_minimum_size = Vector2(300, 0)
+	var b := UiKit.vbox(10)
+	card.add_child(b)
+	b.add_child(UiTheme.caption(heading, UiTheme.DANGER if hidden else UiTheme.ACCENT))
+	for i in units.size():
+		var row := UiKit.hbox(12)
+		b.add_child(row)
+		if hidden:
+			row.add_child(UiKit.UnitBadge.new("?", UiTheme.DANGER, 40, true))
+			var t := UiKit.vbox(-2)
+			row.add_child(t)
+			t.add_child(UiKit.bold("Enemy %d" % (i + 1), 16))
+			t.add_child(UiTheme.label("Loadout hidden until spotted", 12, UiTheme.TEXT_FAINT))
+		else:
+			var u := units[i]
+			var col := UiTheme.unit_color(u)
+			row.add_child(UiKit.unit_badge(u, 40))
+			var t := UiKit.vbox(-2)
+			row.add_child(t)
+			t.add_child(UiKit.bold(u.unit_name, 16))
+			t.add_child(UiTheme.label("%s · %d HP" % [UiTheme.unit_type_name(u), u.base_trion_hp], 12, col))
+	return card

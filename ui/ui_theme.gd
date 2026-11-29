@@ -23,7 +23,30 @@ const GOOD := Color(0.45, 0.95, 0.6)
 const TOUCH_MIN := 44.0
 const FADE_SEC := 0.18
 
+## Pre-battle screens (the base): deeper surfaces and hairlines.
+const BG_DEEP := Color(0.027, 0.039, 0.07)
+const SURFACE := Color(0.063, 0.09, 0.153, 0.96)
+const SURFACE_HI := Color(0.09, 0.13, 0.22, 0.98)
+const LINE := Color(0.165, 0.227, 0.36)
+const TEXT_FAINT := Color(0.42, 0.48, 0.58)
+
+## Trigger categories. A unit's color is its main category (unit_category),
+## and these never change between screens so a squad always reads the same.
+const CAT_ATTACKER := Color("ff8a65")
+const CAT_SHOOTER := Color("ffc857")
+const CAT_SNIPER := Color("b39dff")
+const CAT_UTILITY := Color("5cc8ff")
+const CAT_NONE := Color("8a96ab")
+const CATEGORIES: Array[String] = ["attacker", "shooter", "sniper", "utility"]
+const CATEGORY_NAMES := { "attacker": "Attacker", "shooter": "Shooter", "sniper": "Sniper",
+	"utility": "Utility", "none": "Utility" }
+## Ranged triggers that reach at least this far are sniper rifles.
+const SNIPER_RANGE := 8.0 * 1.7320508075688772
+
 static var _theme: Theme
+static var _display_font: Font
+static var _bold_font: Font
+static var _icons := {}
 
 
 static func get_theme() -> Theme:
@@ -117,6 +140,195 @@ static func label(text: String, size: int = 16, color: Color = TEXT) -> Label:
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	return l
+
+
+## The display face (Rajdhani Bold) for titles, numbers, and big buttons.
+static func display_font() -> Font:
+	if _display_font == null:
+		_display_font = load("res://ui/fonts/Rajdhani-Bold.ttf") as Font
+		if _display_font == null:
+			_display_font = bold_font()
+	return _display_font
+
+
+## The body face, emboldened (the default font ships one weight).
+static func bold_font() -> Font:
+	if _bold_font == null:
+		var v := FontVariation.new()
+		v.base_font = ThemeDB.fallback_font
+		v.variation_embolden = 0.55
+		_bold_font = v
+	return _bold_font
+
+
+## A label in the display face, optionally letter-spaced (e.g. "BATTLE").
+static func display_label(text: String, size: int, color: Color = TEXT, spacing: int = 0) -> Label:
+	var l := label(text, size, color)
+	var f: Font = display_font()
+	if spacing != 0:
+		var v := FontVariation.new()
+		v.base_font = f
+		v.spacing_glyph = spacing
+		f = v
+	l.add_theme_font_override("font", f)
+	return l
+
+
+## A small caps caption ("ACTIVE SQUAD").
+static func caption(text: String, color: Color = TEXT_DIM, size: int = 13) -> Label:
+	return display_label(text.to_upper(), size, color, 2)
+
+
+## A trigger's category: "attacker", "shooter", "sniper", or "utility".
+static func category_of(card: TriggerCard) -> String:
+	if card == null:
+		return "none"
+	match card.card_type:
+		TriggerCard.CardType.MELEE:
+			return "attacker"
+		TriggerCard.CardType.RANGED:
+			return "sniper" if card.attack_range >= SNIPER_RANGE else "shooter"
+	return "utility"
+
+
+static func category_color(cat: String) -> Color:
+	match cat:
+		"attacker":
+			return CAT_ATTACKER
+		"shooter":
+			return CAT_SHOOTER
+		"sniper":
+			return CAT_SNIPER
+		"utility":
+			return CAT_UTILITY
+	return CAT_NONE
+
+
+## A unit's categories: the one it holds the most triggers of (Utility not
+## counted, since nearly everyone carries a Shield). Ties keep every tied
+## category, and the unit's color is then a mixture of them. Only Utility
+## triggers -> ["utility"]; nothing equipped -> [] (grey).
+## e.g. 2 Shooter + 1 Attacker + 1 Sniper -> ["shooter"];
+##      2 Attacker + 2 Sniper -> ["attacker", "sniper"].
+static func unit_categories(u: UnitData) -> Array[String]:
+	var count := {}
+	var any_utility := false
+	for card in u.main_trigger_slots + u.sub_trigger_slots:
+		if card == null:
+			continue
+		var cat := category_of(card)
+		if cat == "utility":
+			any_utility = true
+			continue
+		count[cat] = int(count.get(cat, 0)) + 1
+	var out: Array[String] = []
+	var best := 0
+	for cat in ["attacker", "shooter", "sniper"]:
+		best = maxi(best, int(count.get(cat, 0)))
+	if best == 0:
+		if any_utility:
+			out.append("utility")
+		return out
+	for cat in ["attacker", "shooter", "sniper"]:
+		if int(count.get(cat, 0)) == best:
+			out.append(cat)
+	return out
+
+
+## The unit's main category, or "mixed" on a tie, "none" when empty.
+static func unit_category(u: UnitData) -> String:
+	var cats := unit_categories(u)
+	if cats.is_empty():
+		return "none"
+	return cats[0] if cats.size() == 1 else "mixed"
+
+
+## The colors of unit_categories (one, or several on a tie).
+static func unit_colors(u: UnitData) -> Array[Color]:
+	var out: Array[Color] = []
+	for cat in unit_categories(u):
+		out.append(category_color(cat))
+	if out.is_empty():
+		out.append(CAT_NONE)
+	return out
+
+
+## One color for the unit: its category color, or an even mixture of the
+## tied categories' colors.
+static func unit_color(u: UnitData) -> Color:
+	return mix_colors(unit_colors(u))
+
+
+static func mix_colors(colors: Array[Color]) -> Color:
+	if colors.is_empty():
+		return CAT_NONE
+	var r := 0.0
+	var g := 0.0
+	var b := 0.0
+	for c in colors:
+		r += c.r
+		g += c.g
+		b += c.b
+	var n := float(colors.size())
+	return Color(r / n, g / n, b / n)
+
+
+## "Shooter", "Attacker / Sniper", or "Empty".
+static func unit_type_name(u: UnitData) -> String:
+	var names: Array[String] = []
+	for cat in unit_categories(u):
+		names.append(CATEGORY_NAMES[cat])
+	return " / ".join(names) if not names.is_empty() else "Empty"
+
+
+## Trion spent per category: {"attacker": 35, ...}.
+static func trion_by_category(u: UnitData) -> Dictionary:
+	var out := { "attacker": 0, "shooter": 0, "sniper": 0, "utility": 0 }
+	for card in u.main_trigger_slots + u.sub_trigger_slots:
+		if card != null:
+			var cat := category_of(card)
+			out[cat] = int(out[cat]) + card.trion_equip_cost
+	return out
+
+
+## Badge text for a unit: "Unit 2" -> "U2", "Kage Raider" -> "KR", "Mira" -> "MI".
+static func initials(unit_name: String) -> String:
+	var parts := unit_name.strip_edges().split(" ", false)
+	if parts.size() >= 2:
+		return (parts[0].left(1) + parts[1].left(1)).to_upper()
+	return unit_name.strip_edges().left(2).to_upper()
+
+
+## The trigger's icon (ui/icons/triggers/<name>.svg), or null.
+static func trigger_icon(card: TriggerCard) -> Texture2D:
+	if card == null:
+		return null
+	return icon("triggers/" + card.card_name.to_lower().replace(" ", "_"))
+
+
+## A white-stroked HUD icon (tint it with modulate / self_modulate).
+static func hud_icon(icon_name: String) -> Texture2D:
+	return icon("hud/" + icon_name)
+
+
+static func icon(path: String) -> Texture2D:
+	if not _icons.has(path):
+		var full := "res://ui/icons/%s.svg" % path
+		_icons[path] = load(full) as Texture2D if ResourceLoader.exists(full) else null
+	return _icons[path]
+
+
+## A filled rounded box (cards, chips, tiles) in one call.
+static func box(fill: Color, edge: Color = Color(0, 0, 0, 0), radius: int = 12, margin: int = 14,
+		edge_width: int = 1) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fill
+	sb.border_color = edge
+	sb.set_border_width_all(edge_width if edge.a > 0.0 else 0)
+	sb.set_corner_radius_all(radius)
+	sb.set_content_margin_all(margin)
+	sb.anti_aliasing = true
+	return sb
 
 
 static func _button_style(fill: Color, edge: Color, edge_width: int = 1) -> StyleBoxFlat:

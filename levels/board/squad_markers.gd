@@ -51,7 +51,7 @@ func set_units(p_units: Array[UnitState]) -> void:
 	_buttons.clear()
 	for i in units.size():
 		var b := Button.new()
-		b.text = units[i].unit_data.unit_name.left(2)
+		b.text = UiTheme.initials(units[i].unit_data.unit_name)   # "Unit 2" -> "U2"
 		b.tooltip_text = units[i].unit_data.unit_name
 		b.custom_minimum_size = Vector2(BADGE, BADGE)
 		b.size = Vector2(BADGE, BADGE)

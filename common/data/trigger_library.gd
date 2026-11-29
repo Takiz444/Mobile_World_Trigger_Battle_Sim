@@ -106,31 +106,42 @@ static func all_cards() -> Array[TriggerCard]:
 	return result
 
 
-## The three playable characters, with default loadouts and a default
-## talent spread that uses the whole pool (Talents.POINTS).
-const ROSTER: Array[String] = ["Assassin", "Sniper", "Scout"]
+## Characters have no fixed roles: every one is a blank Trion body the
+## player names and builds (triggers + talents). The default squad is three
+## starter builds named "Unit 1".."Unit 3", with a talent spread that uses
+## the whole pool (Talents.POINTS).
+const SQUAD_SIZE := 3
+
+## The name a character gets until the player renames it.
+static func default_unit_name(index: int) -> String:
+	return "Unit %d" % (index + 1)
+
+
+## Names of the old fixed roster. Saved squads still using them are renamed
+## to the defaults when loaded (SquadStore.migrate_names).
+const LEGACY_NAMES: Array[String] = ["Assassin", "Sniper", "Scout"]
 
 
 static func sample_units() -> Array[UnitData]:
 	var c := sample_cards()
 	var result: Array[UnitData] = []
-	# Close-range striker: blades, stealth to get close, a jump to engage.
+	# Starter build 1: blades, stealth to get close, a jump to engage.
 	result.append(_make_unit(
-		"Assassin",
+		default_unit_name(0),
 		[c["Kogetsu"], c["Scorpion"], c["Shield"], c["Bagworm"]],
 		[c["Shield"], c["Grasshopper"]],
 		[1, 1, 1]
 	))
-	# Long-range damage from cover and rooftops.
+	# Starter build 2: long-range rifles from cover and rooftops.
 	result.append(_make_unit(
-		"Sniper",
+		default_unit_name(1),
 		[c["Egret"], c["Ibis"], c["Shield"], c["Bagworm"]],
 		[c["Shield"], c["Grasshopper"]],
 		[0, 1, 2]
 	))
-	# Mid-range support: homing shots, wires, and Lead Bullet to pin targets.
+	# Starter build 3: homing shots, wires, and Lead Bullet to pin targets.
 	result.append(_make_unit(
-		"Scout",
+		default_unit_name(2),
 		[c["Asteroid"], c["Hound"], c["Shield"], c["Spider"]],
 		[c["Shield"], c["Lead Bullet"], c["Grasshopper"]],
 		[2, 1, 0]
