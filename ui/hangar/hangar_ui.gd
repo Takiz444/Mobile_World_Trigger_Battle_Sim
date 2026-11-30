@@ -19,6 +19,7 @@ var _main_col: VBoxContainer
 var _sub_col: VBoxContainer
 var _palette: HBoxContainer
 var _start_button: Button
+var _tutorial_btn: Button
 var _server_input: LineEdit
 var _join_input: LineEdit
 var _host_btn: Button
@@ -47,6 +48,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	UiTheme.install(get_tree())
 	MatchSession.test_stage = false
+	MatchSession.tutorial = false
 	if MatchSession.server_url == ServerConfig.DEV_URL or not ServerConfig.allow_custom_server():
 		MatchSession.server_url = ServerConfig.default_url()
 	_conn = GameConnection.new()
@@ -206,13 +208,33 @@ func _build_layout() -> void:
 
 	# Practice vs the computer.
 	var practice := _play_card(cards, "PRACTICE VS AI", "Offline. Try your squad against the computer.")
+	var practice_row := HBoxContainer.new()
+	practice_row.add_theme_constant_override("separation", 8)
+	practice.add_child(practice_row)
 	_start_button = Button.new()
 	_start_button.text = "Play vs AI"
 	_start_button.tooltip_text = "Start a match against the built-in AI (no account needed)"
 	_start_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_start_button.pressed.connect(_on_start_pressed)
 	_style_primary(_start_button)
-	practice.add_child(_start_button)
+	practice_row.add_child(_start_button)
+	var arena_btn := Button.new()
+	arena_btn.text = "Arena (portrait)"
+	arena_btn.tooltip_text = "Fast portrait battle vs AI: draw paths, play cards, plan one agent at a time"
+	arena_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arena_btn.pressed.connect(func() -> void: UiTheme.change_scene(get_tree(), "res://levels/arena/arena.tscn"))
+	_style_outline(arena_btn)
+	practice_row.add_child(arena_btn)
+	_tutorial_btn = Button.new()
+	_tutorial_btn.tooltip_text = "A guided 3-turn battle that teaches the basics (no account needed)"
+	_tutorial_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tutorial_btn.pressed.connect(_on_tutorial_pressed)
+	if SquadStore.is_tutorial_completed():
+		_tutorial_btn.text = "Play Tutorial (Done)"
+	else:
+		_tutorial_btn.text = "Play Tutorial"
+		_style_outline(_tutorial_btn)
+	practice_row.add_child(_tutorial_btn)
 
 	# Ranked matchmaking against other players.
 	var ranked := _play_card(cards, "RANKED ONLINE", "Get matched with a player of your skill.")
@@ -362,6 +384,34 @@ func _style_primary(b: Button, color: Color = UiTheme.ACCENT) -> void:
 	UiTheme.style_primary(b, color)
 
 
+## A secondary call to action: a crisp accent outline with a faint accent
+## fill (used for Play Tutorial until it is completed).
+func _style_outline(b: Button, color: Color = UiTheme.ACCENT) -> void:
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		match state:
+			"hover":
+				sb.bg_color = Color(color.r, color.g, color.b, 0.18)
+			"pressed":
+				sb.bg_color = Color(color.r, color.g, color.b, 0.30)
+			"disabled":
+				sb.bg_color = Color(0, 0, 0, 0)
+			_:
+				sb.bg_color = Color(color.r, color.g, color.b, 0.08)
+		sb.border_color = color if state != "disabled" else UiTheme.TEXT_DIM
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(8)
+		sb.content_margin_left = 16
+		sb.content_margin_right = 16
+		sb.content_margin_top = 10
+		sb.content_margin_bottom = 10
+		b.add_theme_stylebox_override(state, sb)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(c, color)
+	b.add_theme_color_override("font_disabled_color", UiTheme.TEXT_DIM)
+	b.add_theme_font_size_override("font_size", 17)
+
+
 ## Who you'll play as on this server, under the Find Match button.
 func _refresh_ranked_info(account: Dictionary) -> void:
 	if _searching:
@@ -377,7 +427,7 @@ func _refresh_ranked_info(account: Dictionary) -> void:
 
 ## While a search runs, other ways to start a match are locked.
 func _set_play_locked(locked: bool, searching_button: Button) -> void:
-	for b in [_start_button, _host_btn, _host_live, _join_btn, _live_btn, _ranked_btn, _resume_btn]:
+	for b in [_start_button, _tutorial_btn, _host_btn, _host_live, _join_btn, _live_btn, _ranked_btn, _resume_btn]:
 		if b != searching_button:
 			(b as BaseButton).disabled = locked
 	_name_input.editable = not locked and not AccountStore.is_signed_in(AccountStore.load_for(MatchSession.server_url))
@@ -679,6 +729,14 @@ func _on_reset_pressed() -> void:
 func _on_start_pressed() -> void:
 	MatchSession.mode = MatchSession.Mode.LOCAL
 	MatchSession.live = false
+	_start_match_scene()
+
+
+func _on_tutorial_pressed() -> void:
+	MatchSession.mode = MatchSession.Mode.LOCAL
+	MatchSession.live = false
+	MatchSession.test_stage = false
+	MatchSession.tutorial = true
 	_start_match_scene()
 
 
