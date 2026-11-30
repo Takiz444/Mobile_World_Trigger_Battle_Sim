@@ -1,0 +1,71 @@
+{
+  "agent1_act_s": 5.41,
+  "agent1_path_s": 2.91,
+  "agent2_act_s": 6.0,
+  "agent2_path_s": 3.53,
+  "agent3_act_s": 5.75,
+  "agent3_path_s": 2.96,
+  "drag_route_points_0": 22,
+  "drag_route_points_1": 22,
+  "drag_route_points_2": 22,
+  "failures": 0,
+  "hp_after_turn1": [
+    [
+      "T0.Assassin",
+      43,
+      false
+    ],
+    [
+      "T0.Sniper",
+      35,
+      false
+    ],
+    [
+      "T0.Scout",
+      41,
+      false
+    ],
+    [
+      "T1.Assassin",
+      38,
+      false
+    ],
+    [
+      "T1.Sniper",
+      45,
+      false
+    ],
+    [
+      "T1.Scout",
+      45,
+      false
+    ]
+  ],
+  "logical": [
+    390.0,
+    847.0
+  ],
+  "open_share": 0.67,
+  "resolve_ms": 4575,
+  "section": [
+    "shimokitazawa",
+    135,
+    120,
+    30,
+    30
+  ],
+  "shots": [
+    "01_turn_start.png",
+    "02_drawing_path.png",
+    "03_card_dragged.png",
+    "04_auto_next.png",
+    "05_resolving.png",
+    "06_resolving_late.png",
+    "07_turn2.png"
+  ],
+  "time_scale_after_resolve": 1.0,
+  "window": [
+    460,
+    1000
+  ]
+}

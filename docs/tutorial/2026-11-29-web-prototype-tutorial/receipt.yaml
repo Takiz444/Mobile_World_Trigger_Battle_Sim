@@ -1,0 +1,98 @@
+outcome: IMPLEMENTED_AND_EXECUTED
+highest_evidenced_stage: Executed (headless Chromium via agent-browser at 390x844; not a real phone, not operator-accepted)
+date: 2026-11-29
+target_identity: prototype/ (Vite + React), route http://127.0.0.1:5173/#tutorial, district shibuya
+starting_branch: main
+starting_head: bda0483 (prototype/ untracked; nothing committed)
+method: ponytail plugin v5.3.3 rules (smallest complete change; reuse BattleScreen/engine; one self-check)
+canonical_script_owner: levels/tutorial/tutorial_director.gd (web copy mirrors its 13-step, 3-turn script)
+owned_paths:
+  - prototype/src/game/tutorialScript.ts            # new: 1v1 setup, scripted Training Bot, step gate, guide rings
+  - prototype/src/game/tutorialScript.check.ts      # new: engine self-check
+  - prototype/src/game/TutorialGame.tsx             # new: tutorial host + prompt panel
+  - prototype/src/main.tsx                          # #tutorial hash route, 430px phone frame
+  - prototype/src/App.tsx                           # "Play Tutorial" link in annotator header
+  - prototype/src/game/BattleScreen.tsx             # optional planBots/canExecute/guide/renderOverlay/deckIds props
+  - prototype/src/game/TokyoBattleCanvas.tsx        # optional guide ring
+  - prototype/src/components/ActionDeck.tsx         # optional deckIds override
+checks:
+  - cmd: cd prototype && npx tsc -b --pretty false
+    result: exit 0 (also exit 0 before edits)
+  - cmd: cd prototype && bun src/game/tutorialScript.check.ts
+    result: "PASS. T2: BOT Asteroid 14 dmg into Full Guard (ATK 96 HP); ATK Asteroid 31 dmg (BOT 29 HP). T3: BOT bails out after 34 dmg Kogetsu at 1.8s. Bot in sight after T1."
+  - cmd: cd prototype && npx vite build --outDir <scratch>
+    result: built; pre-existing >500 kB chunk warning
+  - cmd: agent-browser 390x844 full playthrough (screenshots 01-07 in this folder)
+    result: "step badges 1>2>3>4>7>8>9>10>12>COMPLETE; panel 'BOT OUT · YOU 96'; Replay resets to step 1 (60/110); Exit returns to annotator; 0 console error/warn lines"
+input_notes:
+  - Card and Execute taps used agent-browser click (real CDP input).
+  - Turn-1 ring tap used agent-browser click on the canvas center (world 0,0 = ring center).
+  - Turn-3 near-bot tap used DOM PointerEvent dispatch on the canvas; agent-browser mouse down/up produced no pointer events.
+defects_found_and_fixed_during_run:
+  - Original positions put buildings between spot and bot (both Asteroids "blocked by building"); found by self-check.
+  - After turn 1 the bot was outside the 45-degree sight cone and drew as radar '?'; fixed with a straight start->spot->bot street; self-check asserts sight.
+  - Shield card sat off-screen (x 371-437 of 390) in the 6-card hand; tutorial hand reduced to Move/Shield/Asteroid/Kogetsu.
+screenshots_sha256_prefix:
+  01_briefing.png: 38801c2a7b55dbd6
+  02_t1_guide_ring.png: f2f5dbfb33df87d8
+  03_t2_bot_in_sight.png: 6036c22ec888d1d8
+  04_t2_resolving_shield_then_asteroid.png: 4b9fa30099dd06b2
+  05_t3_melee_ring.png: 23d7559f17c75c09
+  06_t3_parallel_move_kogetsu.png: 550dd10f96308b2f
+  07_complete.png: f16bcb490f368f20
+end_to_end_pass:  # second pass after operator: "do not commit until UI UX prototype is complete end to end"
+  commit_state: nothing committed; HEAD bda0483
+  route: http://127.0.0.1:5173/#play (annotator header "Play Prototype"; #tutorial opens the same shell at the tutorial)
+  added_paths:
+    - prototype/src/game/GameShell.tsx
+    - prototype/src/engine/balance.check.ts
+  changed_paths:
+    - prototype/src/main.tsx
+    - prototype/src/App.tsx
+    - prototype/src/game/WelcomeScreen.tsx
+    - prototype/src/game/TutorialGame.tsx
+    - prototype/src/game/BattleScreen.tsx
+    - prototype/src/components/ActionDeck.tsx
+    - prototype/src/components/PlannedTimeline.tsx
+  checks:
+    - "npx tsc -b: exit 0; vite build: built (pre-existing >500 kB chunk warning)"
+    - "bun src/game/tutorialScript.check.ts: PASS"
+    - "bun src/engine/balance.check.ts: AI-vs-AI over 12 districts x 3 ranks = 20 victory / 15 defeat / 1 draw / 0 ran out; PASS"
+    - "agent-browser 390x844 real clicks: annotator > Play Prototype > Welcome > Squad (equip Raygust: 95/100 T) > Deploy (Raygust in hand) > 8 Executes > DEFEAT overlay > Rematch (T1, status reset) > Squad (Raygust kept) > Back > Tutorial > Exit > Welcome > Match Replay > annotator"
+    - "tutorial via shell: steps 1..12 > TUTORIAL COMPLETE > Continue to Menu > Welcome"
+    - "console error/warn lines: 0 in every pass"
+  defects_fixed: [UX-206, UX-207, UX-208, UX-209]
+  open: [UX-204, UX-205, UX-210, UX-211, UX-212]
+  screenshots_sha256_prefix:
+    e2e_01_welcome.png: 828460faf96511de
+    e2e_02_squad.png: 43a8832e348b6f83
+    e2e_03_battle.png: 57ae51fb56310f86
+    e2e_04_result.png: 75d0b0236176575b
+open_items_pass:  # operator: "ok do it" for UX-210/211/212/204/205 + untested paths
+  commit_state: nothing committed; HEAD bda0483
+  fixed: [UX-204, UX-205, UX-210, UX-211, UX-212, UX-213, UX-214, UX-215, UX-216]
+  checks:
+    - "npx tsc -b: exit 0; vite build: built"
+    - "bun src/game/tutorialScript.check.ts: PASS (now includes early-Kogetsu whiff -> bot survives -> turn-4 retry gate)"
+    - "bun src/engine/balance.check.ts: 20 victory / 15 defeat / 1 draw / 0 ran out; PASS"
+    - "browser tutorial: T1 > T2 (live HP BOT 29/60 YOU 96 mid-resolve) > T3 early Kogetsu warning > bot survives > RETRY TURN 4 > TUTORIAL COMPLETE > Continue > Welcome 'Tutorial ✓', hash #play"
+    - "browser persistence: Raygust edit survives reload (95/100 T); mid-match reload resumes T3/20, HP ATK45 SHT88 SNP110; finished match reloads to its result"
+    - "browser hand: 'More cards (8 in hand)' chevron scrolls 150/202px; out-of-range tap message; turn-1 log has no wasted player attacks"
+    - "browser hand-played match (scratch play_match.sh: each turn Move + main attack per operator): Shiba/B-Rank DEFEAT T14 with 10 hits 337 dmg 2 KOs; Nihonbashi/B-Rank VICTORY T20 (6 hits, 198 dmg, 1 KO, HP tiebreak, labelled)"
+    - "console error/warn lines: 0"
+  test_tool_notes:
+    - "first hand-played runs reported 0 hits because the scratch clk() returned grep's exit 1 and '|| continue' skipped every operator; fixed in the helper, not the game"
+  screenshots_sha256_prefix:
+    r2_01_t1_ring_zoomed.png: 8eea78032e426dc4
+    r2_02_t2_live_hp.png: 0853ea1b577d23f4
+    r2_03_t3_melee_ring_zoomed.png: 1a28f43bbb2c3f00
+    r2_04_t3_early_kogetsu_warning.png: 6d32b4aea7f749e4
+    r2_05_retry_turn.png: d03d7bd3deff2028
+    r2_06_retry_complete.png: f365ad6d8b0ab1a0
+    r2_07_hand_overflow_cue.png: 5c2cf7e852eb043d
+    r2_08_out_of_range_hint.png: 1917fadc660351e3
+    r2_09_hand_played_result.png: 21d87338460b94f0
+  open: [UX-217 late-game stalemate, UX-218 real phone]
+not_verified:
+  - real touch device / iOS Safari (no simulator runtime or Appium installed; paired iPhone 15 needs the operator)
+  - a knockout (non-tiebreak) victory played through the battle UI

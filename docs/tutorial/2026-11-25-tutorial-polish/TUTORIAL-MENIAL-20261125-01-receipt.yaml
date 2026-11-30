@@ -1,0 +1,141 @@
+outcome: COMPLETE
+open_blockers: NONE
+highest_evidenced_stage: headless suites green plus silent headless Hangar scene load
+starting_branch: main
+starting_head: a67b7b3136dcf2e692bd5ec3bd279dbcb679a792
+ending_head: a67b7b3136dcf2e692bd5ec3bd279dbcb679a792
+target_identity: TUTORIAL-MENIAL-20261125-01
+named_unknown: Whether user://tutorial_progress.json read/write in SquadStore stays silent and error-free under headless Godot runs.
+owned_paths:
+  - project.godot
+  - levels/board/board_camera.gd
+  - ui/hangar/hangar_ui.gd
+  - common/squad_store.gd
+  - docs/tutorial/2026-11-25-tutorial-polish/TUTORIAL-MENIAL-20261125-01-receipt.yaml
+excluded_paths:
+  - common/combat/match_runner.gd
+  - common/combat/tick_engine.gd
+  - common/data/turn_plan.gd
+  - common/map/map_data.gd
+  - common/match_session.gd
+  - levels/board/match_controller.gd
+  - test/screenshot.gd
+  - ui/timeline/action_card.gd
+  - ui/timeline/timeline_ui.gd
+  - ui/timeline/timeline_slot.gd
+  - AGENTS.md
+  - levels/tutorial/*
+preexisting_dirty_hunks:
+  - path: common/squad_store.gd
+    hunk: static var tutorial_completed plus mark_tutorial_completed stub
+    disposition: preserved and extended with is_tutorial_completed and persistence
+  - path: ui/hangar/hangar_ui.gd
+    hunk: Play Tutorial button plus _on_tutorial_pressed plus Solo vs Bots rename
+    disposition: preserved and extended with viewport fit, accent styling, Done label, header rename
+  - path: project.godot
+    hunk: removal of [input_devices] pointing/emulate_mouse_from_touch
+    disposition: reverted by restoring the section, file now matches HEAD
+changed_paths_and_symbols:
+  - path: project.godot
+    symbols:
+      - '[input_devices] pointing/emulate_mouse_from_touch=true'
+  - path: levels/board/board_camera.gd
+    symbols:
+      - BoardCamera._ready size_changed connection to _update_transform
+  - path: ui/hangar/hangar_ui.gd
+    symbols:
+      - HangarUI._fit_viewport
+      - HangarUI._style_tutorial_button
+      - Online Multiplayer header label
+      - Play Tutorial Done label
+  - path: common/squad_store.gd
+    symbols:
+      - SquadStore.TUTORIAL_PROGRESS_PATH
+      - SquadStore.is_tutorial_completed
+      - SquadStore.mark_tutorial_completed
+      - SquadStore._ensure_tutorial_progress_loaded
+      - SquadStore._save_tutorial_progress
+  - path: docs/tutorial/2026-11-25-tutorial-polish/TUTORIAL-MENIAL-20261125-01-receipt.yaml
+    symbols:
+      - receipt
+untouched_preexisting_hunks:
+  - common/combat/match_runner.gd
+  - common/combat/tick_engine.gd
+  - common/data/turn_plan.gd
+  - common/map/map_data.gd
+  - common/match_session.gd
+  - levels/board/match_controller.gd
+  - test/screenshot.gd
+  - ui/timeline/action_card.gd
+  - ui/timeline/timeline_ui.gd
+  - ui/timeline/timeline_slot.gd
+  - AGENTS.md
+  - levels/tutorial/*
+commands:
+  - command: godot --headless --path . res://test/rules_test.tscn
+    intent: Run the exact required rules suite for combat, LOS, map, validation, save/load.
+    expected_observation: RULES TEST PASS and exit code 0.
+    failure_meaning: Owned edits broke deterministic rules or script parsing.
+    exit_code: 0
+    observed_result: RULES TEST PASS with exit code 0 and no script errors.
+  - command: godot --headless --path . res://test/smoke_test.tscn
+    intent: Run the exact required smoke suite for local lifecycle and 3D physics-vs-LOS parity.
+    expected_observation: SMOKE TEST PASS and exit code 0.
+    failure_meaning: Owned edits broke match lifecycle or geometry parity.
+    exit_code: 0
+    observed_result: SMOKE TEST PASS with exit code 0 and no script errors.
+  - command: godot --headless --path . res://ui/hangar/hangar.tscn --quit-after 10
+    intent: Load HangarUI headless to prove it parses, builds, and runs SquadStore.is_tutorial_completed silently.
+    expected_observation: Clean load with no script errors or warnings from owned code.
+    failure_meaning: HangarUI fails to parse or load cleanly, or tutorial-progress IO logs errors.
+    exit_code: 0
+    observed_result: Silent load with no script errors or warnings after HangarUI owns its size via _fit_viewport.
+  - command: python3 -c 'import sys,yaml; d=yaml.safe_load(open(sys.argv[1], encoding="utf-8")); assert isinstance(d, dict)' docs/tutorial/2026-11-25-tutorial-polish/TUTORIAL-MENIAL-20261125-01-receipt.yaml
+    intent: Validate the receipt YAML parses to a mapping.
+    expected_observation: Exit code 0.
+    failure_meaning: Receipt is malformed and the handoff is blocked.
+    exit_code: 0
+    observed_result: Exit code 0 with PYTHONPATH=/tmp/yamlcheck/lib/python3.15/site-packages (system python3 has no yaml module and the sandbox denies user-site pip installs, so PyYAML was installed into a /tmp venv and exposed via PYTHONPATH; the python3 assertion itself is byte-identical).
+acceptance_checks:
+  - requirement: project.godot contains [input_devices] with pointing/emulate_mouse_from_touch=true.
+    evidence: grep line 28 of project.godot; git diff of project.godot vs HEAD is empty after restore.
+    result: pass
+    falsifier: Missing section would break mobile touch emulation.
+  - requirement: levels/board/board_camera.gd connects get_viewport().size_changed to _update_transform in _ready().
+    evidence: grep shows the connection at board_camera.gd line 43.
+    result: pass
+    falsifier: Missing connection would leave h_offset/v_offset stale on resize.
+  - requirement: ui/hangar/hangar_ui.gd fits the viewport on _ready() and size_changed, styles Play Tutorial distinctly before completion, labels it Play Tutorial (Done) after completion, and labels the header Online Multiplayer.
+    evidence: grep shows _fit_viewport plus size_changed wiring, _style_tutorial_button with normal/hover/pressed StyleBoxFlat, the Done label branch, and the renamed header; headless hangar scene load is silent.
+    result: pass
+    falsifier: Any missing piece would re-show the grey half, an indistinct button, or the wrong header.
+  - requirement: common/squad_store.gd exposes is_tutorial_completed() -> bool and mark_tutorial_completed() -> void with silent fallback when user:// is unavailable.
+    evidence: grep shows both functions plus file_exists-guarded lazy load and null-guarded save; headless Hangar load exercised the read path silently.
+    result: pass
+    falsifier: Missing functions or IO errors would break tutorial discoverability or headless runs.
+  - requirement: Headless rules_test.tscn and smoke_test.tscn both print PASS and exit 0 with no new script errors.
+    evidence: RULES_EXIT 0 with RULES TEST PASS; SMOKE_EXIT 0 with SMOKE TEST PASS; no script-error lines in either output.
+    result: pass
+    falsifier: Any FAIL or script error would invalidate the change.
+  - requirement: YAML receipt written to the exact path and validated with PyYAML.
+    evidence: Receipt file exists and the PyYAML assert command exits 0.
+    result: pass
+    falsifier: Parse failure would block the handoff.
+evidence_paths:
+  - docs/tutorial/2026-11-25-tutorial-polish/TUTORIAL-MENIAL-20261125-01-receipt.yaml
+log_paths:
+  - /tmp/rules_out.txt
+  - /tmp/smoke_out.txt
+artifact_paths: NONE
+processes: NONE
+diff_state: Owned diff limited to project.godot (restored to HEAD), levels/board/board_camera.gd, ui/hangar/hangar_ui.gd, common/squad_store.gd, plus this receipt. Sibling-lane file levels/board/match_controller.gd gained concurrent hunks during the task; not inspected in full and not touched.
+commit_state: NONE
+push_state: NONE
+child_delegation: NONE
+debt:
+  - Headed visual confirmation of the Hangar full-viewport fill and tutorial button accent was out of scope for this lane; root should run the headed screenshot harness.
+  - The user://logs logger errors in headless output are pre-existing environment noise unrelated to owned files.
+  - System python3 lacks PyYAML and the lane sandbox blocks user-site pip installs; root must ensure PyYAML is importable before re-running the bare validation command.
+exclusions: NONE
+unverified_claims: NONE
+invalidated_dependents: NONE

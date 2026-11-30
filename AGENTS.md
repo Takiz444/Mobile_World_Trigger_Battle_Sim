@@ -1,0 +1,93 @@
+# AGENTS.md — Trion Tactics (Mobile World Trigger Battle Sim)
+
+Guidance for coding agents and contributors working in this repository.
+
+## Project Identity & Toolchain
+
+- **Game:** *Trion Tactics* — simultaneous-execution, continuous-time (6-second turn) 3v3 tactics game set across 12 real Tokyo districts, inspired by *World Trigger*'s Away Mission Test Battle Simulation Exercise.
+- **Design Doc:** `Project Docs/GDDV1.pdf` (reference map & visuals also in `Project Docs/`).
+- **Engine:** **Godot 4.7.2 stable** (`project.godot` uses `4.7`, CI `.github/workflows/tests.yml`, `.github/workflows/build-ios.yml`, and `deploy/Dockerfile` all pin `4.7.2`).
+- **Renderer:** `Forward Plus` on desktop (`project.godot`), `gl_compatibility` (WebGL 2.0) on Web (`GfxLite` + `ShaderWarmup` adapt materials and spread shader compilation across frames).
+- **Physics:** `Jolt Physics` (`project.godot` `[physics] 3d/physics_engine`).
+- **Entry Scene:** `res://ui/welcome/welcome.tscn` → `res://ui/hangar/hangar.tscn` → `res://levels/board/main.tscn` (plus `res://ui/profile/profile.tscn`).
+- **Server Scene:** `res://server/server.tscn` (headless REST + WebSocket backend written in GDScript).
+
+## Repository Map
+
+All UI and 3D board scenes are built **procedurally in GDScript** from minimal root `.tscn` wrappers (do not expect populated node trees inside `.tscn` files).
+
+| Path | Ownership |
+|---|---|
+| `common/hex_grid/` | `HexCoord` (legacy sheet coordinates + `GROUND_Y` / `FLOOR_HEIGHT` constants). |
+| `common/data/` | `TriggerCard`, `TriggerLibrary` (13 triggers + `Move`/`Look`/`Wait` + standard unit stats), `UnitData` (8-slot Trigger Holder, Trion budget, talents), `Talents` (Stamina/HP/ATK), `PlanAction`, `TurnPlan` (two parallel 6-second lanes: Movement + Actions, timing, validation). |
+| `common/map/` | `TokyoMap`, `TokyoDistrict`, `CityLayout`, `CityGeometry`, `CityBox`, `BlockedMask` (12 real Tokyo districts in `common/map/tokyo/*.json`, irregular city-block battle zones, oriented boxes, rivers/rails/bridges), plus legacy `MapData` & `BuildingRects` (development test stage). |
+| `common/combat/` | `UnitState`, `MatchState`, `CombatEvent`, `Visibility` (focus/peripheral/awareness cones, 3D ray-vs-box LOS, radar pings, fog-filtered views), `TurnEngine` (deterministic 0.05 s step simultaneous resolver), `MatchRunner` (shared match construction, turn recording, winner/tiebreak, fallback plan). |
+| `common/net/` | `PlanCodec` (JSON serialization + strict server-side squad/plan validation + state snapshots), `NetProtocol`, `ServerConfig` (`PRODUCTION_URL`, `web_origin()`), `GameConnection`, `HttpBackend`, `HttpServer` (hardened TCP HTTP/1.1 JSON server), `Ladder` (trophies, arenas, Glicko-2, live clock), `Matchmaker`, `LiveHub` / `LiveClient`, `AccountStore`, `NameRules` + `blocked_names.txt`. |
+| `common/squad_store.gd` | Static session-scoped player squad persisted to `user://squad.json` (and `localStorage` on Web). |
+| `common/match_session.gd` | Static session-scoped match config (`Mode.LOCAL` / `Mode.ONLINE`, `test_stage`, server URL, match ID, team, token, live flags). |
+| `levels/board/` | `main.gd` (world env, lights, board, UI, controller wiring), `board_camera.gd` (ortho orbit/pan/zoom + touch), `city_board.gd` (free-point raycast picking, overlays, Tokyo or sheet map host), `tokyo_city.gd` / `tokyo_ground.gd` / `tokyo_props.gd` / `low_poly.gd` (low-poly Tokyo renderer + physics solids), `city_buildings.gd` (legacy sheet renderer), `board_units.gd`, `board_fx.gd` (tracers, slashes, impacts, shield flashes), `spotlight.gd`, `squad_markers.gd`, `place_banner.gd`, `gfx_lite.gd` (WebGL 2 compatibility material/shader adapter), `shader_warmup.gd` (progressive per-frame shader compile curtain), `match_controller.gd`. |
+| `levels/board/*.gdshader*` | `tokyo_common.gdshaderinc`, `tokyo_building.gdshader`, `tokyo_vc.gdshader`, `tokyo_water.gdshader`, `tokyo_glow.gdshader`, `building.gdshader`, `street.gdshader`, `hp_bar.gdshader`, `shield.gdshader`, `spotlight.gdshader`. |
+| `ui/` | `UiTheme` + `theme.tres`, `ui/welcome/` (`WelcomeUI`), `ui/hangar/` (`HangarUI`, `HangarSlot`, `LoadoutCard`), `ui/profile/` (`ProfileUI`), `ui/timeline/` (`TimelineUI`, `ActionCard`), `ui/event_log/` (`EventLogUI`). |
+| `server/` | `MatchServer` (`server.gd`), `Auth0Client`, `PasswordHash`, `server/db/` (`GameStore`, `JsonFileStore`, `DirStore`, `PostgrestStore`, `MongoStore`). |
+| `deploy/` | `Dockerfile` (`server` + `web` Caddy targets), `docker-compose.yml`, `Caddyfile`, `fetch_web_templates.py`, `bootstrap.sh`, `backup.sh`, `mongo-gateway/`, `native/` (`install.sh`, `make_bundle.sh`). |
+| `tools/` | `tools/serve_web.py` (local Web export + HTTP dev server with optional same-origin API proxy), `tools/tokyo/` (PLATEAU/OSM district builder). |
+| `docs/` | `docs/multiplayer/LAUNCH_PLAN.md`, `docs/tutorial/` (`UX_NITS_LOG.md`), `docs/web/`. |
+| `test/` | Headless suites (`rules_test`, `tokyo_test`, `smoke_test`, `security_test`, `net_test`, `online_test`, `live_test`, `account_test`, `auth0_test`, `matchmaking_test`, `store_test`, `stress_test`) + headed visual QA (`screenshot.tscn`, `tokyo_shot.tscn`). |
+
+## Architectural Invariants (Do Not Break)
+
+1. **Single Source of Truth for Rules:** Both the client and headless server execute `MatchRunner`, `TurnEngine`, `Visibility`, `CityGeometry`, `TokyoMap`, `Ladder`, and `PlanCodec`. Never fork combat, visibility, or validation logic into client-only or server-only copies.
+2. **Visual-to-Rules Geometry Parity:** `CityLayout` / `CityGeometry` drives both `Visibility` LOS math and 3D physics solids (`TokyoCity` / `CityBuildings` on collision layer 2). `test/smoke_test.tscn` and `test/tokyo_test.tscn` verify 3D physics raycasts match rules LOS — keep them in sync.
+3. **Server-Authoritative Fog of War:** Opponent plans and full `MatchState` must never leak to clients. Even local matches run `_truth` through `MatchRunner.record_turn()` and `Visibility.encode_view()`.
+4. **Determinism:** All combat randomness must flow through `MatchState.rng` (seeded). Never call global `randf()`/`randi()` inside `common/combat/`.
+5. **No Autoloads for Pure State:** Cross-scene state uses static properties on `RefCounted` classes (`SquadStore`, `MatchSession`).
+6. **Naming & Style:** `snake_case` for files/folders, `PascalCase` for `class_name` and node names, static typing (`:=`, typed arrays/returns) throughout.
+7. **WebGL 2 / Compatibility Safety:** Every new 3D material or spatial shader used on the board must route through `GfxLite` (or be verified in a real WebGL 2 browser with `ShaderWarmup`).
+
+## Standard Commands
+
+### Register New `class_name` Scripts (Required Before Headless Tests)
+```bash
+godot --headless --editor --quit --path .
+```
+
+### Run Headless Test Suites
+```bash
+godot --headless --path . res://test/rules_test.tscn
+godot --headless --path . res://test/tokyo_test.tscn
+godot --headless --path . res://test/smoke_test.tscn
+# Loopback socket suites (need local TCP/WS bind permission):
+godot --headless --path . res://test/security_test.tscn
+godot --headless --path . res://test/net_test.tscn
+godot --headless --path . res://test/online_test.tscn
+godot --headless --path . res://test/live_test.tscn
+godot --headless --path . res://test/account_test.tscn
+godot --headless --path . res://test/auth0_test.tscn
+```
+
+### Export & Run Web Build Locally
+```bash
+# One-time: install Godot 4.7.2 Web templates (~10 MB, SHA-512 verified)
+python3 deploy/fetch_web_templates.py 4.7.2 "$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable"
+
+# Export and serve locally at http://127.0.0.1:8000/
+python3 tools/serve_web.py --export --port 8000
+# Optional same-origin proxy to local headless MatchServer:
+python3 tools/serve_web.py --proxy http://127.0.0.1:8080
+```
+
+### Visual QA Screenshot (Headed — Do Not Pass `--headless`)
+```bash
+godot --path . res://test/screenshot.tscn -- out.png [ortho_size] [pitch_deg] [turns] [center|unit]
+```
+
+### Run Headless Backend Locally
+```bash
+godot --headless --path . res://server/server.tscn
+```
+
+## Verification Discipline
+
+Keep claims scoped to what was actually executed:
+- Headless `rules_test` / `tokyo_test` / `smoke_test` verify deterministic logic, serialization, and physics-vs-LOS parity — they do **not** verify WebGL 2 shaders, browser input, `localStorage`, or responsive UI layout.
+- Any visual, shader, UI, or Web-export change must be verified in a real headed run or real browser session (with console errors and rendered screenshots checked).

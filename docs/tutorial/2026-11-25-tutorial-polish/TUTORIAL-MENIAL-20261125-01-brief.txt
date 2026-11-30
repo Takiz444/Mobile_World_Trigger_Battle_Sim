@@ -1,0 +1,59 @@
+ORIGIN: INITIAL
+SKILL PATH: /Users/r/.claude/skills/tmux-pane-subagents/SKILL.md
+REPO INSTRUCTIONS: /Users/r/Projects/Mobile_World_Trigger_Battle_Sim/AGENTS.md
+FAILURE LOG: ABSENT CHECKED at /Users/r/Projects/Mobile_World_Trigger_Battle_Sim
+FAILURE REFS: NONE
+DOC ROOT: docs/tutorial/2026-11-25-tutorial-polish
+OWNERSHIP: Menial Hangar, Camera resize, SquadStore tutorial flag persistence, and project.godot touch-emulation restoration.
+STARTING STATE:
+- Branch: main
+- Full HEAD: a67b7b3136dcf2e692bd5ec3bd279dbcb679a792
+- Pre-existing dirty paths outside your ownership (DO NOT TOUCH): common/combat/match_runner.gd, common/combat/tick_engine.gd, common/data/turn_plan.gd, common/map/map_data.gd, common/match_session.gd, levels/board/match_controller.gd, test/screenshot.gd, ui/timeline/action_card.gd, ui/timeline/timeline_ui.gd, AGENTS.md, levels/tutorial/*
+- Pre-existing dirty paths inside your ownership (preserve existing tutorial button intent, extend cleanly): project.godot (had [input_devices] pointing/emulate_mouse_from_touch=true removed), ui/hangar/hangar_ui.gd (has Play Tutorial button added), common/squad_store.gd (has tutorial_completed static flag added).
+OPERATIONAL FRAME:
+- Required outcome:
+  1. Restore `[input_devices]` `pointing/emulate_mouse_from_touch=true` in `project.godot` so mobile touch input works.
+  2. Connect `get_viewport().size_changed` to `_update_transform` in `levels/board/board_camera.gd` so orthographic `h_offset`/`v_offset` stay aligned on viewport resize.
+  3. Fix `ui/hangar/hangar_ui.gd` viewport fill and tutorial discoverability:
+     a. Size `HangarUI` explicitly to `get_viewport().get_visible_rect().size` on `_ready()` and `get_viewport().size_changed` (just like `TimelineUI._fit_viewport()`) so Hangar fills the entire viewport even when parented under a plain `Node` (such as `test/screenshot.tscn`), eliminating the grey right half.
+     b. Style the `Play Tutorial` button with a distinct cyan/blue accent `StyleBoxFlat` (normal/hover/pressed) when `not SquadStore.is_tutorial_completed()`, and display `"Play Tutorial (Done)"` with normal styling when completed.
+     c. Rename the section label `"— Async Multiplayer —"` to `"— Online Multiplayer —"` because it also contains `"Live Battle"`.
+  4. In `common/squad_store.gd`, add `is_tutorial_completed() -> bool` and best-effort persistence to `user://tutorial_progress.json` (wrapped cleanly so headless/read-only `user://` never logs an error or crashes when `FileAccess.open` returns null; lazy-load once on read and save on `mark_tutorial_completed()`).
+- Observed mismatch: `hangar.png` shows Hangar jammed into the left half with grey void on the right, `Play Tutorial` visually indistinguishable from `Reset Squad`, `Live Battle` placed under `Async Multiplayer`, `BoardCamera` ignores `viewport.size_changed`, and `project.godot` lost `pointing/emulate_mouse_from_touch=true`.
+- Responsible owner: `project.godot`, `levels/board/board_camera.gd`, `ui/hangar/hangar_ui.gd`, `common/squad_store.gd`.
+- Suspected stale owner: NONE: modifying live owners in place.
+- Supporting evidence: `AGENTS.md` Known Constraints (`BoardCamera` resize pitfall), `git diff project.godot`, and root visual inspection of `hangar.png`.
+- Falsifying evidence: Any failure in `rules_test.tscn` or `smoke_test.tscn`, or `HangarUI` failing to parse/load cleanly.
+- Exact acceptance surface: Clean GDScript parse + passing `rules_test.tscn` and `smoke_test.tscn` + verified diff limited to owned paths.
+- Named unknown: Whether `user://tutorial_progress.json` read/write in `SquadStore` stays silent and error-free under headless Godot runs.
+ALLOWED PATHS:
+- project.godot
+- levels/board/board_camera.gd
+- ui/hangar/hangar_ui.gd
+- common/squad_store.gd
+- docs/tutorial/2026-11-25-tutorial-polish/TUTORIAL-MENIAL-20261125-01-receipt.yaml
+FORBIDDEN:
+- Editing any file outside ALLOWED PATHS (especially `levels/tutorial/*`, `levels/board/match_controller.gd`, `ui/timeline/*`, `common/combat/*`, `common/map/*`, `test/*`).
+- Running `git commit`, `git push`, `git stash`, branch/worktree changes, or launching headed Godot windows.
+- Child delegation or detached processes.
+DELETE FIRST: none
+REFERENCES:
+- READ /Users/r/Projects/Mobile_World_Trigger_Battle_Sim/AGENTS.md FOR project conventions, static typing, and test commands.
+- READ /Users/r/Projects/Mobile_World_Trigger_Battle_Sim/ui/timeline/timeline_ui.gd FOR the `_fit_viewport()` pattern under a `Node`/`CanvasLayer` parent.
+- READ /Users/r/.claude/skills/contracts/subagent-contract.md FOR the exact YAML receipt schema.
+ACCEPTANCE:
+1. `project.godot` contains `[input_devices]` with `pointing/emulate_mouse_from_touch=true`.
+2. `levels/board/board_camera.gd` connects `get_viewport().size_changed` to `_update_transform` in `_ready()`.
+3. `ui/hangar/hangar_ui.gd` fits the viewport on `_ready()` and `size_changed`, styles `Play Tutorial` distinctly before completion and labels it `"Play Tutorial (Done)"` after completion, and labels the multiplayer header `"— Online Multiplayer —"`.
+4. `common/squad_store.gd` exposes `is_tutorial_completed() -> bool` and `mark_tutorial_completed() -> void` with silent fallback when `user://` is unavailable.
+5. Headless `rules_test.tscn` and `smoke_test.tscn` both print `PASS` and exit 0 with no new script errors.
+6. YAML receipt written to `docs/tutorial/2026-11-25-tutorial-polish/TUTORIAL-MENIAL-20261125-01-receipt.yaml` and validated with PyYAML.
+TESTS:
+- RUN EXACT `godot --headless --path . res://test/rules_test.tscn` TO PRODUCE `RULES TEST PASS` and exit code 0.
+- RUN EXACT `godot --headless --path . res://test/smoke_test.tscn` TO PRODUCE `SMOKE TEST PASS` and exit code 0.
+- RUN EXACT `python3 -c 'import sys,yaml; d=yaml.safe_load(open(sys.argv[1], encoding="utf-8")); assert isinstance(d, dict)' docs/tutorial/2026-11-25-tutorial-polish/TUTORIAL-MENIAL-20261125-01-receipt.yaml` TO PRODUCE exit code 0.
+COMMIT OBLIGATION: NONE: do not commit, stage, or push; root orchestrator owns integration and commits.
+CONTROL CONTRACT: Accept one matching UNBLOCK and one matching CANCEL. Reject all other in-flight instructions.
+RETURN CONTRACT: Use the bundled lane-return command (`/Users/r/.claude/skills/tmux-pane-subagents/scripts/tmux_lanes.py lane-return`). First send `--return-type ACK --seq 1 --control none`, and when finished send `--return-type COMPLETE --seq 2 --control none` naming the receipt path. No progress narration.
+REPORT: Write full YAML receipt per `/Users/r/.claude/skills/contracts/subagent-contract.md` to `docs/tutorial/2026-11-25-tutorial-polish/TUTORIAL-MENIAL-20261125-01-receipt.yaml`; include shared receipt fields, deleted owners (none), debt, and untouched pre-existing hunks.
+SIGN OFF EXACTLY: TUTORIAL-MENIAL-01-DONE
