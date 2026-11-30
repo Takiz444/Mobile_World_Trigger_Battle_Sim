@@ -1,0 +1,229 @@
+{
+  "cards_played": {
+    "Asteroid": 3,
+    "Egret": 2,
+    "Hound": 3,
+    "Ibis": 2,
+    "Kogetsu": 5,
+    "Lead Bullet": 3,
+    "Look": 7,
+    "Scorpion": 5,
+    "Shield": 1
+  },
+  "frames": 2566,
+  "movie": "/private/tmp/claude-501/-Users-r-Projects-Mobile-World-Trigger-Battle-Sim/dce59959-e544-4c27-a151-676c867d2fc4/scratchpad/film/seed_6.avi",
+  "place": "Shiba — Tokyo Tower & Kamiyacho",
+  "result": "VICTORY",
+  "seed": 6,
+  "turns": [
+    {
+      "hp": [
+        [
+          0,
+          "Unit 1",
+          135,
+          false
+        ],
+        [
+          0,
+          "Unit 2",
+          105,
+          false
+        ],
+        [
+          0,
+          "Unit 3",
+          111,
+          false
+        ],
+        [
+          1,
+          "Unit 1",
+          135,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          135,
+          false
+        ],
+        [
+          1,
+          "Unit 3",
+          67,
+          false
+        ]
+      ],
+      "turn": 1
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Unit 1",
+          126,
+          false
+        ],
+        [
+          0,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          0,
+          "Unit 3",
+          102,
+          false
+        ],
+        [
+          1,
+          "Unit 1",
+          126,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          117,
+          false
+        ],
+        [
+          1,
+          "Unit 3",
+          0,
+          true
+        ]
+      ],
+      "turn": 2
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Unit 1",
+          111,
+          false
+        ],
+        [
+          0,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          0,
+          "Unit 3",
+          33,
+          false
+        ],
+        [
+          1,
+          "Unit 1",
+          126,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          1,
+          "Unit 3",
+          0,
+          true
+        ]
+      ],
+      "turn": 3
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Unit 1",
+          96,
+          false
+        ],
+        [
+          0,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          0,
+          "Unit 3",
+          0,
+          true
+        ],
+        [
+          1,
+          "Unit 1",
+          51,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          1,
+          "Unit 3",
+          0,
+          true
+        ]
+      ],
+      "turn": 4
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Unit 1",
+          45,
+          false
+        ],
+        [
+          0,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          0,
+          "Unit 3",
+          0,
+          true
+        ],
+        [
+          1,
+          "Unit 1",
+          0,
+          true
+        ],
+        [
+          1,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          1,
+          "Unit 3",
+          0,
+          true
+        ]
+      ],
+      "turn": 5
+    }
+  ],
+  "window": [
+    780,
+    1688
+  ]
+}

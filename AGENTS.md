@@ -88,8 +88,10 @@ godot --headless --path . --check-only --script res://test/match_film_headed.gd
 # Temporary override.cfg (git-ignored) gives the 780x1688 portrait movie size:
 #   [display] window/size/window_width_override=780, window_height_override=1688
 godot --path . --fixed-fps 30 --quit-after 15000 --write-movie /abs/out.avi \
-    res://test/match_film_headed.tscn -- seed=2
-ffmpeg -i /abs/out.avi -an -c:v libx264 -crf 23 -pix_fmt yuv420p -movflags +faststart out.mp4
+    res://test/match_film_headed.tscn -- seed=4
+# Full quality for recordings_raw/ (git-ignored), compressed for the repo:
+ffmpeg -i /abs/out.avi -an -c:v libx264 -crf 22 -pix_fmt yuv420p -movflags +faststart recordings_raw/film.mp4
+ffmpeg -i recordings_raw/film.mp4 -c:v libx264 -preset slow -crf 31 -tune animation -pix_fmt yuv420p -movflags +faststart docs/.../film.mp4
 ```
 Receipts land in `docs/tutorial/2026-11-30-match-film/runs/`. Delete `override.cfg` afterwards.
 

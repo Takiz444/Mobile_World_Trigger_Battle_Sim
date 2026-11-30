@@ -1,57 +1,57 @@
 {
   "cards_played": {
-    "Asteroid": 3,
+    "Asteroid": 4,
     "Egret": 1,
-    "Hound": 3,
+    "Hound": 4,
     "Ibis": 1,
-    "Kogetsu": 5,
-    "Lead Bullet": 3,
-    "Look": 6,
-    "Scorpion": 5,
-    "Shield": 6
+    "Kogetsu": 2,
+    "Lead Bullet": 4,
+    "Look": 4,
+    "Scorpion": 2,
+    "Shield": 4
   },
-  "frames": 3121,
+  "frames": 2483,
   "movie": "/private/tmp/claude-501/-Users-r-Projects-Mobile-World-Trigger-Battle-Sim/dce59959-e544-4c27-a151-676c867d2fc4/scratchpad/film/seed_3.avi",
-  "place": "Shiba — Tokyo Tower & Kamiyacho",
-  "result": "VICTORY",
+  "place": "Harajuku — Takeshita Street",
+  "result": "DEFEAT",
   "seed": 3,
   "turns": [
     {
       "hp": [
         [
           0,
-          "Assassin",
-          45,
+          "Unit 1",
+          135,
           false
         ],
         [
           0,
-          "Sniper",
-          45,
+          "Unit 2",
+          135,
           false
         ],
         [
           0,
-          "Scout",
-          45,
+          "Unit 3",
+          135,
           false
         ],
         [
           1,
-          "Assassin",
-          45,
+          "Unit 1",
+          135,
           false
         ],
         [
           1,
-          "Sniper",
-          45,
+          "Unit 2",
+          135,
           false
         ],
         [
           1,
-          "Scout",
-          45,
+          "Unit 3",
+          135,
           false
         ]
       ],
@@ -61,38 +61,38 @@
       "hp": [
         [
           0,
-          "Assassin",
-          43,
+          "Unit 1",
+          120,
           false
         ],
         [
           0,
-          "Sniper",
-          7,
-          false
-        ],
-        [
-          0,
-          "Scout",
-          24,
-          false
-        ],
-        [
-          1,
-          "Assassin",
+          "Unit 2",
           0,
           true
         ],
         [
-          1,
-          "Sniper",
-          39,
+          0,
+          "Unit 3",
+          111,
           false
         ],
         [
           1,
-          "Scout",
-          36,
+          "Unit 1",
+          126,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          72,
+          false
+        ],
+        [
+          1,
+          "Unit 3",
+          1,
           false
         ]
       ],
@@ -102,37 +102,37 @@
       "hp": [
         [
           0,
-          "Assassin",
-          38,
-          false
-        ],
-        [
-          0,
-          "Sniper",
+          "Unit 1",
           0,
           true
         ],
         [
           0,
-          "Scout",
-          18,
-          false
-        ],
-        [
-          1,
-          "Assassin",
+          "Unit 2",
           0,
           true
         ],
         [
-          1,
-          "Sniper",
-          39,
+          0,
+          "Unit 3",
+          102,
           false
         ],
         [
           1,
-          "Scout",
+          "Unit 1",
+          108,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          36,
+          false
+        ],
+        [
+          1,
+          "Unit 3",
           0,
           true
         ]
@@ -143,37 +143,37 @@
       "hp": [
         [
           0,
-          "Assassin",
-          38,
-          false
-        ],
-        [
-          0,
-          "Sniper",
+          "Unit 1",
           0,
           true
         ],
         [
           0,
-          "Scout",
-          18,
-          false
-        ],
-        [
-          1,
-          "Assassin",
+          "Unit 2",
           0,
           true
         ],
         [
-          1,
-          "Sniper",
+          0,
+          "Unit 3",
           39,
           false
         ],
         [
           1,
-          "Scout",
+          "Unit 1",
+          108,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          1,
+          "Unit 3",
           0,
           true
         ]
@@ -184,37 +184,37 @@
       "hp": [
         [
           0,
-          "Assassin",
-          38,
-          false
-        ],
-        [
-          0,
-          "Sniper",
+          "Unit 1",
           0,
           true
         ],
         [
           0,
-          "Scout",
+          "Unit 2",
           0,
           true
         ],
         [
-          1,
-          "Assassin",
           0,
-          true
-        ],
-        [
-          1,
-          "Sniper",
-          33,
+          "Unit 3",
+          39,
           false
         ],
         [
           1,
-          "Scout",
+          "Unit 1",
+          108,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          1,
+          "Unit 3",
           0,
           true
         ]
@@ -225,83 +225,42 @@
       "hp": [
         [
           0,
-          "Assassin",
-          18,
-          false
-        ],
-        [
-          0,
-          "Sniper",
+          "Unit 1",
           0,
           true
         ],
         [
           0,
-          "Scout",
+          "Unit 2",
           0,
           true
         ],
         [
-          1,
-          "Assassin",
+          0,
+          "Unit 3",
           0,
           true
         ],
         [
           1,
-          "Sniper",
-          5,
+          "Unit 1",
+          69,
           false
         ],
         [
           1,
-          "Scout",
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          1,
+          "Unit 3",
           0,
           true
         ]
       ],
       "turn": 6
-    },
-    {
-      "hp": [
-        [
-          0,
-          "Assassin",
-          15,
-          false
-        ],
-        [
-          0,
-          "Sniper",
-          0,
-          true
-        ],
-        [
-          0,
-          "Scout",
-          0,
-          true
-        ],
-        [
-          1,
-          "Assassin",
-          0,
-          true
-        ],
-        [
-          1,
-          "Sniper",
-          0,
-          true
-        ],
-        [
-          1,
-          "Scout",
-          0,
-          true
-        ]
-      ],
-      "turn": 7
     }
   ],
   "window": [

@@ -20,3 +20,7 @@ __pycache__/
 # Local Claude Code settings and the temporary Movie Maker window override
 .claude/settings.local.json
 /override.cfg
+
+# Full-quality local copies of the recordings (the repo keeps compressed ones)
+/recordings_raw/
+.DS_Store

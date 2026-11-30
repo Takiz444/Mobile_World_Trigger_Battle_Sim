@@ -1,0 +1,434 @@
+{
+  "cards_played": {
+    "Asteroid": 10,
+    "Egret": 1,
+    "Hound": 10,
+    "Ibis": 1,
+    "Kogetsu": 10,
+    "Lead Bullet": 10,
+    "Look": 18,
+    "Scorpion": 10,
+    "Shield": 1
+  },
+  "frames": 5888,
+  "movie": "/private/tmp/claude-501/-Users-r-Projects-Mobile-World-Trigger-Battle-Sim/dce59959-e544-4c27-a151-676c867d2fc4/scratchpad/film/seed_5.avi",
+  "place": "Nihonbashi — Nihonbashi Bridge",
+  "result": "DEFEAT",
+  "seed": 5,
+  "turns": [
+    {
+      "hp": [
+        [
+          0,
+          "Unit 1",
+          135,
+          false
+        ],
+        [
+          0,
+          "Unit 2",
+          15,
+          false
+        ],
+        [
+          0,
+          "Unit 3",
+          126,
+          false
+        ],
+        [
+          1,
+          "Unit 1",
+          105,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          18,
+          false
+        ],
+        [
+          1,
+          "Unit 3",
+          135,
+          false
+        ]
+      ],
+      "turn": 1
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Unit 1",
+          135,
+          false
+        ],
+        [
+          0,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          0,
+          "Unit 3",
+          126,
+          false
+        ],
+        [
+          1,
+          "Unit 1",
+          105,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          18,
+          false
+        ],
+        [
+          1,
+          "Unit 3",
+          126,
+          false
+        ]
+      ],
+      "turn": 2
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Unit 1",
+          135,
+          false
+        ],
+        [
+          0,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          0,
+          "Unit 3",
+          126,
+          false
+        ],
+        [
+          1,
+          "Unit 1",
+          105,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          18,
+          false
+        ],
+        [
+          1,
+          "Unit 3",
+          126,
+          false
+        ]
+      ],
+      "turn": 3
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Unit 1",
+          135,
+          false
+        ],
+        [
+          0,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          0,
+          "Unit 3",
+          126,
+          false
+        ],
+        [
+          1,
+          "Unit 1",
+          105,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          18,
+          false
+        ],
+        [
+          1,
+          "Unit 3",
+          126,
+          false
+        ]
+      ],
+      "turn": 4
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Unit 1",
+          135,
+          false
+        ],
+        [
+          0,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          0,
+          "Unit 3",
+          126,
+          false
+        ],
+        [
+          1,
+          "Unit 1",
+          105,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          18,
+          false
+        ],
+        [
+          1,
+          "Unit 3",
+          126,
+          false
+        ]
+      ],
+      "turn": 5
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Unit 1",
+          135,
+          false
+        ],
+        [
+          0,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          0,
+          "Unit 3",
+          126,
+          false
+        ],
+        [
+          1,
+          "Unit 1",
+          105,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          18,
+          false
+        ],
+        [
+          1,
+          "Unit 3",
+          126,
+          false
+        ]
+      ],
+      "turn": 6
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Unit 1",
+          135,
+          false
+        ],
+        [
+          0,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          0,
+          "Unit 3",
+          126,
+          false
+        ],
+        [
+          1,
+          "Unit 1",
+          105,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          18,
+          false
+        ],
+        [
+          1,
+          "Unit 3",
+          126,
+          false
+        ]
+      ],
+      "turn": 7
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Unit 1",
+          135,
+          false
+        ],
+        [
+          0,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          0,
+          "Unit 3",
+          126,
+          false
+        ],
+        [
+          1,
+          "Unit 1",
+          105,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          18,
+          false
+        ],
+        [
+          1,
+          "Unit 3",
+          126,
+          false
+        ]
+      ],
+      "turn": 8
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Unit 1",
+          135,
+          false
+        ],
+        [
+          0,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          0,
+          "Unit 3",
+          126,
+          false
+        ],
+        [
+          1,
+          "Unit 1",
+          105,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          18,
+          false
+        ],
+        [
+          1,
+          "Unit 3",
+          126,
+          false
+        ]
+      ],
+      "turn": 9
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Unit 1",
+          135,
+          false
+        ],
+        [
+          0,
+          "Unit 2",
+          0,
+          true
+        ],
+        [
+          0,
+          "Unit 3",
+          126,
+          false
+        ],
+        [
+          1,
+          "Unit 1",
+          105,
+          false
+        ],
+        [
+          1,
+          "Unit 2",
+          18,
+          false
+        ],
+        [
+          1,
+          "Unit 3",
+          126,
+          false
+        ]
+      ],
+      "turn": 10
+    }
+  ],
+  "window": [
+    780,
+    1688
+  ]
+}
