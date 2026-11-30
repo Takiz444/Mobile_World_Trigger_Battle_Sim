@@ -1,0 +1,4342 @@
+[
+ {
+  "part": "Story Arcs",
+  "title": "Away Mission Test Arc",
+  "revid": 99233
+ },
+ {
+  "part": "Story Arcs",
+  "title": "B-Rank Wars Arc",
+  "revid": 103264
+ },
+ {
+  "part": "Story Arcs",
+  "title": "Black Trigger Capture Arc",
+  "revid": 103286
+ },
+ {
+  "part": "Story Arcs",
+  "title": "Border Enlistment Arc",
+  "revid": 100626
+ },
+ {
+  "part": "Story Arcs",
+  "title": "Border Saga",
+  "revid": 103285
+ },
+ {
+  "part": "Story Arcs",
+  "title": "Introduction Arc",
+  "revid": 103282
+ },
+ {
+  "part": "Story Arcs",
+  "title": "Large-Scale Invasion Arc",
+  "revid": 102734
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo (chapter)",
+  "revid": 103294
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūma Kuga (chapter)",
+  "revid": 103295
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūma Kuga 2",
+  "revid": 103296
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 2",
+  "revid": 103297
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūma Kuga 3",
+  "revid": 103298
+ },
+ {
+  "part": "Chapters",
+  "title": "Arashiyama Squad (chapter)",
+  "revid": 103299
+ },
+ {
+  "part": "Chapters",
+  "title": "Ai Kitora (chapter)",
+  "revid": 103300
+ },
+ {
+  "part": "Chapters",
+  "title": "Ai Kitora 2",
+  "revid": 103301
+ },
+ {
+  "part": "Chapters",
+  "title": "Ai Kitora 3",
+  "revid": 103302
+ },
+ {
+  "part": "Chapters",
+  "title": "Border's Upper Echelons",
+  "revid": 103303
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūichi Jin (chapter)",
+  "revid": 103304
+ },
+ {
+  "part": "Chapters",
+  "title": "Chika Amatori (chapter)",
+  "revid": 103305
+ },
+ {
+  "part": "Chapters",
+  "title": "Chika Amatori 2",
+  "revid": 103307
+ },
+ {
+  "part": "Chapters",
+  "title": "Miwa Squad (chapter)",
+  "revid": 103308
+ },
+ {
+  "part": "Chapters",
+  "title": "Miwa Squad 2",
+  "revid": 103309
+ },
+ {
+  "part": "Chapters",
+  "title": "Miwa Squad 3",
+  "revid": 103310
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūichi Jin 2",
+  "revid": 100877
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūgo Kuga (chapter)",
+  "revid": 102361
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Branch (chapter)",
+  "revid": 100879
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūma Kuga 4",
+  "revid": 100880
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 3",
+  "revid": 100881
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Branch 2",
+  "revid": 100913
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Branch 3",
+  "revid": 100883
+ },
+ {
+  "part": "Chapters",
+  "title": "HQ's Top Teams",
+  "revid": 103122
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūichi Jin 3",
+  "revid": 100916
+ },
+ {
+  "part": "Chapters",
+  "title": "Arashiyama Squad 2",
+  "revid": 100886
+ },
+ {
+  "part": "Chapters",
+  "title": "Kei Tachikawa (chapter)",
+  "revid": 100887
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūichi Jin 4",
+  "revid": 100888
+ },
+ {
+  "part": "Chapters",
+  "title": "Arashiyama Squad 3",
+  "revid": 100889
+ },
+ {
+  "part": "Chapters",
+  "title": "Arashiyama Squad 4",
+  "revid": 100890
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūichi Jin 5",
+  "revid": 102736
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūichi Jin 6",
+  "revid": 100892
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūma Kuga 5",
+  "revid": 100895
+ },
+ {
+  "part": "Chapters",
+  "title": "Chika Amatori 3",
+  "revid": 100896
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 4",
+  "revid": 100897
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 5",
+  "revid": 100898
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 6",
+  "revid": 100899
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūma Kuga 6",
+  "revid": 100900
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūma Kuga 7",
+  "revid": 100901
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūma Kuga 8",
+  "revid": 100902
+ },
+ {
+  "part": "Chapters",
+  "title": "Replica (chapter)",
+  "revid": 100903
+ },
+ {
+  "part": "Chapters",
+  "title": "Replica 2",
+  "revid": 100904
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūichi Jin 7",
+  "revid": 100905
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion",
+  "revid": 102735
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 2",
+  "revid": 100907
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 3",
+  "revid": 97281
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 4",
+  "revid": 97282
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 5",
+  "revid": 97378
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 6",
+  "revid": 97379
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 7",
+  "revid": 97380
+ },
+ {
+  "part": "Chapters",
+  "title": "Ai Kitora 4",
+  "revid": 96925
+ },
+ {
+  "part": "Chapters",
+  "title": "Chika Amatori 4",
+  "revid": 97382
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma First (chapter)",
+  "revid": 97381
+ },
+ {
+  "part": "Chapters",
+  "title": "Aftokrator (chapter)",
+  "revid": 97384
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma First 2",
+  "revid": 97320
+ },
+ {
+  "part": "Chapters",
+  "title": "Kazama Squad (chapter)",
+  "revid": 96934
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 7",
+  "revid": 101715
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 8",
+  "revid": 101155
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 9",
+  "revid": 97321
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 10",
+  "revid": 100286
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 11",
+  "revid": 97322
+ },
+ {
+  "part": "Chapters",
+  "title": "Aftokrator 2",
+  "revid": 100301
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 12",
+  "revid": 96946
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 13",
+  "revid": 96947
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 14",
+  "revid": 96948
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 15",
+  "revid": 100302
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 16",
+  "revid": 102515
+ },
+ {
+  "part": "Chapters",
+  "title": "Aftokrator 3",
+  "revid": 100303
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 8",
+  "revid": 96952
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 17",
+  "revid": 97255
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 18",
+  "revid": 100287
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 19",
+  "revid": 100304
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 20",
+  "revid": 97287
+ },
+ {
+  "part": "Chapters",
+  "title": "Kyōsuke Karasuma (chapter)",
+  "revid": 100323
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 21",
+  "revid": 97102
+ },
+ {
+  "part": "Chapters",
+  "title": "Shūji Miwa (chapter)",
+  "revid": 100326
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 22",
+  "revid": 100327
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūma Kuga 9",
+  "revid": 100328
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 23",
+  "revid": 102431
+ },
+ {
+  "part": "Chapters",
+  "title": "Replica 3",
+  "revid": 97385
+ },
+ {
+  "part": "Chapters",
+  "title": "Large-Scale Invasion 24",
+  "revid": 100329
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 9",
+  "revid": 97289
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūma Kuga 10",
+  "revid": 98983
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 10",
+  "revid": 97117
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 11",
+  "revid": 97119
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second (chapter)",
+  "revid": 97290
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 2",
+  "revid": 101846
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 3",
+  "revid": 97122
+ },
+ {
+  "part": "Chapters",
+  "title": "Chapter 89+",
+  "revid": 100863
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 4",
+  "revid": 101834
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 5",
+  "revid": 99279
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 6",
+  "revid": 97125
+ },
+ {
+  "part": "Chapters",
+  "title": "Shiori Usami (chapter)",
+  "revid": 101847
+ },
+ {
+  "part": "Chapters",
+  "title": "Kō Murakami (chapter)",
+  "revid": 97292
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūma Kuga 11",
+  "revid": 97386
+ },
+ {
+  "part": "Chapters",
+  "title": "Suzunari First (chapter)",
+  "revid": 97387
+ },
+ {
+  "part": "Chapters",
+  "title": "Nasu Squad (chapter)",
+  "revid": 97388
+ },
+ {
+  "part": "Chapters",
+  "title": "Nasu Squad 2",
+  "revid": 97389
+ },
+ {
+  "part": "Chapters",
+  "title": "Nasu Squad 3",
+  "revid": 97132
+ },
+ {
+  "part": "Chapters",
+  "title": "Nasu Squad 4",
+  "revid": 101683
+ },
+ {
+  "part": "Chapters",
+  "title": "Kō Murakami 2",
+  "revid": 97134
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūma Kuga 12",
+  "revid": 97135
+ },
+ {
+  "part": "Chapters",
+  "title": "Rei Nasu (chapter)",
+  "revid": 101790
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 7",
+  "revid": 102587
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 8",
+  "revid": 97390
+ },
+ {
+  "part": "Chapters",
+  "title": "Aftokrator 4",
+  "revid": 101166
+ },
+ {
+  "part": "Chapters",
+  "title": "Masataka Ninomiya (chapter)",
+  "revid": 97392
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 12",
+  "revid": 97298
+ },
+ {
+  "part": "Chapters",
+  "title": "Yuzuru Ema (chapter)",
+  "revid": 100918
+ },
+ {
+  "part": "Chapters",
+  "title": "Masato Kageura (chapter)",
+  "revid": 97941
+ },
+ {
+  "part": "Chapters",
+  "title": "Haruaki Azuma (chapter)",
+  "revid": 99913
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūichi Jin 8",
+  "revid": 99911
+ },
+ {
+  "part": "Chapters",
+  "title": "Haruaki Azuma 2",
+  "revid": 99905
+ },
+ {
+  "part": "Chapters",
+  "title": "Kageura Squad (chapter)",
+  "revid": 97147
+ },
+ {
+  "part": "Chapters",
+  "title": "Masataka Ninomiya 2",
+  "revid": 97148
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 13",
+  "revid": 97149
+ },
+ {
+  "part": "Chapters",
+  "title": "Yūichi Jin 9",
+  "revid": 100331
+ },
+ {
+  "part": "Chapters",
+  "title": "Yōtarō Rindō (chapter)",
+  "revid": 97261
+ },
+ {
+  "part": "Chapters",
+  "title": "Chika Amatori 5",
+  "revid": 100319
+ },
+ {
+  "part": "Chapters",
+  "title": "Aftokrator 5",
+  "revid": 97393
+ },
+ {
+  "part": "Chapters",
+  "title": "Aftokrator 6",
+  "revid": 97305
+ },
+ {
+  "part": "Chapters",
+  "title": "Galopoula (chapter)",
+  "revid": 97155
+ },
+ {
+  "part": "Chapters",
+  "title": "Ai Kitora 5",
+  "revid": 100105
+ },
+ {
+  "part": "Chapters",
+  "title": "Galopoula 2",
+  "revid": 101065
+ },
+ {
+  "part": "Chapters",
+  "title": "Galopoula 3",
+  "revid": 97394
+ },
+ {
+  "part": "Chapters",
+  "title": "Galopoula 4",
+  "revid": 97159
+ },
+ {
+  "part": "Chapters",
+  "title": "Galopoula 5",
+  "revid": 97332
+ },
+ {
+  "part": "Chapters",
+  "title": "Galopoula 6",
+  "revid": 97333
+ },
+ {
+  "part": "Chapters",
+  "title": "Galopoula 7",
+  "revid": 97162
+ },
+ {
+  "part": "Chapters",
+  "title": "Galopoula 8",
+  "revid": 99283
+ },
+ {
+  "part": "Chapters",
+  "title": "Galopoula 9",
+  "revid": 97164
+ },
+ {
+  "part": "Chapters",
+  "title": "Galopoula 10",
+  "revid": 100665
+ },
+ {
+  "part": "Chapters",
+  "title": "Galopoula 11",
+  "revid": 102253
+ },
+ {
+  "part": "Chapters",
+  "title": "Galopoula 12",
+  "revid": 99302
+ },
+ {
+  "part": "Chapters",
+  "title": "Yōtarō Rindō 2",
+  "revid": 97396
+ },
+ {
+  "part": "Chapters",
+  "title": "Hyuse (chapter)",
+  "revid": 97397
+ },
+ {
+  "part": "Chapters",
+  "title": "Galopoula 13",
+  "revid": 98812
+ },
+ {
+  "part": "Chapters",
+  "title": "Katori Squad (chapter)",
+  "revid": 100919
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 9",
+  "revid": 97172
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 10",
+  "revid": 103262
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 11",
+  "revid": 97174
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 12",
+  "revid": 97175
+ },
+ {
+  "part": "Chapters",
+  "title": "Kuniharu Kakizaki (chapter)",
+  "revid": 97176
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 14",
+  "revid": 97177
+ },
+ {
+  "part": "Chapters",
+  "title": "Yōko Katori (chapter)",
+  "revid": 97312
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 13",
+  "revid": 101061
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 14",
+  "revid": 97399
+ },
+ {
+  "part": "Chapters",
+  "title": "Hyuse 2",
+  "revid": 97181
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 15",
+  "revid": 97400
+ },
+ {
+  "part": "Chapters",
+  "title": "Chika Amatori 6",
+  "revid": 97183
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 15",
+  "revid": 97401
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 16",
+  "revid": 101754
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 17",
+  "revid": 97402
+ },
+ {
+  "part": "Chapters",
+  "title": "Tatsuhito Ikoma (chapter)",
+  "revid": 102359
+ },
+ {
+  "part": "Chapters",
+  "title": "Tatsuhito Ikoma 2",
+  "revid": 97188
+ },
+ {
+  "part": "Chapters",
+  "title": "Ōji Squad (chapter)",
+  "revid": 97404
+ },
+ {
+  "part": "Chapters",
+  "title": "Kazuaki Ōji (chapter)",
+  "revid": 97405
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 18",
+  "revid": 97191
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 19",
+  "revid": 97406
+ },
+ {
+  "part": "Chapters",
+  "title": "Hyuse 3",
+  "revid": 102824
+ },
+ {
+  "part": "Chapters",
+  "title": "Hyuse 4",
+  "revid": 97315
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Branch 4",
+  "revid": 97316
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Branch 5",
+  "revid": 97317
+ },
+ {
+  "part": "Chapters",
+  "title": "Yuzuru Ema 2",
+  "revid": 97407
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 20",
+  "revid": 97198
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 16",
+  "revid": 97408
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 21",
+  "revid": 97409
+ },
+ {
+  "part": "Chapters",
+  "title": "Suzunari First 2",
+  "revid": 97201
+ },
+ {
+  "part": "Chapters",
+  "title": "Suzunari First 3",
+  "revid": 97202
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 22",
+  "revid": 97410
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 23",
+  "revid": 97204
+ },
+ {
+  "part": "Chapters",
+  "title": "Hyuse 5",
+  "revid": 97205
+ },
+ {
+  "part": "Chapters",
+  "title": "Hyuse 6",
+  "revid": 97567
+ },
+ {
+  "part": "Chapters",
+  "title": "Azuma Squad (chapter)",
+  "revid": 98816
+ },
+ {
+  "part": "Chapters",
+  "title": "Azuma Squad 2",
+  "revid": 98307
+ },
+ {
+  "part": "Chapters",
+  "title": "Hyuse 7",
+  "revid": 102857
+ },
+ {
+  "part": "Chapters",
+  "title": "Eizō Netsuki (chapter)",
+  "revid": 98642
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 17",
+  "revid": 97415
+ },
+ {
+  "part": "Chapters",
+  "title": "Ninomiya Squad (chapter)",
+  "revid": 101808
+ },
+ {
+  "part": "Chapters",
+  "title": "Chika Amatori 7",
+  "revid": 103218
+ },
+ {
+  "part": "Chapters",
+  "title": "Kazuma Satomi (chapter)",
+  "revid": 97323
+ },
+ {
+  "part": "Chapters",
+  "title": "Takuma Yuba (chapter)",
+  "revid": 97324
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Branch 6",
+  "revid": 97216
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Branch 7",
+  "revid": 97217
+ },
+ {
+  "part": "Chapters",
+  "title": "Yuba Squad (chapter)",
+  "revid": 102858
+ },
+ {
+  "part": "Chapters",
+  "title": "Ninomiya Squad 2",
+  "revid": 97219
+ },
+ {
+  "part": "Chapters",
+  "title": "Hyuse 8",
+  "revid": 97220
+ },
+ {
+  "part": "Chapters",
+  "title": "Yuba Squad 2",
+  "revid": 97221
+ },
+ {
+  "part": "Chapters",
+  "title": "Hyuse 9",
+  "revid": 97222
+ },
+ {
+  "part": "Chapters",
+  "title": "Chika Amatori 8",
+  "revid": 97223
+ },
+ {
+  "part": "Chapters",
+  "title": "Yuba Squad 3",
+  "revid": 97224
+ },
+ {
+  "part": "Chapters",
+  "title": "Yuba Squad 4",
+  "revid": 97225
+ },
+ {
+  "part": "Chapters",
+  "title": "Masataka Ninomiya 3",
+  "revid": 97419
+ },
+ {
+  "part": "Chapters",
+  "title": "Masataka Ninomiya 4",
+  "revid": 97420
+ },
+ {
+  "part": "Chapters",
+  "title": "Osamu Mikumo 18",
+  "revid": 97228
+ },
+ {
+  "part": "Chapters",
+  "title": "Chika Amatori 9",
+  "revid": 101686
+ },
+ {
+  "part": "Chapters",
+  "title": "Tamakoma Second 24",
+  "revid": 97230
+ },
+ {
+  "part": "Chapters",
+  "title": "B-Rank Middle Group Final Round",
+  "revid": 97231
+ },
+ {
+  "part": "Chapters",
+  "title": "B-Rank Middle Group Final Round 2",
+  "revid": 97232
+ },
+ {
+  "part": "Chapters",
+  "title": "B-Rank War's End",
+  "revid": 97418
+ },
+ {
+  "part": "Chapters",
+  "title": "Ruka Shinoda (chapter)",
+  "revid": 97343
+ },
+ {
+  "part": "Chapters",
+  "title": "Yōtarō Rindō 3",
+  "revid": 97235
+ },
+ {
+  "part": "Chapters",
+  "title": "Galopoula 14",
+  "revid": 97236
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test (chapter)",
+  "revid": 97373
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 2",
+  "revid": 99553
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 3",
+  "revid": 98180
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 4",
+  "revid": 97365
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 5",
+  "revid": 102896
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 6",
+  "revid": 97242
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 7",
+  "revid": 101802
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 8",
+  "revid": 98525
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 9",
+  "revid": 98984
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 10",
+  "revid": 99914
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 11",
+  "revid": 99556
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 12",
+  "revid": 101758
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 13",
+  "revid": 101757
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 14",
+  "revid": 99576
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 15",
+  "revid": 101762
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 16",
+  "revid": 99570
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 17",
+  "revid": 99564
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 18",
+  "revid": 100865
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 19",
+  "revid": 100867
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 20",
+  "revid": 100869
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 21",
+  "revid": 102597
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 22",
+  "revid": 100871
+ },
+ {
+  "part": "Chapters",
+  "title": "Katori Squad 2",
+  "revid": 103143
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 23",
+  "revid": 103278
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 24",
+  "revid": 103280
+ },
+ {
+  "part": "Chapters",
+  "title": "The Away Mission Test: Part 25",
+  "revid": 103281
+ },
+ {
+  "part": "Volumes",
+  "title": "Away Mission Test (volume)",
+  "revid": 98878
+ },
+ {
+  "part": "Volumes",
+  "title": "Away Mission Test 2 (volume)",
+  "revid": 100634
+ },
+ {
+  "part": "Volumes",
+  "title": "Away Mission Test 3 (volume)",
+  "revid": 101741
+ },
+ {
+  "part": "Volumes",
+  "title": "Chika Amatori (volume)",
+  "revid": 99052
+ },
+ {
+  "part": "Volumes",
+  "title": "Galopoula (volume)",
+  "revid": 99044
+ },
+ {
+  "part": "Volumes",
+  "title": "Hyuse (volume)",
+  "revid": 99047
+ },
+ {
+  "part": "Volumes",
+  "title": "Large-Scale Invasion (volume)",
+  "revid": 100316
+ },
+ {
+  "part": "Volumes",
+  "title": "Large-Scale Invasion 2 (volume)",
+  "revid": 100071
+ },
+ {
+  "part": "Volumes",
+  "title": "Large-Scale Invasion 3 (volume)",
+  "revid": 98996
+ },
+ {
+  "part": "Volumes",
+  "title": "Large-Scale Invasion 4 (volume)",
+  "revid": 100315
+ },
+ {
+  "part": "Volumes",
+  "title": "Osamu Mikumo (volume)",
+  "revid": 98898
+ },
+ {
+  "part": "Volumes",
+  "title": "Osamu Mikumo 2 (volume)",
+  "revid": 98993
+ },
+ {
+  "part": "Volumes",
+  "title": "Osamu Mikumo 3 (volume)",
+  "revid": 99017
+ },
+ {
+  "part": "Volumes",
+  "title": "Osamu Mikumo 4 (volume)",
+  "revid": 100351
+ },
+ {
+  "part": "Volumes",
+  "title": "Tamakoma Branch (volume)",
+  "revid": 99048
+ },
+ {
+  "part": "Volumes",
+  "title": "Tamakoma Second (volume)",
+  "revid": 100073
+ },
+ {
+  "part": "Volumes",
+  "title": "Tamakoma Second 2 (volume)",
+  "revid": 100350
+ },
+ {
+  "part": "Volumes",
+  "title": "Tamakoma Second 3 (volume)",
+  "revid": 100355
+ },
+ {
+  "part": "Volumes",
+  "title": "Tamakoma Second 4 (volume)",
+  "revid": 99046
+ },
+ {
+  "part": "Volumes",
+  "title": "Tamakoma Second 5 (volume)",
+  "revid": 99050
+ },
+ {
+  "part": "Volumes",
+  "title": "Yuba Squad (volume)",
+  "revid": 99055
+ },
+ {
+  "part": "Volumes",
+  "title": "Yūichi Jin (volume)",
+  "revid": 98973
+ },
+ {
+  "part": "Volumes",
+  "title": "Yūichi Jin 2 (volume)",
+  "revid": 98986
+ },
+ {
+  "part": "Volumes",
+  "title": "Yūichi Jin 3 (volume)",
+  "revid": 100352
+ },
+ {
+  "part": "Volumes",
+  "title": "Yūma Kuga (volume)",
+  "revid": 98975
+ },
+ {
+  "part": "Characters",
+  "title": "3 Idiots",
+  "revid": 100741
+ },
+ {
+  "part": "Characters",
+  "title": "Ai Kitora",
+  "revid": 103256
+ },
+ {
+  "part": "Characters",
+  "title": "Ai Kitora/Abilities",
+  "revid": 100976
+ },
+ {
+  "part": "Characters",
+  "title": "Ai Kitora/Plot",
+  "revid": 89482
+ },
+ {
+  "part": "Characters",
+  "title": "Ai Kitora/Relationships",
+  "revid": 99104
+ },
+ {
+  "part": "Characters",
+  "title": "Akane Hiura",
+  "revid": 98646
+ },
+ {
+  "part": "Characters",
+  "title": "Akane Hiura/Abilities",
+  "revid": 93743
+ },
+ {
+  "part": "Characters",
+  "title": "Akane Hiura/Plot",
+  "revid": 100356
+ },
+ {
+  "part": "Characters",
+  "title": "Akane Hiura/Relationships",
+  "revid": 92396
+ },
+ {
+  "part": "Characters",
+  "title": "Aki Hiyami",
+  "revid": 101653
+ },
+ {
+  "part": "Characters",
+  "title": "Aki Hiyami/Abilities",
+  "revid": 97852
+ },
+ {
+  "part": "Characters",
+  "title": "Aki Hiyami/Plot",
+  "revid": 102286
+ },
+ {
+  "part": "Characters",
+  "title": "Aki Hiyami/Relationships",
+  "revid": 92045
+ },
+ {
+  "part": "Characters",
+  "title": "An Kobayakawa",
+  "revid": 102625
+ },
+ {
+  "part": "Characters",
+  "title": "Aoba Harukawa",
+  "revid": 100040
+ },
+ {
+  "part": "Characters",
+  "title": "Aoi Kusumoto",
+  "revid": 100280
+ },
+ {
+  "part": "Characters",
+  "title": "Asuka Asagiri",
+  "revid": 94019
+ },
+ {
+  "part": "Characters",
+  "title": "Asumi Amakura",
+  "revid": 103194
+ },
+ {
+  "part": "Characters",
+  "title": "Atsushi Hokari/Abilities",
+  "revid": 91000
+ },
+ {
+  "part": "Characters",
+  "title": "Atsushi Hokari/Plot",
+  "revid": 90999
+ },
+ {
+  "part": "Characters",
+  "title": "Atsushi Hokari/Relationships",
+  "revid": 91001
+ },
+ {
+  "part": "Characters",
+  "title": "Battle Simulation Exercise/Known Parameters",
+  "revid": 101774
+ },
+ {
+  "part": "Characters",
+  "title": "Battle Simulation Exercise/Known Penchants",
+  "revid": 103402
+ },
+ {
+  "part": "Characters",
+  "title": "Battle Simulation Exercise/Rankings",
+  "revid": 102628
+ },
+ {
+  "part": "Characters",
+  "title": "Border Briefing File/Character Stats",
+  "revid": 102733
+ },
+ {
+  "part": "Characters",
+  "title": "Chika Amatori",
+  "revid": 102940
+ },
+ {
+  "part": "Characters",
+  "title": "Chika Amatori/Abilities",
+  "revid": 103087
+ },
+ {
+  "part": "Characters",
+  "title": "Chika Amatori/Plot",
+  "revid": 102363
+ },
+ {
+  "part": "Characters",
+  "title": "Chika Amatori/Relationships",
+  "revid": 103411
+ },
+ {
+  "part": "Characters",
+  "title": "Cocoa Takeda",
+  "revid": 99936
+ },
+ {
+  "part": "Characters",
+  "title": "Daichi Tsutsumi",
+  "revid": 103312
+ },
+ {
+  "part": "Characters",
+  "title": "Daichi Tsutsumi/Abilities",
+  "revid": 94343
+ },
+ {
+  "part": "Characters",
+  "title": "Daichi Tsutsumi/Plot",
+  "revid": 101856
+ },
+ {
+  "part": "Characters",
+  "title": "Daichi Tsutsumi/Relationships",
+  "revid": 98683
+ },
+ {
+  "part": "Characters",
+  "title": "Eizō Netsuki",
+  "revid": 94799
+ },
+ {
+  "part": "Characters",
+  "title": "Eizō Netsuki/Plot",
+  "revid": 90906
+ },
+ {
+  "part": "Characters",
+  "title": "Enedora",
+  "revid": 103134
+ },
+ {
+  "part": "Characters",
+  "title": "Enedora/Abilities",
+  "revid": 99746
+ },
+ {
+  "part": "Characters",
+  "title": "Enedora/Plot",
+  "revid": 99670
+ },
+ {
+  "part": "Characters",
+  "title": "Fuku Arashiyama",
+  "revid": 103172
+ },
+ {
+  "part": "Characters",
+  "title": "Fumifumi Saotome",
+  "revid": 103057
+ },
+ {
+  "part": "Characters",
+  "title": "Fumifumi Saotome/Abilities",
+  "revid": 87302
+ },
+ {
+  "part": "Characters",
+  "title": "Fumika Teruya",
+  "revid": 98284
+ },
+ {
+  "part": "Characters",
+  "title": "Fumika Teruya/Abilities",
+  "revid": 89763
+ },
+ {
+  "part": "Characters",
+  "title": "Fumika Teruya/Plot",
+  "revid": 97961
+ },
+ {
+  "part": "Characters",
+  "title": "Fumika Teruya/Relationships",
+  "revid": 99110
+ },
+ {
+  "part": "Characters",
+  "title": "Futaba Kuroe",
+  "revid": 100022
+ },
+ {
+  "part": "Characters",
+  "title": "Futaba Kuroe/Abilities",
+  "revid": 93913
+ },
+ {
+  "part": "Characters",
+  "title": "Futaba Kuroe/Plot",
+  "revid": 100060
+ },
+ {
+  "part": "Characters",
+  "title": "Futaba Kuroe/Relationships",
+  "revid": 94213
+ },
+ {
+  "part": "Characters",
+  "title": "Futatsugi",
+  "revid": 94841
+ },
+ {
+  "part": "Characters",
+  "title": "Gatlin",
+  "revid": 103058
+ },
+ {
+  "part": "Characters",
+  "title": "Gatlin/Abilities",
+  "revid": 87364
+ },
+ {
+  "part": "Characters",
+  "title": "Gatlin/Plot",
+  "revid": 100920
+ },
+ {
+  "part": "Characters",
+  "title": "Hana Somei",
+  "revid": 99112
+ },
+ {
+  "part": "Characters",
+  "title": "Hana Somei/Abilities",
+  "revid": 87410
+ },
+ {
+  "part": "Characters",
+  "title": "Hana Somei/Plot",
+  "revid": 94287
+ },
+ {
+  "part": "Characters",
+  "title": "Hana Somei/Relationships",
+  "revid": 99343
+ },
+ {
+  "part": "Characters",
+  "title": "Hanao Tsukimi",
+  "revid": 102892
+ },
+ {
+  "part": "Characters",
+  "title": "Haruaki Azuma",
+  "revid": 98632
+ },
+ {
+  "part": "Characters",
+  "title": "Haruaki Azuma/Abilities",
+  "revid": 102401
+ },
+ {
+  "part": "Characters",
+  "title": "Haruaki Azuma/Plot",
+  "revid": 102724
+ },
+ {
+  "part": "Characters",
+  "title": "Haruka Ayatsuji",
+  "revid": 100236
+ },
+ {
+  "part": "Characters",
+  "title": "Haruka Ayatsuji/Plot",
+  "revid": 100237
+ },
+ {
+  "part": "Characters",
+  "title": "Haya Kittaka",
+  "revid": 98346
+ },
+ {
+  "part": "Characters",
+  "title": "Haya Kittaka/Plot",
+  "revid": 100366
+ },
+ {
+  "part": "Characters",
+  "title": "Hayato Uno",
+  "revid": 100120
+ },
+ {
+  "part": "Characters",
+  "title": "Hibiki Taira",
+  "revid": 100216
+ },
+ {
+  "part": "Characters",
+  "title": "Hidehide Hinoe",
+  "revid": 100702
+ },
+ {
+  "part": "Characters",
+  "title": "Hidehide Hinoe/Plot",
+  "revid": 100704
+ },
+ {
+  "part": "Characters",
+  "title": "Hidetaka Kitazoe",
+  "revid": 100030
+ },
+ {
+  "part": "Characters",
+  "title": "Hikari Nire",
+  "revid": 102158
+ },
+ {
+  "part": "Characters",
+  "title": "Hikari Nire/Abilities",
+  "revid": 98138
+ },
+ {
+  "part": "Characters",
+  "title": "Hikari Nire/Plot",
+  "revid": 100995
+ },
+ {
+  "part": "Characters",
+  "title": "Hikari Nire/Relationships",
+  "revid": 99350
+ },
+ {
+  "part": "Characters",
+  "title": "Hiro Kitazoe",
+  "revid": 102161
+ },
+ {
+  "part": "Characters",
+  "title": "Hiro Kitazoe/Abilities",
+  "revid": 87354
+ },
+ {
+  "part": "Characters",
+  "title": "Hiro Kitazoe/Plot",
+  "revid": 100996
+ },
+ {
+  "part": "Characters",
+  "title": "Hiro Kitazoe/Relationships",
+  "revid": 99346
+ },
+ {
+  "part": "Characters",
+  "title": "Hisato Sasamori/Abilities",
+  "revid": 101853
+ },
+ {
+  "part": "Characters",
+  "title": "Hisato Sasamori/Plot",
+  "revid": 98501
+ },
+ {
+  "part": "Characters",
+  "title": "Hisato Sasamori/Relationships",
+  "revid": 94181
+ },
+ {
+  "part": "Characters",
+  "title": "Hyrein",
+  "revid": 103055
+ },
+ {
+  "part": "Characters",
+  "title": "Hyrein/Abilities",
+  "revid": 97933
+ },
+ {
+  "part": "Characters",
+  "title": "Hyrein/Plot",
+  "revid": 92076
+ },
+ {
+  "part": "Characters",
+  "title": "Hyrein/Relationships",
+  "revid": 97820
+ },
+ {
+  "part": "Characters",
+  "title": "Hyuse",
+  "revid": 103347
+ },
+ {
+  "part": "Characters",
+  "title": "Hyuse's Master",
+  "revid": 94860
+ },
+ {
+  "part": "Characters",
+  "title": "Hyuse/Abilities",
+  "revid": 94360
+ },
+ {
+  "part": "Characters",
+  "title": "Hyuse/Plot",
+  "revid": 90895
+ },
+ {
+  "part": "Characters",
+  "title": "Hyuse/Relationships",
+  "revid": 103454
+ },
+ {
+  "part": "Characters",
+  "title": "Ibuki Wakisaka",
+  "revid": 100147
+ },
+ {
+  "part": "Characters",
+  "title": "Ichinose",
+  "revid": 94842
+ },
+ {
+  "part": "Characters",
+  "title": "Isami Tōma",
+  "revid": 102891
+ },
+ {
+  "part": "Characters",
+  "title": "Isami Tōma/Abilities",
+  "revid": 94352
+ },
+ {
+  "part": "Characters",
+  "title": "Isami Tōma/Plot",
+  "revid": 100384
+ },
+ {
+  "part": "Characters",
+  "title": "Isami Tōma/Relationships",
+  "revid": 103195
+ },
+ {
+  "part": "Characters",
+  "title": "Itsuki Fujisawa/Abilities",
+  "revid": 87298
+ },
+ {
+  "part": "Characters",
+  "title": "Itsuki Fujisawa/Plot",
+  "revid": 100354
+ },
+ {
+  "part": "Characters",
+  "title": "Izuho Natsume/Abilities",
+  "revid": 99351
+ },
+ {
+  "part": "Characters",
+  "title": "Izuho Natsume/Relationships",
+  "revid": 99358
+ },
+ {
+  "part": "Characters",
+  "title": "Izukacha",
+  "revid": 94984
+ },
+ {
+  "part": "Characters",
+  "title": "Jun Arashiyama",
+  "revid": 103257
+ },
+ {
+  "part": "Characters",
+  "title": "Jun Arashiyama/Abilities",
+  "revid": 90923
+ },
+ {
+  "part": "Characters",
+  "title": "Jun Arashiyama/Plot",
+  "revid": 100344
+ },
+ {
+  "part": "Characters",
+  "title": "Jun Arashiyama/Relationships",
+  "revid": 90922
+ },
+ {
+  "part": "Characters",
+  "title": "Kaede Namekata",
+  "revid": 100220
+ },
+ {
+  "part": "Characters",
+  "title": "Kaho Mikami/Plot",
+  "revid": 102178
+ },
+ {
+  "part": "Characters",
+  "title": "Kai Minamisawa",
+  "revid": 99338
+ },
+ {
+  "part": "Characters",
+  "title": "Kai Minamisawa/Abilities",
+  "revid": 102343
+ },
+ {
+  "part": "Characters",
+  "title": "Kai Minamisawa/Plot",
+  "revid": 101004
+ },
+ {
+  "part": "Characters",
+  "title": "Kai Minamisawa/Relationships",
+  "revid": 99431
+ },
+ {
+  "part": "Characters",
+  "title": "Karin Yuitsuka",
+  "revid": 99380
+ },
+ {
+  "part": "Characters",
+  "title": "Karin Yuitsuka/Plot",
+  "revid": 99423
+ },
+ {
+  "part": "Characters",
+  "title": "Kasumi Mikumo",
+  "revid": 94838
+ },
+ {
+  "part": "Characters",
+  "title": "Katori's Brother",
+  "revid": 87795
+ },
+ {
+  "part": "Characters",
+  "title": "Katori's Father",
+  "revid": 87797
+ },
+ {
+  "part": "Characters",
+  "title": "Katori's Mother",
+  "revid": 87796
+ },
+ {
+  "part": "Characters",
+  "title": "Katsumi Karasawa",
+  "revid": 102387
+ },
+ {
+  "part": "Characters",
+  "title": "Kazuaki Ōji",
+  "revid": 103344
+ },
+ {
+  "part": "Characters",
+  "title": "Kazuaki Ōji/Abilities",
+  "revid": 81976
+ },
+ {
+  "part": "Characters",
+  "title": "Kazuaki Ōji/Plot",
+  "revid": 100108
+ },
+ {
+  "part": "Characters",
+  "title": "Kazuaki Ōji/Relationships",
+  "revid": 102284
+ },
+ {
+  "part": "Characters",
+  "title": "Kazuki Kurauchi",
+  "revid": 103202
+ },
+ {
+  "part": "Characters",
+  "title": "Kazuki Kurauchi/Abilities",
+  "revid": 100794
+ },
+ {
+  "part": "Characters",
+  "title": "Kazuki Kurauchi/Plot",
+  "revid": 88516
+ },
+ {
+  "part": "Characters",
+  "title": "Kazuto Tonooka",
+  "revid": 101689
+ },
+ {
+  "part": "Characters",
+  "title": "Kazuto Tonooka/Abilities",
+  "revid": 99479
+ },
+ {
+  "part": "Characters",
+  "title": "Kazuto Tonooka/Plot",
+  "revid": 92751
+ },
+ {
+  "part": "Characters",
+  "title": "Kei Tachikawa",
+  "revid": 102380
+ },
+ {
+  "part": "Characters",
+  "title": "Kei Tachikawa/Abilities",
+  "revid": 101624
+ },
+ {
+  "part": "Characters",
+  "title": "Kei Tachikawa/Plot",
+  "revid": 97958
+ },
+ {
+  "part": "Characters",
+  "title": "Kei Tachikawa/Relationships",
+  "revid": 99424
+ },
+ {
+  "part": "Characters",
+  "title": "Ken Satori",
+  "revid": 102378
+ },
+ {
+  "part": "Characters",
+  "title": "Ken Satori/Abilities",
+  "revid": 87306
+ },
+ {
+  "part": "Characters",
+  "title": "Ken Satori/Plot",
+  "revid": 100334
+ },
+ {
+  "part": "Characters",
+  "title": "Kengo Sōma",
+  "revid": 100215
+ },
+ {
+  "part": "Characters",
+  "title": "Kirie Konami",
+  "revid": 103207
+ },
+ {
+  "part": "Characters",
+  "title": "Kirie Konami/Abilities",
+  "revid": 102293
+ },
+ {
+  "part": "Characters",
+  "title": "Kirie Konami/Plot",
+  "revid": 91743
+ },
+ {
+  "part": "Characters",
+  "title": "Kirie Konami/Relationships",
+  "revid": 103241
+ },
+ {
+  "part": "Characters",
+  "title": "Kogetsu/Gen'yō",
+  "revid": 103097
+ },
+ {
+  "part": "Characters",
+  "title": "Kogetsu/Senkū",
+  "revid": 103135
+ },
+ {
+  "part": "Characters",
+  "title": "Kogetsu/Spear",
+  "revid": 103140
+ },
+ {
+  "part": "Characters",
+  "title": "Koskero",
+  "revid": 103059
+ },
+ {
+  "part": "Characters",
+  "title": "Koskero/Abilities",
+  "revid": 87391
+ },
+ {
+  "part": "Characters",
+  "title": "Koskero/Plot",
+  "revid": 83507
+ },
+ {
+  "part": "Characters",
+  "title": "Kotarō Tomoe",
+  "revid": 103052
+ },
+ {
+  "part": "Characters",
+  "title": "Kotarō Tomoe/Abilities",
+  "revid": 100293
+ },
+ {
+  "part": "Characters",
+  "title": "Kotarō Tomoe/Plot",
+  "revid": 102290
+ },
+ {
+  "part": "Characters",
+  "title": "Kotarō Tomoe/Relationships",
+  "revid": 100294
+ },
+ {
+  "part": "Characters",
+  "title": "Kuniharu Kakizaki",
+  "revid": 102713
+ },
+ {
+  "part": "Characters",
+  "title": "Kuniharu Kakizaki/Abilities",
+  "revid": 89088
+ },
+ {
+  "part": "Characters",
+  "title": "Kuniharu Kakizaki/Plot",
+  "revid": 102283
+ },
+ {
+  "part": "Characters",
+  "title": "Kuniharu Kakizaki/Relationships",
+  "revid": 99425
+ },
+ {
+  "part": "Characters",
+  "title": "Kyōko Sawamura",
+  "revid": 97870
+ },
+ {
+  "part": "Characters",
+  "title": "Kyōko Sawamura/Plot",
+  "revid": 97871
+ },
+ {
+  "part": "Characters",
+  "title": "Kyōsuke Karasuma",
+  "revid": 103350
+ },
+ {
+  "part": "Characters",
+  "title": "Kyōsuke Karasuma/Abilities",
+  "revid": 97697
+ },
+ {
+  "part": "Characters",
+  "title": "Kyōsuke Karasuma/Plot",
+  "revid": 101743
+ },
+ {
+  "part": "Characters",
+  "title": "Kō Murakami",
+  "revid": 99064
+ },
+ {
+  "part": "Characters",
+  "title": "Kō Murakami/Abilities",
+  "revid": 97890
+ },
+ {
+  "part": "Characters",
+  "title": "Kō Murakami/Plot",
+  "revid": 101843
+ },
+ {
+  "part": "Characters",
+  "title": "Kō Murakami/Relationships",
+  "revid": 99430
+ },
+ {
+  "part": "Characters",
+  "title": "Kōhei Izumi",
+  "revid": 100930
+ },
+ {
+  "part": "Characters",
+  "title": "Kōhei Izumi/Abilities",
+  "revid": 100964
+ },
+ {
+  "part": "Characters",
+  "title": "Kōhei Izumi/Plot",
+  "revid": 100963
+ },
+ {
+  "part": "Characters",
+  "title": "Kōji Oki",
+  "revid": 102167
+ },
+ {
+  "part": "Characters",
+  "title": "Kōji Oki/Abilities",
+  "revid": 92539
+ },
+ {
+  "part": "Characters",
+  "title": "Kōji Oki/Plot",
+  "revid": 102285
+ },
+ {
+  "part": "Characters",
+  "title": "Kōji Oki/Relationships",
+  "revid": 99428
+ },
+ {
+  "part": "Characters",
+  "title": "Kōtarō Suwa",
+  "revid": 99342
+ },
+ {
+  "part": "Characters",
+  "title": "Kōtarō Suwa/Abilities",
+  "revid": 99273
+ },
+ {
+  "part": "Characters",
+  "title": "Kōtarō Suwa/Plot",
+  "revid": 97921
+ },
+ {
+  "part": "Characters",
+  "title": "Kōtarō Suwa/Relationships",
+  "revid": 99370
+ },
+ {
+  "part": "Characters",
+  "title": "Madoka Ui/Plot",
+  "revid": 97615
+ },
+ {
+  "part": "Characters",
+  "title": "Madoka Ui/Relationships",
+  "revid": 99408
+ },
+ {
+  "part": "Characters",
+  "title": "Mai Kitagawa",
+  "revid": 99938
+ },
+ {
+  "part": "Characters",
+  "title": "Mako Hitomi",
+  "revid": 99410
+ },
+ {
+  "part": "Characters",
+  "title": "Mako Hitomi/Abilities",
+  "revid": 99407
+ },
+ {
+  "part": "Characters",
+  "title": "Mako Hitomi/Plot",
+  "revid": 91143
+ },
+ {
+  "part": "Characters",
+  "title": "Mako Hitomi/Relationships",
+  "revid": 99409
+ },
+ {
+  "part": "Characters",
+  "title": "Makoto Chano/Abilities",
+  "revid": 87299
+ },
+ {
+  "part": "Characters",
+  "title": "Makoto Chano/Plot",
+  "revid": 100353
+ },
+ {
+  "part": "Characters",
+  "title": "Makoto Yuiga",
+  "revid": 88836
+ },
+ {
+  "part": "Characters",
+  "title": "Manabu Kai",
+  "revid": 100221
+ },
+ {
+  "part": "Characters",
+  "title": "Maori Hosoi",
+  "revid": 102166
+ },
+ {
+  "part": "Characters",
+  "title": "Maori Hosoi/Plot",
+  "revid": 97744
+ },
+ {
+  "part": "Characters",
+  "title": "Masafumi Shinoda",
+  "revid": 91084
+ },
+ {
+  "part": "Characters",
+  "title": "Masafumi Shinoda/Abilities",
+  "revid": 102294
+ },
+ {
+  "part": "Characters",
+  "title": "Masafumi Shinoda/Plot",
+  "revid": 91066
+ },
+ {
+  "part": "Characters",
+  "title": "Masamune Kido",
+  "revid": 103455
+ },
+ {
+  "part": "Characters",
+  "title": "Masamune Kido/Plot",
+  "revid": 100359
+ },
+ {
+  "part": "Characters",
+  "title": "Masataka Ninomiya",
+  "revid": 103349
+ },
+ {
+  "part": "Characters",
+  "title": "Masataka Ninomiya/Abilities",
+  "revid": 91067
+ },
+ {
+  "part": "Characters",
+  "title": "Masataka Ninomiya/Plot",
+  "revid": 102350
+ },
+ {
+  "part": "Characters",
+  "title": "Masataka Ninomiya/Relationships",
+  "revid": 90899
+ },
+ {
+  "part": "Characters",
+  "title": "Masato Kageura",
+  "revid": 103346
+ },
+ {
+  "part": "Characters",
+  "title": "Masato Kageura/Abilities",
+  "revid": 97885
+ },
+ {
+  "part": "Characters",
+  "title": "Masato Kageura/Plot",
+  "revid": 101001
+ },
+ {
+  "part": "Characters",
+  "title": "Masato Kageura/Relationships",
+  "revid": 102355
+ },
+ {
+  "part": "Characters",
+  "title": "Mato Kujō",
+  "revid": 100213
+ },
+ {
+  "part": "Characters",
+  "title": "Michael Cronin",
+  "revid": 103206
+ },
+ {
+  "part": "Characters",
+  "title": "Michael Cronin/Plot",
+  "revid": 100683
+ },
+ {
+  "part": "Characters",
+  "title": "Minoru Hata",
+  "revid": 98268
+ },
+ {
+  "part": "Characters",
+  "title": "Mira",
+  "revid": 103056
+ },
+ {
+  "part": "Characters",
+  "title": "Mira/Abilities",
+  "revid": 87348
+ },
+ {
+  "part": "Characters",
+  "title": "Mira/Plot",
+  "revid": 102349
+ },
+ {
+  "part": "Characters",
+  "title": "Mira/Relationships",
+  "revid": 91053
+ },
+ {
+  "part": "Characters",
+  "title": "Mirai Hatohara",
+  "revid": 100070
+ },
+ {
+  "part": "Characters",
+  "title": "Mirai Hatohara/Abilities",
+  "revid": 87785
+ },
+ {
+  "part": "Characters",
+  "title": "Mirai Hatohara/Plot",
+  "revid": 98643
+ },
+ {
+  "part": "Characters",
+  "title": "Mirai Hatohara/Relationships",
+  "revid": 99406
+ },
+ {
+  "part": "Characters",
+  "title": "Mitsuru Tokieda",
+  "revid": 102377
+ },
+ {
+  "part": "Characters",
+  "title": "Mitsuru Tokieda/Abilities",
+  "revid": 94349
+ },
+ {
+  "part": "Characters",
+  "title": "Mitsuru Tokieda/Plot",
+  "revid": 98339
+ },
+ {
+  "part": "Characters",
+  "title": "Mitsuya Koinuma",
+  "revid": 102634
+ },
+ {
+  "part": "Characters",
+  "title": "Miyoshi",
+  "revid": 100038
+ },
+ {
+  "part": "Characters",
+  "title": "Mizunuma",
+  "revid": 94843
+ },
+ {
+  "part": "Characters",
+  "title": "Moribayashi",
+  "revid": 100039
+ },
+ {
+  "part": "Characters",
+  "title": "Motoki Suzumura",
+  "revid": 100218
+ },
+ {
+  "part": "Characters",
+  "title": "Noboru Koarai",
+  "revid": 102134
+ },
+ {
+  "part": "Characters",
+  "title": "Noboru Koarai/Abilities",
+  "revid": 98267
+ },
+ {
+  "part": "Characters",
+  "title": "Noboru Koarai/Plot",
+  "revid": 100369
+ },
+ {
+  "part": "Characters",
+  "title": "Noboru Koarai/Relationships",
+  "revid": 99360
+ },
+ {
+  "part": "Characters",
+  "title": "Nono Fujimaru",
+  "revid": 102154
+ },
+ {
+  "part": "Characters",
+  "title": "Nono Fujimaru/Abilities",
+  "revid": 81197
+ },
+ {
+  "part": "Characters",
+  "title": "Nono Fujimaru/Plot",
+  "revid": 100933
+ },
+ {
+  "part": "Characters",
+  "title": "Nono Fujimaru/Relationships",
+  "revid": 90773
+ },
+ {
+  "part": "Characters",
+  "title": "Nozomi Kako",
+  "revid": 101270
+ },
+ {
+  "part": "Characters",
+  "title": "Nozomi Kako/Abilities",
+  "revid": 100981
+ },
+ {
+  "part": "Characters",
+  "title": "Nozomi Kako/Plot",
+  "revid": 100337
+ },
+ {
+  "part": "Characters",
+  "title": "Nozomi Kako/Relationships",
+  "revid": 99361
+ },
+ {
+  "part": "Characters",
+  "title": "Orkan Marduk",
+  "revid": 100041
+ },
+ {
+  "part": "Characters",
+  "title": "Orkan Marduk/Abilities",
+  "revid": 87390
+ },
+ {
+  "part": "Characters",
+  "title": "Orkan Marduk/Plot",
+  "revid": 94384
+ },
+ {
+  "part": "Characters",
+  "title": "Osamu Mikumo",
+  "revid": 103223
+ },
+ {
+  "part": "Characters",
+  "title": "Osamu Mikumo/Abilities",
+  "revid": 100951
+ },
+ {
+  "part": "Characters",
+  "title": "Osamu Mikumo/Plot",
+  "revid": 100915
+ },
+ {
+  "part": "Characters",
+  "title": "Osamu Mikumo/Relationships",
+  "revid": 98059
+ },
+ {
+  "part": "Characters",
+  "title": "Raijinmaru",
+  "revid": 103449
+ },
+ {
+  "part": "Characters",
+  "title": "Ranbanein",
+  "revid": 102216
+ },
+ {
+  "part": "Characters",
+  "title": "Ranbanein/Abilities",
+  "revid": 99660
+ },
+ {
+  "part": "Characters",
+  "title": "Ranbanein/Plot",
+  "revid": 99657
+ },
+ {
+  "part": "Characters",
+  "title": "Ranbanein/Relationships",
+  "revid": 99656
+ },
+ {
+  "part": "Characters",
+  "title": "Raygust/Thruster",
+  "revid": 101176
+ },
+ {
+  "part": "Characters",
+  "title": "Raymond",
+  "revid": 94987
+ },
+ {
+  "part": "Characters",
+  "title": "Reghindetz",
+  "revid": 100473
+ },
+ {
+  "part": "Characters",
+  "title": "Reghindetz/Abilities",
+  "revid": 87368
+ },
+ {
+  "part": "Characters",
+  "title": "Reghindetz/Plot",
+  "revid": 100363
+ },
+ {
+  "part": "Characters",
+  "title": "Rei Nasu/Abilities",
+  "revid": 94383
+ },
+ {
+  "part": "Characters",
+  "title": "Rei Nasu/Plot",
+  "revid": 100332
+ },
+ {
+  "part": "Characters",
+  "title": "Rei Nasu/Relationships",
+  "revid": 99383
+ },
+ {
+  "part": "Characters",
+  "title": "Reiji Kizaki",
+  "revid": 103426
+ },
+ {
+  "part": "Characters",
+  "title": "Reiji Kizaki/Abilities",
+  "revid": 99942
+ },
+ {
+  "part": "Characters",
+  "title": "Reiji Kizaki/Plot",
+  "revid": 100358
+ },
+ {
+  "part": "Characters",
+  "title": "Reiji Kizaki/Relationships",
+  "revid": 99404
+ },
+ {
+  "part": "Characters",
+  "title": "Ren Tsukimi",
+  "revid": 98631
+ },
+ {
+  "part": "Characters",
+  "title": "Ren Tsukimi/Abilities",
+  "revid": 88950
+ },
+ {
+  "part": "Characters",
+  "title": "Ren Tsukimi/Plot",
+  "revid": 100113
+ },
+ {
+  "part": "Characters",
+  "title": "Replica",
+  "revid": 103077
+ },
+ {
+  "part": "Characters",
+  "title": "Replica/Abilities",
+  "revid": 100277
+ },
+ {
+  "part": "Characters",
+  "title": "Replica/Plot",
+  "revid": 92569
+ },
+ {
+  "part": "Characters",
+  "title": "Replica/Relationships",
+  "revid": 99388
+ },
+ {
+  "part": "Characters",
+  "title": "Rika Rokuta",
+  "revid": 94640
+ },
+ {
+  "part": "Characters",
+  "title": "Rin Kagami",
+  "revid": 98925
+ },
+ {
+  "part": "Characters",
+  "title": "Rin Kagami/Abilities",
+  "revid": 87394
+ },
+ {
+  "part": "Characters",
+  "title": "Rin Kagami/Plot",
+  "revid": 101839
+ },
+ {
+  "part": "Characters",
+  "title": "Rinji Amatori",
+  "revid": 87793
+ },
+ {
+  "part": "Characters",
+  "title": "Rinji Amatori/Plot",
+  "revid": 100370
+ },
+ {
+  "part": "Characters",
+  "title": "Rintarō Chihiro",
+  "revid": 100219
+ },
+ {
+  "part": "Characters",
+  "title": "Rokurō Wakamura",
+  "revid": 98919
+ },
+ {
+  "part": "Characters",
+  "title": "Rokurō Wakamura/Abilities",
+  "revid": 87363
+ },
+ {
+  "part": "Characters",
+  "title": "Rokurō Wakamura/Plot",
+  "revid": 90989
+ },
+ {
+  "part": "Characters",
+  "title": "Rokurō Wakamura/Relationships",
+  "revid": 103407
+ },
+ {
+  "part": "Characters",
+  "title": "Rui Osano",
+  "revid": 97608
+ },
+ {
+  "part": "Characters",
+  "title": "Rui Osano/Plot",
+  "revid": 101841
+ },
+ {
+  "part": "Characters",
+  "title": "Rui Osano/Relationships",
+  "revid": 99389
+ },
+ {
+  "part": "Characters",
+  "title": "Ruka Shinoda",
+  "revid": 93096
+ },
+ {
+  "part": "Characters",
+  "title": "Ruka Shinoda (Talented Elite Jin)",
+  "revid": 88838
+ },
+ {
+  "part": "Characters",
+  "title": "Ruka Shinoda/Plot",
+  "revid": 83196
+ },
+ {
+  "part": "Characters",
+  "title": "Ruka Shinoda/Relationships",
+  "revid": 89492
+ },
+ {
+  "part": "Characters",
+  "title": "Ryō Utagawa",
+  "revid": 100731
+ },
+ {
+  "part": "Characters",
+  "title": "Ryō Utagawa/Abilities",
+  "revid": 100973
+ },
+ {
+  "part": "Characters",
+  "title": "Ryō Utagawa/Plot",
+  "revid": 100107
+ },
+ {
+  "part": "Characters",
+  "title": "Ryō Utagawa/Relationships",
+  "revid": 91619
+ },
+ {
+  "part": "Characters",
+  "title": "Ryōji Kiriyama",
+  "revid": 100212
+ },
+ {
+  "part": "Characters",
+  "title": "Ryūji Saeki",
+  "revid": 100121
+ },
+ {
+  "part": "Characters",
+  "title": "Ryūji Saeki/Plot",
+  "revid": 92574
+ },
+ {
+  "part": "Characters",
+  "title": "Saho Arashiyama",
+  "revid": 103169
+ },
+ {
+  "part": "Characters",
+  "title": "Sakurako Taketomi",
+  "revid": 102356
+ },
+ {
+  "part": "Characters",
+  "title": "Sakurako Taketomi/Plot",
+  "revid": 101842
+ },
+ {
+  "part": "Characters",
+  "title": "Satoshi Mizukami",
+  "revid": 102168
+ },
+ {
+  "part": "Characters",
+  "title": "Satoshi Mizukami/Abilities",
+  "revid": 102289
+ },
+ {
+  "part": "Characters",
+  "title": "Satoshi Mizukami/Plot",
+  "revid": 102287
+ },
+ {
+  "part": "Characters",
+  "title": "Satoshi Mizukami/Relationships",
+  "revid": 99372
+ },
+ {
+  "part": "Characters",
+  "title": "Sayoko Shiki",
+  "revid": 97532
+ },
+ {
+  "part": "Characters",
+  "title": "Sayoko Shiki/Abilities",
+  "revid": 87399
+ },
+ {
+  "part": "Characters",
+  "title": "Sayoko Shiki/Plot",
+  "revid": 99161
+ },
+ {
+  "part": "Characters",
+  "title": "Sayoko Shiki/Relationships",
+  "revid": 99371
+ },
+ {
+  "part": "Characters",
+  "title": "Shield/Full Guard",
+  "revid": 101337
+ },
+ {
+  "part": "Characters",
+  "title": "Shin Kazama",
+  "revid": 100214
+ },
+ {
+  "part": "Characters",
+  "title": "Shinji Fuyushima",
+  "revid": 103253
+ },
+ {
+  "part": "Characters",
+  "title": "Shinji Fuyushima/Abilities",
+  "revid": 94351
+ },
+ {
+  "part": "Characters",
+  "title": "Shinji Fuyushima/Plot",
+  "revid": 100968
+ },
+ {
+  "part": "Characters",
+  "title": "Shinnosuke Tsuji",
+  "revid": 103252
+ },
+ {
+  "part": "Characters",
+  "title": "Shinnosuke Tsuji/Abilities",
+  "revid": 101623
+ },
+ {
+  "part": "Characters",
+  "title": "Shinnosuke Tsuji/Plot",
+  "revid": 102288
+ },
+ {
+  "part": "Characters",
+  "title": "Shinnosuke Tsuji/Relationships",
+  "revid": 100993
+ },
+ {
+  "part": "Characters",
+  "title": "Shiori Usami",
+  "revid": 100137
+ },
+ {
+  "part": "Characters",
+  "title": "Shiori Usami/Abilities",
+  "revid": 87406
+ },
+ {
+  "part": "Characters",
+  "title": "Shiori Usami/Plot",
+  "revid": 100955
+ },
+ {
+  "part": "Characters",
+  "title": "Shiori Usami/Relationships",
+  "revid": 90803
+ },
+ {
+  "part": "Characters",
+  "title": "Shirō Kikuchihara",
+  "revid": 98104
+ },
+ {
+  "part": "Characters",
+  "title": "Shirō Kikuchihara/Abilities",
+  "revid": 97891
+ },
+ {
+  "part": "Characters",
+  "title": "Shirō Kikuchihara/Plot",
+  "revid": 102360
+ },
+ {
+  "part": "Characters",
+  "title": "Shun Midorikawa",
+  "revid": 100018
+ },
+ {
+  "part": "Characters",
+  "title": "Shun Midorikawa/Abilities",
+  "revid": 94350
+ },
+ {
+  "part": "Characters",
+  "title": "Shun Midorikawa/Plot",
+  "revid": 100342
+ },
+ {
+  "part": "Characters",
+  "title": "Shun Midorikawa/Relationships",
+  "revid": 99367
+ },
+ {
+  "part": "Characters",
+  "title": "Shōhei Kodera",
+  "revid": 103200
+ },
+ {
+  "part": "Characters",
+  "title": "Shōhei Kodera/Abilities",
+  "revid": 87305
+ },
+ {
+  "part": "Characters",
+  "title": "Shōhei Kodera/Plot",
+  "revid": 94150
+ },
+ {
+  "part": "Characters",
+  "title": "Shūji Miwa",
+  "revid": 101250
+ },
+ {
+  "part": "Characters",
+  "title": "Shūji Miwa/Abilities",
+  "revid": 100428
+ },
+ {
+  "part": "Characters",
+  "title": "Shūji Miwa/Plot",
+  "revid": 100989
+ },
+ {
+  "part": "Characters",
+  "title": "Shūji Miwa/Relationships",
+  "revid": 100257
+ },
+ {
+  "part": "Characters",
+  "title": "Somei's Father",
+  "revid": 87799
+ },
+ {
+  "part": "Characters",
+  "title": "Somei's Mother",
+  "revid": 87798
+ },
+ {
+  "part": "Characters",
+  "title": "Sumiharu Inukai",
+  "revid": 102373
+ },
+ {
+  "part": "Characters",
+  "title": "Sumiharu Inukai/Abilities",
+  "revid": 102279
+ },
+ {
+  "part": "Characters",
+  "title": "Sumiharu Inukai/Plot",
+  "revid": 97848
+ },
+ {
+  "part": "Characters",
+  "title": "Sumiharu Inukai/Relationships",
+  "revid": 100994
+ },
+ {
+  "part": "Characters",
+  "title": "Sōgetsu/Axe",
+  "revid": 102081
+ },
+ {
+  "part": "Characters",
+  "title": "Sōgetsu/Connector",
+  "revid": 103351
+ },
+ {
+  "part": "Characters",
+  "title": "Sōgetsu/Twinblade",
+  "revid": 103399
+ },
+ {
+  "part": "Characters",
+  "title": "Sōichi Mogami",
+  "revid": 101749
+ },
+ {
+  "part": "Characters",
+  "title": "Sōya Kazama",
+  "revid": 103320
+ },
+ {
+  "part": "Characters",
+  "title": "Sōya Kazama/Abilities",
+  "revid": 94357
+ },
+ {
+  "part": "Characters",
+  "title": "Sōya Kazama/Plot",
+  "revid": 98283
+ },
+ {
+  "part": "Characters",
+  "title": "Sōya Kazama/Relationships",
+  "revid": 91004
+ },
+ {
+  "part": "Characters",
+  "title": "Tadaomi Kanda",
+  "revid": 103190
+ },
+ {
+  "part": "Characters",
+  "title": "Tadashi Yuiga",
+  "revid": 88837
+ },
+ {
+  "part": "Characters",
+  "title": "Taichi Betsuyaku",
+  "revid": 98698
+ },
+ {
+  "part": "Characters",
+  "title": "Taichi Betsuyaku/Abilities",
+  "revid": 90799
+ },
+ {
+  "part": "Characters",
+  "title": "Taichi Betsuyaku/Plot",
+  "revid": 100061
+ },
+ {
+  "part": "Characters",
+  "title": "Taichi Betsuyaku/Relationships",
+  "revid": 99374
+ },
+ {
+  "part": "Characters",
+  "title": "Takaaki Katagiri",
+  "revid": 100229
+ },
+ {
+  "part": "Characters",
+  "title": "Takeru Yuiga",
+  "revid": 100394
+ },
+ {
+  "part": "Characters",
+  "title": "Takeru Yuiga/Abilities",
+  "revid": 94356
+ },
+ {
+  "part": "Characters",
+  "title": "Takeru Yuiga/Plot",
+  "revid": 81807
+ },
+ {
+  "part": "Characters",
+  "title": "Takuma Yuba",
+  "revid": 100226
+ },
+ {
+  "part": "Characters",
+  "title": "Takuma Yuba/Abilities",
+  "revid": 88829
+ },
+ {
+  "part": "Characters",
+  "title": "Takuma Yuba/Plot",
+  "revid": 93804
+ },
+ {
+  "part": "Characters",
+  "title": "Takumi Rindō",
+  "revid": 97957
+ },
+ {
+  "part": "Characters",
+  "title": "Tatsuhito Ikoma",
+  "revid": 102162
+ },
+ {
+  "part": "Characters",
+  "title": "Tatsuhito Ikoma/Abilities",
+  "revid": 102297
+ },
+ {
+  "part": "Characters",
+  "title": "Tatsuhito Ikoma/Plot",
+  "revid": 101003
+ },
+ {
+  "part": "Characters",
+  "title": "Tatsuhito Ikoma/Relationships",
+  "revid": 92526
+ },
+ {
+  "part": "Characters",
+  "title": "Tatsuya Kuruma/Abilities",
+  "revid": 99937
+ },
+ {
+  "part": "Characters",
+  "title": "Tatsuya Kuruma/Plot",
+  "revid": 99166
+ },
+ {
+  "part": "Characters",
+  "title": "Tatsuya Kuruma/Relationships",
+  "revid": 99376
+ },
+ {
+  "part": "Characters",
+  "title": "Teruteru Kōda/Abilities",
+  "revid": 87301
+ },
+ {
+  "part": "Characters",
+  "title": "Teruteru Kōda/Plot",
+  "revid": 100335
+ },
+ {
+  "part": "Characters",
+  "title": "Tetsuji Arafune",
+  "revid": 98847
+ },
+ {
+  "part": "Characters",
+  "title": "Tetsuji Arafune/Abilities",
+  "revid": 102630
+ },
+ {
+  "part": "Characters",
+  "title": "Tetsuji Arafune/Plot",
+  "revid": 102296
+ },
+ {
+  "part": "Characters",
+  "title": "Tetsuji Arafune/Relationships",
+  "revid": 99379
+ },
+ {
+  "part": "Characters",
+  "title": "Tetsuya Umesaki",
+  "revid": 100193
+ },
+ {
+  "part": "Characters",
+  "title": "Trigger/Black Trigger",
+  "revid": 103084
+ },
+ {
+  "part": "Characters",
+  "title": "Trigger/Crown Trigger",
+  "revid": 101281
+ },
+ {
+  "part": "Characters",
+  "title": "Trigger/Mother Trigger",
+  "revid": 103083
+ },
+ {
+  "part": "Characters",
+  "title": "Tsukihiko Amō",
+  "revid": 102036
+ },
+ {
+  "part": "Characters",
+  "title": "Tsukihiko Amō/Abilities",
+  "revid": 102034
+ },
+ {
+  "part": "Characters",
+  "title": "Tsukihiko Amō/Plot",
+  "revid": 101902
+ },
+ {
+  "part": "Characters",
+  "title": "Tsuneyuki Okudera",
+  "revid": 102135
+ },
+ {
+  "part": "Characters",
+  "title": "Tsuneyuki Okudera/Abilities",
+  "revid": 89859
+ },
+ {
+  "part": "Characters",
+  "title": "Tsuneyuki Okudera/Plot",
+  "revid": 90900
+ },
+ {
+  "part": "Characters",
+  "title": "Tsuneyuki Okudera/Relationships",
+  "revid": 99377
+ },
+ {
+  "part": "Characters",
+  "title": "Tōichirō Momozono",
+  "revid": 102122
+ },
+ {
+  "part": "Characters",
+  "title": "Tōru Narasaka",
+  "revid": 100984
+ },
+ {
+  "part": "Characters",
+  "title": "Tōru Narasaka/Abilities",
+  "revid": 94286
+ },
+ {
+  "part": "Characters",
+  "title": "Tōru Narasaka/Plot",
+  "revid": 98328
+ },
+ {
+  "part": "Characters",
+  "title": "Tōru Narasaka/Relationships",
+  "revid": 100985
+ },
+ {
+  "part": "Characters",
+  "title": "Vittano",
+  "revid": 94852
+ },
+ {
+  "part": "Characters",
+  "title": "Viza",
+  "revid": 103205
+ },
+ {
+  "part": "Characters",
+  "title": "Viza/Abilities",
+  "revid": 97609
+ },
+ {
+  "part": "Characters",
+  "title": "Viza/Plot",
+  "revid": 72668
+ },
+ {
+  "part": "Characters",
+  "title": "Viza/Relationships",
+  "revid": 93397
+ },
+ {
+  "part": "Characters",
+  "title": "Wataru Urushima",
+  "revid": 100032
+ },
+ {
+  "part": "Characters",
+  "title": "Wen Sō",
+  "revid": 103060
+ },
+ {
+  "part": "Characters",
+  "title": "Wen Sō/Abilities",
+  "revid": 100940
+ },
+ {
+  "part": "Characters",
+  "title": "Wen Sō/Plot",
+  "revid": 82166
+ },
+ {
+  "part": "Characters",
+  "title": "Yomi",
+  "revid": 101127
+ },
+ {
+  "part": "Characters",
+  "title": "Yomi/Abilities",
+  "revid": 103088
+ },
+ {
+  "part": "Characters",
+  "title": "Yomi/Plot",
+  "revid": 82164
+ },
+ {
+  "part": "Characters",
+  "title": "Yoshito Hanzaki",
+  "revid": 101253
+ },
+ {
+  "part": "Characters",
+  "title": "Yoshito Hanzaki/Abilities",
+  "revid": 102546
+ },
+ {
+  "part": "Characters",
+  "title": "Yoshito Hanzaki/Plot",
+  "revid": 100347
+ },
+ {
+  "part": "Characters",
+  "title": "Yotsuya",
+  "revid": 94839
+ },
+ {
+  "part": "Characters",
+  "title": "Yuka Kon",
+  "revid": 93067
+ },
+ {
+  "part": "Characters",
+  "title": "Yuka Kon/Abilities",
+  "revid": 87398
+ },
+ {
+  "part": "Characters",
+  "title": "Yuka Kon/Plot",
+  "revid": 97967
+ },
+ {
+  "part": "Characters",
+  "title": "Yuka Kon/Relationships",
+  "revid": 99364
+ },
+ {
+  "part": "Characters",
+  "title": "Yukari Obishima",
+  "revid": 103224
+ },
+ {
+  "part": "Characters",
+  "title": "Yukari Obishima/Abilities",
+  "revid": 103263
+ },
+ {
+  "part": "Characters",
+  "title": "Yukari Obishima/Plot",
+  "revid": 98242
+ },
+ {
+  "part": "Characters",
+  "title": "Yukimaru Ichijō",
+  "revid": 103238
+ },
+ {
+  "part": "Characters",
+  "title": "Yuri Rindō",
+  "revid": 94804
+ },
+ {
+  "part": "Characters",
+  "title": "Yuri Rindō/Plot",
+  "revid": 97822
+ },
+ {
+  "part": "Characters",
+  "title": "Yutaka Kashio",
+  "revid": 102148
+ },
+ {
+  "part": "Characters",
+  "title": "Yutaka Kashio/Abilities",
+  "revid": 99148
+ },
+ {
+  "part": "Characters",
+  "title": "Yutaka Kashio/Plot",
+  "revid": 90746
+ },
+ {
+  "part": "Characters",
+  "title": "Yuu Kunichika/Abilities",
+  "revid": 94340
+ },
+ {
+  "part": "Characters",
+  "title": "Yuu Kunichika/Plot",
+  "revid": 94238
+ },
+ {
+  "part": "Characters",
+  "title": "Yuu Kunichika/Relationships",
+  "revid": 102256
+ },
+ {
+  "part": "Characters",
+  "title": "Yuzuru Ema",
+  "revid": 99411
+ },
+ {
+  "part": "Characters",
+  "title": "Yuzuru Ema/Abilities",
+  "revid": 87385
+ },
+ {
+  "part": "Characters",
+  "title": "Yuzuru Ema/Plot",
+  "revid": 100997
+ },
+ {
+  "part": "Characters",
+  "title": "Yuzuru Ema/Relationships",
+  "revid": 99421
+ },
+ {
+  "part": "Characters",
+  "title": "Yōko Katori",
+  "revid": 103230
+ },
+ {
+  "part": "Characters",
+  "title": "Yōko Katori/Abilities",
+  "revid": 91018
+ },
+ {
+  "part": "Characters",
+  "title": "Yōko Katori/Plot",
+  "revid": 99158
+ },
+ {
+  "part": "Characters",
+  "title": "Yōko Katori/Relationships",
+  "revid": 99418
+ },
+ {
+  "part": "Characters",
+  "title": "Yōsuke Yoneya",
+  "revid": 98581
+ },
+ {
+  "part": "Characters",
+  "title": "Yōsuke Yoneya/Abilities",
+  "revid": 89857
+ },
+ {
+  "part": "Characters",
+  "title": "Yōsuke Yoneya/Plot",
+  "revid": 98000
+ },
+ {
+  "part": "Characters",
+  "title": "Yōsuke Yoneya/Relationships",
+  "revid": 100986
+ },
+ {
+  "part": "Characters",
+  "title": "Yōtarō Rindō",
+  "revid": 103090
+ },
+ {
+  "part": "Characters",
+  "title": "Yōtarō Rindō/Plot",
+  "revid": 97893
+ },
+ {
+  "part": "Characters",
+  "title": "Yūgo Kuga",
+  "revid": 94797
+ },
+ {
+  "part": "Characters",
+  "title": "Yūichi Jin",
+  "revid": 103254
+ },
+ {
+  "part": "Characters",
+  "title": "Yūichi Jin (Talented Elite Jin)",
+  "revid": 88834
+ },
+ {
+  "part": "Characters",
+  "title": "Yūichi Jin/Abilities",
+  "revid": 100950
+ },
+ {
+  "part": "Characters",
+  "title": "Yūichi Jin/Plot",
+  "revid": 102364
+ },
+ {
+  "part": "Characters",
+  "title": "Yūichi Jin/Relationships",
+  "revid": 99422
+ },
+ {
+  "part": "Characters",
+  "title": "Yūichirō Yoshizato",
+  "revid": 100031
+ },
+ {
+  "part": "Characters",
+  "title": "Yūko Kumagai",
+  "revid": 103321
+ },
+ {
+  "part": "Characters",
+  "title": "Yūko Kumagai/Abilities",
+  "revid": 102347
+ },
+ {
+  "part": "Characters",
+  "title": "Yūko Kumagai/Plot",
+  "revid": 101855
+ },
+ {
+  "part": "Characters",
+  "title": "Yūko Kumagai/Relationships",
+  "revid": 99416
+ },
+ {
+  "part": "Characters",
+  "title": "Yūma Kuga",
+  "revid": 102971
+ },
+ {
+  "part": "Characters",
+  "title": "Yūma Kuga/Abilities",
+  "revid": 103260
+ },
+ {
+  "part": "Characters",
+  "title": "Yūma Kuga/Plot",
+  "revid": 100343
+ },
+ {
+  "part": "Characters",
+  "title": "Yūma Kuga/Relationships",
+  "revid": 103316
+ },
+ {
+  "part": "Characters",
+  "title": "Yūta Miura",
+  "revid": 101825
+ },
+ {
+  "part": "Characters",
+  "title": "Yūta Miura/Abilities",
+  "revid": 87362
+ },
+ {
+  "part": "Characters",
+  "title": "Yūta Miura/Plot",
+  "revid": 90994
+ },
+ {
+  "part": "Characters",
+  "title": "Yūta Miura/Relationships",
+  "revid": 99417
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Alektor",
+  "revid": 103121
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Asteroid",
+  "revid": 103108
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Bagworm",
+  "revid": 101259
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Bail Out",
+  "revid": 103139
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Chameleon",
+  "revid": 103443
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Chelidon",
+  "revid": 101032
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Despinis",
+  "revid": 101276
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Dummy Beacon",
+  "revid": 103115
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Egret",
+  "revid": 103113
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Escudo",
+  "revid": 101365
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Fengari",
+  "revid": 103341
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Full Arms",
+  "revid": 103116
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Full Attack",
+  "revid": 101417
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Fūjin",
+  "revid": 102434
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Geist",
+  "revid": 103141
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Gimlet",
+  "revid": 101325
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Grasshopper",
+  "revid": 101266
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Hornet",
+  "revid": 103023
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Hound",
+  "revid": 103107
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Ibis",
+  "revid": 101400
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Idaten",
+  "revid": 103228
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Kogetsu",
+  "revid": 101346
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Lampyris",
+  "revid": 100535
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Lead Bullet",
+  "revid": 102522
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Lightning",
+  "revid": 103261
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Manual Mode",
+  "revid": 103089
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Meteor",
+  "revid": 103112
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Nikokyra",
+  "revid": 101174
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Organon",
+  "revid": 103225
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Radar",
+  "revid": 101314
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Raygust",
+  "revid": 102935
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Salamander",
+  "revid": 102255
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Scorpion",
+  "revid": 103343
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Servitora",
+  "revid": 101430
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Shield",
+  "revid": 103105
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Side Effect",
+  "revid": 103248
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Silencer",
+  "revid": 101228
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Speiraskia",
+  "revid": 102635
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Spider",
+  "revid": 100642
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Starmaker",
+  "revid": 102504
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Switchbox",
+  "revid": 103331
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Sōgetsu",
+  "revid": 103133
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Teleporter",
+  "revid": 102353
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Thugater",
+  "revid": 101277
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Tomahawk",
+  "revid": 102265
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Trigger",
+  "revid": 103131
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Trion Body",
+  "revid": 103373
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Trion Receptor",
+  "revid": 103142
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Tsuchigami",
+  "revid": 83100
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Vasilissa",
+  "revid": 101164
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Viper",
+  "revid": 103324
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Vorvoros",
+  "revid": 101156
+ },
+ {
+  "part": "Triggers and Abilities",
+  "title": "Yūma's Black Trigger",
+  "revid": 103111
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "12 Zodiacs",
+  "revid": 102729
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Aftokrator",
+  "revid": 84830
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "All-Rounder",
+  "revid": 103127
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Arafune Squad",
+  "revid": 98211
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Arashiyama Squad",
+  "revid": 103044
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Aristera",
+  "revid": 99160
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Attacker",
+  "revid": 100727
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Azuma Squad",
+  "revid": 103069
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Battle Simulation Exercise",
+  "revid": 102554
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Border Briefing File",
+  "revid": 102731
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Border vs. Hyrein and Mira",
+  "revid": 100462
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Border's Top Attackers vs. Gatlin and Ratarykov",
+  "revid": 100478
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Calvaria",
+  "revid": 83431
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Calvaria vs. Spinthir",
+  "revid": 100615
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Category:Locations",
+  "revid": 13142
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Chano Squad",
+  "revid": 102192
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Characters",
+  "revid": 102717
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Chion",
+  "revid": 103165
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Ebina Squad",
+  "revid": 99465
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Engineer",
+  "revid": 102580
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "First Large-Scale Invasion",
+  "revid": 100430
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "First Mikado City High School",
+  "revid": 98012
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "First Mikado City Middle School",
+  "revid": 98011
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Fourth Mikado City Middle School",
+  "revid": 99335
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Fuyushima Squad",
+  "revid": 103030
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Galopoula",
+  "revid": 100923
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Galopoula's Invasion",
+  "revid": 100618
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Gunner",
+  "revid": 102274
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Hayakawa Squad",
+  "revid": 103075
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Headquarters",
+  "revid": 102602
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "House Beltiston",
+  "revid": 94769
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "House Ellin",
+  "revid": 100059
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Ikoma Squad",
+  "revid": 103255
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Kageura Squad",
+  "revid": 103066
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Kakizaki Squad",
+  "revid": 103073
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Kako Squad",
+  "revid": 103045
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Katagiri Squad",
+  "revid": 103061
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Katori Squad",
+  "revid": 103071
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Katori Squad vs. Suwa Squad vs. Nasu Squad",
+  "revid": 87016
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Kazama Squad",
+  "revid": 103031
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Kusakabe Squad",
+  "revid": 103042
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Kōda Squad",
+  "revid": 103221
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Leoforio",
+  "revid": 103173
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Liberi",
+  "revid": 100377
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Mamiya Squad",
+  "revid": 98233
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Matsushiro Squad",
+  "revid": 100733
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Menoeides",
+  "revid": 83434
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Mikado City",
+  "revid": 101812
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Mikado Public College",
+  "revid": 98009
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Miwa Squad",
+  "revid": 103047
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Nasu Squad",
+  "revid": 103070
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Nasu Squad vs. Wen Sō",
+  "revid": 100471
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Neighborhood",
+  "revid": 100371
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Ninomiya Squad",
+  "revid": 103456
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Official Border Enlistment Day (January 8th)",
+  "revid": 99214
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Operator",
+  "revid": 100696
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Osamu Mikumo and Shūji Miwa vs. Hyrein and Mira",
+  "revid": 100460
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Osamu Mikumo vs. Shun Midorikawa",
+  "revid": 100463
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Osamu Mikumo vs. Sōya Kazama",
+  "revid": 100450
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Pre-Series Timeline",
+  "revid": 90827
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Rad Infestation",
+  "revid": 102974
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Rhodokhroun",
+  "revid": 83438
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Rokueikan High School",
+  "revid": 103247
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Second Large-Scale Invasion",
+  "revid": 102723
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Second Mikado City Middle School",
+  "revid": 98013
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Shooter",
+  "revid": 102943
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Shūji Miwa and Yōsuke Yoneya vs. Koskero",
+  "revid": 100472
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Sniper",
+  "revid": 103126
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Spinthir",
+  "revid": 98085
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Spotter",
+  "revid": 102386
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Squads",
+  "revid": 102830
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Strategy Room",
+  "revid": 102600
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Suwa Squad",
+  "revid": 103072
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Suzunari Branch",
+  "revid": 103100
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Suzunari First",
+  "revid": 98767
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Tachikawa Squad",
+  "revid": 103029
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Tamakoma Branch",
+  "revid": 103076
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Tamakoma First",
+  "revid": 103129
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Tamakoma First vs. Hyuse and Viza",
+  "revid": 100466
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Tamakoma Second",
+  "revid": 103144
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Tamakoma Second vs. Kageura Squad vs. Azuma Squad vs. Suzunari First",
+  "revid": 98528
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Tamakoma Second vs. Katori Squad vs. Kakizaki Squad",
+  "revid": 87011
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Tamakoma Second vs. Ninomiya Squad vs. Ikoma Squad vs. Yuba Squad",
+  "revid": 103315
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Tamakoma Second vs. Ninomiya Squad vs. Kageura Squad vs. Azuma Squad",
+  "revid": 87010
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Tamakoma Second vs. Suwa Squad vs. Arafune Squad",
+  "revid": 87008
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Tamakoma Second vs. Suzunari First vs. Nasu Squad",
+  "revid": 87009
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Tamakoma Second vs. Yoshizato Squad vs. Mamiya Squad",
+  "revid": 87017
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Tamakoma Second vs. Ōji Squad vs. Ikoma Squad",
+  "revid": 103313
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Third Mikado City Middle School",
+  "revid": 101818
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Timeline",
+  "revid": 99202
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Tokiwa Squad",
+  "revid": 100381
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Trapper",
+  "revid": 102233
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Trion",
+  "revid": 103106
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Urushima Squad",
+  "revid": 98204
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "World Trigger",
+  "revid": 103392
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Yashamaru Series",
+  "revid": 102119
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Yoshizato Squad",
+  "revid": 100382
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Yuba Squad",
+  "revid": 102231
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Yumite District Station",
+  "revid": 100379
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Yūichi Jin and Arashiyama Squad vs. Border's Top Teams",
+  "revid": 102720
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Yūichi Jin vs. Hyuse",
+  "revid": 100454
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Yūma Kuga vs. Miwa Squad",
+  "revid": 100452
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Yūma Kuga vs. Shun Midorikawa",
+  "revid": 100464
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Yūma Kuga vs. Viza",
+  "revid": 102950
+ },
+ {
+  "part": "World: Organizations, Squads, Places, Neighborhood",
+  "title": "Ōji Squad",
+  "revid": 98641
+ }
+]

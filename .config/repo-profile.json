@@ -1,0 +1,9 @@
+{
+  "document_owners": [
+    ".claude/skills/",
+    ".agents/skills/"
+  ],
+  "durable_roots": [
+    "docs/"
+  ]
+}
