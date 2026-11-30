@@ -30,6 +30,7 @@ var _ui_layer: CanvasLayer
 var _timeline: TimelineUI
 var _event_log: EventLogUI
 var _units_view: BoardUnits
+var _presenter: CombatPresenter
 var _camera: BoardCamera
 
 var _player_states: Array[UnitState] = []
@@ -89,6 +90,8 @@ const FOCUS_SIZE := 17.0
 var _spotlight: Spotlight
 var _markers: SquadMarkers
 var _place: PlaceBanner
+var _tutorial_mode := false
+var _tutorial: TutorialDirector
 
 
 func setup(board: CityBoard, timeline: TimelineUI, event_log: EventLogUI, ui_layer: CanvasLayer, camera: BoardCamera = null) -> void:
@@ -101,6 +104,12 @@ func setup(board: CityBoard, timeline: TimelineUI, event_log: EventLogUI, ui_lay
 	_units_view = BoardUnits.new()
 	_units_view.name = "BoardUnits"
 	_board.add_child(_units_view)
+	_presenter = CombatPresenter.new()
+	_presenter.name = "CombatPresenter"
+	_presenter.units_view = _units_view
+	_presenter.camera = camera
+	_presenter.offboard = OFFBOARD
+	add_child(_presenter)
 
 	_spotlight = Spotlight.new()
 	_spotlight.name = "Spotlight"
@@ -132,8 +141,11 @@ func setup(board: CityBoard, timeline: TimelineUI, event_log: EventLogUI, ui_lay
 	_timeline.selection_changed.connect(_update_targeting)
 
 	_online = MatchSession.mode == MatchSession.Mode.ONLINE
+	_tutorial_mode = not _online and MatchSession.tutorial
 	if _online:
 		_setup_online()
+	elif _tutorial_mode:
+		_start_tutorial()
 	else:
 		_start_match()
 
@@ -180,6 +192,116 @@ func _start_match() -> void:
 	_sync_unit_status()
 	_timeline.begin_new_turn()
 	_focus_unit(_timeline.get_current_unit())
+
+
+## Starts or restarts the deterministic 1v1 continuous-time Tutorial v2 match.
+func _start_tutorial() -> void:
+	var c := TriggerLibrary.sample_cards()
+	var trainee := UnitData.new()
+	trainee.unit_name = "Trainee"
+	trainee.main_trigger_slots = [c["Kogetsu"], c["Asteroid"], c["Shield"], null]
+	trainee.sub_trigger_slots = [c["Shield"], c["Grasshopper"], null, null]
+	Talents.apply(trainee)
+	trainee.ensure_slot_arrays()
+
+	var bot := UnitData.new()
+	bot.unit_name = "Training Bot"
+	bot.main_trigger_slots = [c["Asteroid"], c["Shield"], null, null]
+	bot.sub_trigger_slots = [c["Shield"], null, null, null]
+	bot.talent_stamina = 3   # tempo 1.3 -> Turn 2 Asteroid fires at 1.38s inside 1.5s Shield
+	Talents.apply(bot)
+	bot.base_trion_hp = 20   # 10 (Asteroid T2) + 11 (Kogetsu T3) = 21 -> clean Turn 3 bail-out
+	bot.ensure_slot_arrays()
+
+	var player_data: Array[UnitData] = [trainee]
+	_enemy_data = [bot]
+	_data_teams = [player_data, _enemy_data]
+
+	_truth = _build_tutorial_state(player_data, _enemy_data)
+	_truth_turn_salt = 101
+	_ms = _build_tutorial_state(player_data, _enemy_data)
+	_player_states = _ms.teams[0]
+	_enemy_states = _ms.teams[1]
+
+	_apply_view(Visibility.encode_view(_truth, _team, _salt(0), true))
+	_build_board_view()
+	_board.clear_overlays()
+	_units_view.clear_ghost()
+	if _prediction_label != null:
+		_prediction_label.visible = false
+	_fit_prediction_label()
+	_turn = 1
+	_over_shown = false
+	_live_over = {}
+	if _surrender_btn != null:
+		_surrender_btn.visible = false
+	_overlay.visible = false
+	_btn_row.visible = true
+	_event_log.set_turn(_turn)
+	_event_log.clear()
+	_event_log.add_message("Tutorial started — 3 turns to master Trion Tactics.", Color(0.6, 0.9, 0.6))
+	_timeline.setup(_data_teams[_team])
+	_timeline.bind(_ms, _player_states)
+	_sync_unit_status()
+	_timeline.begin_new_turn()
+	_focus_tutorial_camera(0.0)
+	var vp := get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_on_tutorial_viewport_resized):
+		vp.size_changed.connect(_on_tutorial_viewport_resized)
+	if _tutorial == null:
+		_tutorial = TutorialDirector.new()
+		_tutorial.name = "TutorialDirector"
+		add_child(_tutorial)
+		_tutorial.setup(self, _timeline, _board, _ui_layer)
+	else:
+		_tutorial.restart()
+
+
+func restart_tutorial() -> void:
+	if _resolving:
+		return
+	_start_tutorial()
+
+
+func get_tutorial_player() -> UnitState:
+	return _player_states[0] if not _player_states.is_empty() else null
+
+
+func get_tutorial_enemy() -> UnitState:
+	return _enemy_states[0] if not _enemy_states.is_empty() else null
+
+
+## Frames both Trainee and Training Bot clearly below the top prompt panel
+## (and widens zoom on portrait viewports so both stay inside the narrow width).
+func _focus_tutorial_camera(duration: float) -> void:
+	if _camera == null or _player_states.is_empty() or _enemy_states.is_empty():
+		return
+	var mid := (_player_states[0].pos + _enemy_states[0].pos) * 0.5
+	var vs := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720)
+	var zoom := 20.0 if vs.x < vs.y else 14.0
+	_camera.focus_on(Vector3(mid.x, HexCoord.GROUND_Y, mid.y - 1.4), zoom, duration)
+
+
+func _on_tutorial_viewport_resized() -> void:
+	if _tutorial_mode and not _resolving:
+		_focus_tutorial_camera(0.0)
+
+
+static func _build_tutorial_state(player_data: Array[UnitData], enemy_data: Array[UnitData]) -> MatchState:
+	var ms := MatchState.new(MATCH_SEED)
+	var arena := MapData.tutorial_arena()
+	ms.section = { "district": TokyoMap.SHEET, "rect": Rect2i(0, 0, 12, 10) }
+	ms.tiles = arena.tiles
+	ms.buildings = arena.buildings
+	var p3 := HexCoord.axial_to_world(arena.spawns[0][0], 1.0)
+	var b3 := HexCoord.axial_to_world(arena.spawns[1][0], 1.0)
+	var p_pos := Vector2(p3.x, p3.z)
+	var b_pos := Vector2(b3.x, b3.z)
+	var p_unit := UnitState.new(player_data[0], 0, p_pos, (b_pos - p_pos).angle())
+	var b_unit := UnitState.new(enemy_data[0], 1, b_pos, (p_pos - b_pos).angle())
+	ms.setup_team(0, [p_unit])
+	ms.setup_team(1, [b_unit])
+	return ms
 
 
 ## Our view of a match built from the same squads, map and seed (positions
@@ -681,7 +803,7 @@ func _update_prediction(a: PlanAction, u: UnitState, pos: Vector2, lvl: int) -> 
 		probe._ms = _ms
 		var ghost := UnitState.new(u.unit_data, u.team, pos, (tp - pos).angle())
 		ghost.level = lvl
-		var chance := probe.hit_chance(ghost, target, a.card)
+		var chance := 1.0 if _tutorial_mode else probe.hit_chance(ghost, target, a.card)
 		text += "  ·  %d%% to hit, %d damage before shields" % [roundi(chance * 100.0), u.unit_data.attack_rating + a.card.power]
 	if target.fog != Visibility.State.SIGHT:
 		text += "  ·  (radar only: must be seen when it fires)"
@@ -702,6 +824,8 @@ func _sanitize_plan() -> void:
 func _on_plan_submitted() -> void:
 	if _resolving:
 		return
+	if _tutorial_mode and _tutorial != null and not _tutorial.can_submit_now():
+		return
 	_resolving = true
 	_timeline.set_locked(true)
 	if _live != null:
@@ -715,9 +839,11 @@ func _on_plan_submitted() -> void:
 ## Local turn: the AI plans on the real match, the turn is recorded like the
 ## server does it, and we replay our team's view of it.
 func _submit_local() -> void:
+	if _tutorial_mode and _tutorial != null:
+		_tutorial.on_turn_resolving(_turn)
 	_build_enemy_plan()
 	var plans := [_timeline.get_plan(), _enemy_plan] if _team == 0 else [_enemy_plan, _timeline.get_plan()]
-	var frames := MatchRunner.record_turn(_truth, plans[0], plans[1], func(n: int) -> int: return _salt(n))
+	var frames := MatchRunner.record_turn(_truth, plans[0], plans[1], func(n: int) -> int: return _salt(n), _tutorial_mode)
 	var winner := await _replay_frames(frames[_team])
 	winner = MatchRunner.winner(_truth)
 	_after_resolution(winner)
@@ -852,46 +978,13 @@ func _replay_frames(frames: Array) -> int:
 ## Applies a view (Visibility.encode_view) to our MatchState. Unseen enemies
 ## are parked OFFBOARD; RADAR ones keep only a ping position.
 func _apply_view(view: Dictionary) -> void:
-	var units := _ms.all_units()
-	var rows: Array = view.get("units", [])
-	for i in mini(units.size(), rows.size()):
-		var u: UnitState = units[i]
-		var row: Dictionary = rows[i]
-		u.fog = int(row.get("vis", Visibility.State.SIGHT))
-		match u.fog:
-			Visibility.State.SIGHT:
-				var pos: Array = row.get("pos", [u.pos.x, u.pos.y])
-				u.pos = Vector2(float(pos[0]), float(pos[1]))
-				u.level = int(row.get("level", 0))
-				u.facing = float(row.get("facing", u.facing))
-				u.trion_hp = int(row.get("hp", u.trion_hp))
-				u.is_bailed = bool(row.get("bailed", false))
-				u.stealth_active = bool(row.get("stealth", false))
-				u.weight_time = float(row.get("weight", 0.0))
-				u.shield_active = bool(row.get("shield", false))
-			Visibility.State.RADAR:
-				var ping: Array = row.get("ping", [0, 0])
-				u.ping_pos = Vector2(float(ping[0]), float(ping[1]))
-				u.pos = OFFBOARD
-			_:
-				u.pos = OFFBOARD
-	_ms.wires.clear()
-	for w in view.get("wires", []):
-		if w is Array and w.size() >= 3:
-			_ms.wires.append({ "pos": Vector2(float(w[0]), float(w[1])), "team": int(w[2]) })
+	Visibility.apply_view(_ms, view, OFFBOARD)
 
 
-## Combat effects for one frame's events (cosmetic).
+## Combat effects for one frame's events (cosmetic; CombatPresenter owns them).
 func _present_frame_events(events: Array) -> void:
-	var by_name := {}
-	for u in _ms.all_units():
-		by_name[u.display_name()] = u
-	var shown: Array = []
-	for ev in events:
-		shown.append({ "phase": int(ev.get("phase", -1)), "message": str(ev.get("message", "")),
-			"actor": by_name.get(str(ev.get("actor", ""))), "target": by_name.get(str(ev.get("target", ""))),
-			"damage": int(ev.get("damage", 0)) })
-	_present_combat(shown)
+	_presenter.team = _team
+	_presenter.present_frame(events, _ms)
 
 
 func _begin_replay() -> void:
@@ -912,9 +1005,15 @@ func _after_resolution(winner: int) -> void:
 		_resolving = false
 		return
 	if winner != -1:
+		if _tutorial_mode and _tutorial != null and winner == _team:
+			_resolving = false
+			_sync_unit_status()
+			_tutorial.on_turn_resolved(_turn, winner)
+			return
 		_show_match_over(winner)
 		_resolving = false
 		return
+	var finished_turn := _turn
 	_turn += 1
 	if not _online:
 		_apply_view(Visibility.encode_view(_truth, _team, _salt(0), true))
@@ -926,136 +1025,11 @@ func _after_resolution(winner: int) -> void:
 	_timeline.set_locked(false)
 	_sync_unit_status()
 	_timeline.begin_new_turn()
-	_focus_unit(_timeline.get_current_unit())
-
-
-## Whether the local player currently sees `u` standing on the board.
-func _on_board(u: UnitState) -> bool:
-	return u != null and u.pos != OFFBOARD and (u.team == _team or u.fog == Visibility.State.SIGHT) and _units_view.has_marker(u)
-
-
-# --- Combat presentation ------------------------------------------------------
-# Purely cosmetic: turns one tick's visible events ({phase, message, actor,
-# target, damage}; actor/target are UnitStates or null) into attack motions,
-# tracers, slashes, shield flares, hit reactions, damage numbers, and camera
-# shake. Attacks fire once the tick's movement has mostly played; nothing
-# here changes how long a tick takes.
-
-const ATTACK_DELAY := 0.2
-const BLADE_COLOR := Color(0.75, 1.0, 0.9)
-const MISS_COLOR := Color(0.8, 0.84, 0.9)
-const GUARD_COLOR := Color(0.55, 0.9, 1.0)
-
-var _present_serial := 0
-
-
-func _present_combat(events: Array) -> void:
-	_present_serial += 1
-	var serial := _present_serial
-	var fx: BoardFx = _units_view.fx
-	if fx == null:
-		return
-	var attackers := {}   # target UnitState -> world position the hit came from
-	var attacks: Array = []
-	var results: Array = []
-	for ev in events:
-		var actor: UnitState = ev["actor"]
-		var target: UnitState = ev["target"]
-		var message: String = ev["message"]
-		match int(ev["phase"]):
-			CombatEvent.Phase.STATE:
-				if _on_board(actor) and message.contains("Bagworm"):
-					fx.ground_pulse(_units_view.chest_pos(actor) - Vector3(0, 0.9, 0), Color(0.6, 0.7, 1.0))
-			CombatEvent.Phase.DEFENSE:
-				if _on_board(actor):
-					fx.shield_flash(_units_view.chest_pos(actor), Vector3.ZERO, GUARD_COLOR, true)
-			CombatEvent.Phase.ATTACK:
-				if actor != null and target != null and actor != target and actor.team != target.team:
-					attacks.append(ev)
-			CombatEvent.Phase.RESOLUTION:
-				if target != null and (int(ev["damage"]) > 0 or message.contains("weighed down")):
-					results.append(ev)
-	if attacks.is_empty() and results.is_empty():
-		return
-	await get_tree().create_timer(ATTACK_DELAY).timeout
-	if serial != _present_serial or not is_inside_tree():
-		return   # a newer tick (or a scene change) took over
-	var impact_delay := 0.0
-	for ev in attacks:
-		var actor: UnitState = ev["actor"]
-		var target: UnitState = ev["target"]
-		var message: String = ev["message"]
-		if not _on_board(actor) or not _on_board(target):
-			continue   # one side is in the fog: no line drawn back to a hidden shooter
-		var from := _units_view.chest_pos(actor)
-		var to := _units_view.chest_pos(target)
-		var card := _card_in_message(message)
-		var melee := actor.pos.distance_to(target.pos) <= TurnEngine.MELEE_RANGE + 0.3 and actor.level == target.level
-		if card != null:
-			melee = card.card_type == TriggerCard.CardType.MELEE
-		var heavy := card != null and card.power >= 6
-		var missed := message.contains("misses")
-		var color := BoardUnits.team_color(actor.team)
-		attackers[target] = from
-		_units_view.play_attack(actor, to, melee)
-		if melee:
-			fx.slash(to, to - from, BLADE_COLOR.lerp(color, 0.35), heavy)
-		else:
-			var aim := to
-			if missed:
-				var side := (to - from).cross(Vector3.UP).normalized()
-				aim = to + side * 0.55 + Vector3(0, 0.25, 0) + (to - from).normalized() * 1.5
-			fx.muzzle_flash(from + (to - from).normalized() * 0.35, color, heavy)
-			var arc := 0.0
-			if card != null and card.curved:
-				arc = 1.0
-			elif card != null and card.homing:
-				arc = 0.45
-			impact_delay = maxf(impact_delay, fx.tracer(from, aim, color, arc, heavy))
-		if missed:
-			fx.popup(_units_view.head_pos(target), "MISS", MISS_COLOR)
-		elif message.contains("mitigated") and not message.contains("mitigated 0.0"):
-			fx.shield_flash(to, from - to, GUARD_COLOR)
-	if results.is_empty():
-		return
-	if impact_delay > 0.0:
-		await get_tree().create_timer(impact_delay).timeout
-		if serial != _present_serial or not is_inside_tree():
-			return
-	var worst := 0
-	for ev in results:
-		var target: UnitState = ev["target"]
-		if not _units_view.has_marker(target):
-			continue
-		var damage := int(ev["damage"])
-		var at := _units_view.chest_pos(target)
-		var from_dir := Vector3.ZERO
-		if attackers.has(target):
-			from_dir = (attackers[target] as Vector3) - at
-		if damage <= 0:
-			fx.popup(_units_view.head_pos(target), "WEIGHTED", Color(0.75, 0.75, 0.85))
-			fx.ground_pulse(at - Vector3(0, 0.9, 0), Color(0.6, 0.6, 0.7))
-			continue
-		if target.is_bailed:
-			_units_view.play_bail(target)
-			fx.popup(_units_view.head_pos(target), "BAIL OUT", Color(1.0, 0.9, 0.5), true)
-			worst = maxi(worst, 12)
-		elif _on_board(target):
-			_units_view.flash_hit(target, from_dir)
-			fx.impact(at, BoardUnits.team_color(1 - target.team), damage >= 8)
-			fx.popup(_units_view.head_pos(target), "-%d" % damage, Color(1.0, 0.5, 0.4), damage >= 8)
-			worst = maxi(worst, damage)
-	if worst > 0 and _camera != null:
-		_camera.shake(clampf(worst / 12.0, 0.25, 1.0))
-
-## The trigger named in an attack message ("... with Asteroid for 5"), or null.
-func _card_in_message(message: String) -> TriggerCard:
-	if message.contains("Lead Bullet"):
-		return TriggerLibrary.get_card("Lead Bullet")
-	for card in TriggerLibrary.all_cards():
-		if message.contains(" with %s " % card.card_name):
-			return card
-	return null
+	if _tutorial_mode and _tutorial != null:
+		_focus_tutorial_camera(0.35)
+		_tutorial.on_turn_resolved(finished_turn, -1)
+	else:
+		_focus_unit(_timeline.get_current_unit())
 
 
 # --- Targeting / Camera -----------------------------------------------------
@@ -1077,7 +1051,10 @@ func _fit_prediction_label() -> void:
 	if _prediction_label == null:
 		return
 	var vs := get_viewport().get_visible_rect().size
-	_prediction_label.position = Vector2(0, TimelineUI.TOP_BAR_HEIGHT + 4.0)
+	if _tutorial_mode:
+		_prediction_label.position = Vector2(0, vs.y - TimelineUI.PANEL_HEIGHT - 32.0)
+	else:
+		_prediction_label.position = Vector2(0, TimelineUI.TOP_BAR_HEIGHT + 4.0)
 	_prediction_label.size = Vector2(vs.x, 34)
 
 
@@ -1430,140 +1407,33 @@ func _on_surrender_pressed() -> void:
 
 
 # --- Enemy AI (local mode only) --------------------------------------------
-# The AI plays fair under fog of war: it works on the real match but only
-# uses what its own team can see (enemies in sight; radar ghosts for the
-# rest), walks the same routes, and its plans pass the same timing rules.
+# EnemyAI owns the opponent's planning (shared with the portrait arena).
 
 func _build_enemy_plan() -> void:
 	var ai_team := 1 - _team
-	var units: Array = _truth.teams[ai_team]
-	var data: Array[UnitData] = []
-	for u in units:
-		data.append((u as UnitState).unit_data)
-	_enemy_plan = TurnPlan.new(data)
-	var seen := Visibility.enemy_states(_truth, ai_team)
-	for i in units.size():
-		if not (units[i] as UnitState).is_bailed:
-			_plan_enemy_unit(i, units[i], seen)
-			# Never submit something the rules would refuse.
-			if not _enemy_plan.is_unit_valid(_truth, units[i], i):
-				_enemy_plan.clear_unit(i)
-				_enemy_plan.add(i, _hold_action("Shield", TurnPlan.TURN_SECONDS)) if _has_card(data[i], "Shield") else null
-
-
-func _plan_enemy_unit(i: int, u: UnitState, seen: Dictionary) -> void:
-	var data := u.unit_data
-	var melee := _best_card(data, TriggerCard.CardType.MELEE)
-	var ranged := _best_card(data, TriggerCard.CardType.RANGED)
-	var shield_ok := _has_card(data, "Shield")
-	var low_hp := u.trion_hp <= data.base_trion_hp * 0.25
-
-	# Panic defense: bunker down when nearly bailed out.
-	if low_hp and shield_ok:
-		_enemy_plan.add(i, _hold_action("Shield", TurnPlan.TURN_SECONDS))
+	if _tutorial_mode:
+		var data: Array[UnitData] = []
+		for u in _truth.teams[ai_team]:
+			data.append((u as UnitState).unit_data)
+		_enemy_plan = TurnPlan.new(data)
+		_build_tutorial_bot_plan()
 		return
+	_enemy_plan = EnemyAI.plan_for(_truth, ai_team, _turn)
 
-	var target := _ai_pick(u, seen, true)
-	var goal := target if target != null else _ai_pick(u, seen, false)
-	var goal_pos := Vector2.INF
-	if goal != null:
-		goal_pos = goal.pos if int(seen.get(goal, Visibility.State.HIDDEN)) == Visibility.State.SIGHT \
-			else Visibility.radar_ping(_truth, goal, goal.team, _turn)
-	var geo := _truth.geometry()
 
-	# Movement: close in (melee all the way, shooters to firing range).
-	if goal_pos != Vector2.INF and u.level == 0:
-		var want := TurnEngine.MELEE_RANGE * 0.7 if melee != null and (ranged == null or u.pos.distance_to(goal_pos) < 8.0) \
-			else (ranged.attack_range * 0.7 if ranged != null else 2.0)
-		if u.pos.distance_to(goal_pos) > want + 0.5:
-			var path := geo.nav_path(u.pos, _ground_near(geo, goal_pos))
-			if path.size() >= 2:
-				var dest := _along(path, maxf(0.0, geo.path_length(path) - want), TurnPlan.speed(data) * 4.5)
-				if dest.distance_to(u.pos) > 0.5 and geo.ground_ok(dest):
-					var mv := PlanAction.new(TriggerLibrary.get_move_card())
-					mv.set_point(dest, 0)
-					_enemy_plan.add(i, mv)
+## Deterministic Training Bot script for the 3-turn tutorial.
+func _build_tutorial_bot_plan() -> void:
+	if _truth.teams[0].is_empty() or _truth.teams[1].is_empty():
+		return
+	var player: UnitState = _truth.teams[0][0]
+	var bot: UnitState = _truth.teams[1][0]
+	if bot.is_bailed:
+		return
+	if _turn == 2:
+		var shot := PlanAction.new(TriggerLibrary.get_card("Asteroid"))
+		shot.target_unit = 0
+		_enemy_plan.add(0, shot)
+	else:
 		var look := PlanAction.new(TriggerLibrary.get_look_card())
-		look.set_point(goal_pos, 0)
-		_enemy_plan.add(i, look)
-
-	# Actions: attack what the team sees, as often as the turn allows.
-	var weapon: TriggerCard = melee if melee != null and target != null and u.pos.distance_to(target.pos) < 4.0 else ranged
-	if weapon == null:
-		weapon = melee
-	if target != null and weapon != null:
-		var enemy_index: int = _truth.teams[target.team].find(target)
-		while _enemy_plan.act_used(i) + weapon.action_time / data.tempo <= TurnPlan.TURN_SECONDS:
-			var shot := PlanAction.new(weapon)
-			shot.target_unit = enemy_index
-			_enemy_plan.add(i, shot)
-	elif shield_ok:
-		var left := TurnPlan.TURN_SECONDS - _enemy_plan.act_used(i)
-		if left >= TurnPlan.MIN_HOLD:
-			_enemy_plan.add(i, _hold_action("Shield", snappedf(left - 0.01, 0.01)))
-
-
-## The weakest enemy in sight (ties: nearest); with `sight_only` false, the
-## nearest known contact (radar included).
-func _ai_pick(u: UnitState, seen: Dictionary, sight_only: bool) -> UnitState:
-	var best: UnitState = null
-	var best_score := INF
-	for p in _truth.teams[1 - u.team]:
-		var e: UnitState = p
-		if e.is_bailed:
-			continue
-		var state := int(seen.get(e, Visibility.State.HIDDEN))
-		if state == Visibility.State.HIDDEN or (sight_only and state != Visibility.State.SIGHT):
-			continue
-		var score := u.pos.distance_to(e.pos) + (e.trion_hp * 10.0 if sight_only else 0.0)
-		if score < best_score:
-			best_score = score
-			best = e
-	return best
-
-
-## The point `dist` metres along `path`, but no further than `cap` metres.
-static func _along(path: PackedVector2Array, dist: float, cap: float) -> Vector2:
-	var left := minf(dist, cap)
-	for k in range(1, path.size()):
-		var seg := path[k - 1].distance_to(path[k])
-		if left <= seg:
-			return path[k - 1].lerp(path[k], left / maxf(seg, 0.0001))
-		left -= seg
-	return path[path.size() - 1]
-
-
-## An open street point near `p` (radar ghosts can sit inside walls).
-static func _ground_near(geo: CityGeometry, p: Vector2) -> Vector2:
-	if geo.ground_ok(p):
-		return p
-	for r in [0.5, 1.0, 1.5, 2.5, 3.5]:
-		for k in 12:
-			var q: Vector2 = p + Vector2.from_angle(TAU * k / 12.0) * float(r)
-			if geo.ground_ok(q):
-				return q
-	return p
-
-
-static func _best_card(data: UnitData, type: int) -> TriggerCard:
-	var best: TriggerCard = null
-	for slots in [data.main_trigger_slots, data.sub_trigger_slots]:
-		for c in slots:
-			var card: TriggerCard = c
-			if card != null and card.card_type == type and card.power > 0 and (best == null or card.power > best.power):
-				best = card
-	return best
-
-
-static func _has_card(data: UnitData, card_name: String) -> bool:
-	for slots in [data.main_trigger_slots, data.sub_trigger_slots]:
-		for c in slots:
-			if c != null and (c as TriggerCard).card_name == card_name:
-				return true
-	return false
-
-
-static func _hold_action(card_name: String, seconds: float) -> PlanAction:
-	var a := PlanAction.new(TriggerLibrary.get_card(card_name))
-	a.hold = seconds
-	return a
+		look.set_point(player.pos, player.level)
+		_enemy_plan.add(0, look)

@@ -429,6 +429,35 @@ func get_current_unit() -> int:
 	return _current_unit
 
 
+func set_guide_visible(show_guide: bool) -> void:
+	if _guide != null:
+		# Keep _guide in layout so Submit Turn stays anchored on the right.
+		_guide.modulate.a = 1.0 if show_guide else 0.0
+
+
+## Global rect of a hand ActionCard by card name (used by TutorialDirector).
+func get_hand_card_rect(card_name: String) -> Rect2:
+	if _hand_row == null:
+		return Rect2()
+	for c in _hand_row.get_children():
+		if c is ActionCard and (c as ActionCard).card != null and (c as ActionCard).card.card_name == card_name:
+			return (c as Control).get_global_rect()
+	return Rect2()
+
+
+## Global rect of the Submit Turn button (used by TutorialDirector).
+func get_submit_button_rect() -> Rect2:
+	return _submit_button.get_global_rect() if _submit_button != null else Rect2()
+
+
+## Global rect of a timeline lane track (TurnPlan.MOVE_LANE or TurnPlan.ACT_LANE).
+func get_lane_rect(lane_id: int) -> Rect2:
+	if lane_id < 0 or lane_id >= _tracks.size():
+		return Rect2()
+	var t: Control = _tracks[lane_id]
+	return t.get_global_rect() if t != null else Rect2()
+
+
 func set_locked(locked: bool) -> void:
 	_locked = locked
 	_refresh_lanes()

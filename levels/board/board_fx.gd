@@ -1,149 +1,292 @@
 class_name BoardFx
 extends Node3D
-## One-shot combat effects for the replay: bullet tracers, melee slashes,
-## impact sparks, shield flashes, bail-out beams, and floating damage numbers.
+## One-shot 3D combat effects in the pixel style (DosStyle palette, flat
+## unshaded colors, motion stepped at ~12-15 frames per second like sprite
+## animation). CombatPresenter picks the recipe per card (DosStyle.ART fx):
 ##
-## Everything is procedural (primitive meshes, CPU particles, tweens) and
-## self-cleaning: each effect is its own node whose tween frees it when done,
-## so effects are safe to fire and forget, and freeing this node (scene
-## change, rematch) cancels all of them. Effects are purely cosmetic: they
-## never touch match state or replay timing.
+##   charge / volley  Trion cubes: a grid of cubes forms at the shooter, then
+##                    flies straight (Asteroid), on curves (Viper), up and
+##                    diving (Hound) or as one heavy block (Lead Bullet)
+##   glint / beam     sniper beams (Egret thin, Ibis thick with shock rings)
+##   slash_arc        blade smears; spike: Scorpion's blade from the ground;
+##                    bash: Raygust's wide guard swing
+##   weight_drop      Lead Bullet's weight landing on the target
+##   pixel_burst, trion_leak, ring, shield_flash, cloak, bail_out
+##
+## Every effect is its own node freed by its own tween, so they are fire and
+## forget, and freeing this node cancels them. Never touches match state.
 
-const TRACER_SPEED := 42.0      # world units per second
-const TRACER_MIN_TIME := 0.07
-const TRACER_MAX_TIME := 0.2
+const CUBE_SPEED := 20.0
+const HEAVY_SPEED := 11.0
+## Cube edge in metres: at least two art pixels at the arena's zoom.
+const CUBE_SIZE := 0.24
+const HEAVY_CUBE_SIZE := 0.5
+const STEP_FPS := 15.0
 
 var _shield_shader: Shader
 
 
-## A glowing bolt from `from` to `to` with a fading streak behind it.
-## `arc` > 0 bends the path sideways and up (curving shots). Returns the
-## flight time so the caller can time the impact.
-func tracer(from: Vector3, to: Vector3, color: Color, arc: float = 0.0, heavy: bool = false) -> float:
+# --- Trion cubes --------------------------------------------------------------
+
+## Anticipation: a cube splits into a `grid` x `grid` formation at `at`.
+func charge(at: Vector3, core: Color, edge: Color, grid: int = 3, time: float = 0.2) -> void:
+	var root := Node3D.new()
+	root.position = at
+	add_child(root)
+	var gap := 0.3
+	for i in grid:
+		for j in grid:
+			var cube := _box(Vector3.ONE * 0.22, core if (i + j) % 2 == 0 else edge)
+			cube.position = Vector3((i - (grid - 1) * 0.5) * gap, (j - (grid - 1) * 0.5) * gap, 0.0)
+			root.add_child(cube)
+	root.scale = Vector3.ONE * 0.2
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		root.look_at(root.global_position + cam.global_transform.basis.z, Vector3.UP)
+	var tw := root.create_tween()
+	tw.tween_method(_stepper(func(k: float) -> void: root.scale = Vector3.ONE * lerpf(0.2, 1.15, k)), 0.0, 1.0, time * 0.5)
+	tw.tween_method(_stepper(func(k: float) -> void: root.rotation.z = k * PI * 0.5), 0.0, 1.0, time * 0.5)
+	tw.tween_callback(root.queue_free)
+
+
+## Fires `count` cubes from `from` to `to`. mode: "straight", "curve",
+## "homing" or "heavy". A miss flies past. Returns the last arrival time.
+func volley(from: Vector3, to: Vector3, core: Color, edge: Color, count: int, mode: String, missed: bool) -> float:
 	var dist := from.distance_to(to)
 	if dist < 0.05:
 		return 0.0
-	var time := clampf(dist / TRACER_SPEED, TRACER_MIN_TIME, TRACER_MAX_TIME)
-	var width := 0.085 if heavy else 0.05
-
-	muzzle_flash(from, color, heavy)
-
-	var bolt := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(width, width, minf(dist, 1.3 if heavy else 0.8))
-	bolt.mesh = box
-	bolt.material_override = _glow_material(color.lerp(Color.WHITE, 0.55), 4.0)
-	bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(bolt)
-
-	var side := (to - from).cross(Vector3.UP).normalized()
-	var mid := (from + to) * 0.5 + (side * arc + Vector3.UP * absf(arc) * 0.6)
-	var place := func(t: float) -> void:
-		var p := _bezier(from, mid, to, t)
-		var ahead := _bezier(from, mid, to, minf(1.0, t + 0.05))
-		bolt.position = p
-		if not ahead.is_equal_approx(p):
-			bolt.look_at_from_position(p, ahead, _safe_up(ahead - p))
-	place.call(0.0)
-	var tw := bolt.create_tween()
-	tw.tween_method(place, 0.0, 1.0, time)
-	tw.tween_callback(bolt.queue_free)
-
-	# Straight shots leave a streak that fades after the bolt lands.
-	if is_zero_approx(arc):
-		var streak := MeshInstance3D.new()
-		var sbox := BoxMesh.new()
-		sbox.size = Vector3(width * 0.5, width * 0.5, dist)
-		streak.mesh = sbox
-		var mat := _glow_material(color, 1.6)
-		streak.material_override = mat
-		streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(streak)
-		streak.look_at_from_position((from + to) * 0.5, to, _safe_up(to - from))
-		var c0 := mat.albedo_color
-		mat.albedo_color = Color(c0, 0.0)
-		var stw := streak.create_tween()
-		stw.tween_property(mat, "albedo_color", Color(c0, 0.75), time * 0.6)
-		stw.tween_property(mat, "albedo_color", Color(c0, 0.0), 0.22)
-		stw.parallel().tween_property(streak, "scale", Vector3(0.2, 0.2, 1.0), 0.22)
-		stw.tween_callback(streak.queue_free)
-	return time
+	var heavy := mode == "heavy"
+	var speed := HEAVY_SPEED if heavy else CUBE_SPEED
+	var dir := (to - from).normalized()
+	var side := dir.cross(Vector3.UP).normalized()
+	if side.length() < 0.01:
+		side = Vector3.RIGHT
+	var last := 0.0
+	for n in count:
+		var spread := (n - (count - 1) * 0.5)
+		var start := from + side * spread * 0.3 + Vector3.UP * float(n % 2) * 0.22
+		var end := to + side * spread * 0.06
+		if missed:
+			end = to + side * (0.8 + 0.2 * spread) + dir * 2.0 + Vector3.UP * 0.3
+		var mid := (start + end) * 0.5
+		match mode:
+			"curve":
+				var bend := (1.0 + 0.5 * float(n % 3)) * (1.0 if n % 2 == 0 else -1.0)
+				mid += side * bend * clampf(dist * 0.25, 0.8, 3.0) + Vector3.UP * 0.6
+			"homing":
+				mid = start + Vector3.UP * (2.0 + 0.4 * n) + side * spread * 0.9 - dir * 0.6
+			_:
+				pass
+		var flight := clampf(dist / speed, 0.08, 0.5) * (1.25 if mode == "homing" else 1.0)
+		var delay := n * (0.05 if mode == "homing" else 0.035)
+		_fly_cube(start, mid, end, flight, delay, core, edge, HEAVY_CUBE_SIZE if heavy else CUBE_SIZE, not missed)
+		last = maxf(last, delay + flight)
+	return last
 
 
-## Short bright burst at a weapon's muzzle.
-func muzzle_flash(at: Vector3, color: Color, heavy: bool = false) -> void:
-	var flash := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.5
-	sphere.height = 1.0
-	sphere.radial_segments = 8
-	sphere.rings = 4
-	flash.mesh = sphere
-	var mat := _glow_material(color.lerp(Color.WHITE, 0.6), 5.0)
-	flash.material_override = mat
-	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	flash.position = at
-	var size := 0.42 if heavy else 0.26
-	flash.scale = Vector3.ONE * size * 0.4
-	add_child(flash)
-	var tw := flash.create_tween().set_parallel(true)
-	tw.tween_property(flash, "scale", Vector3.ONE * size, 0.07).set_ease(Tween.EASE_OUT)
-	tw.tween_property(mat, "albedo_color", Color(mat.albedo_color, 0.0), 0.12)
-	tw.chain().tween_callback(flash.queue_free)
+func _fly_cube(a: Vector3, b: Vector3, c: Vector3, flight: float, delay: float, core: Color, edge: Color, size: float, burst: bool) -> void:
+	var cube := _box(Vector3.ONE * size, core)
+	cube.visible = false
+	cube.position = a
+	add_child(cube)
+	var last_dot := [a]
+	var move := func(t: float) -> void:
+		cube.visible = true
+		var p := _bezier(a, b, c, t)
+		cube.position = p
+		cube.rotation = Vector3(t * 9.0, t * 7.0, 0.0)
+		if p.distance_to(last_dot[0]) > 0.35:
+			last_dot[0] = p
+			_trail_dot(p, edge, size * 0.6)
+	var tw := cube.create_tween()
+	tw.tween_interval(delay)
+	tw.tween_method(move, 0.0, 1.0, flight)
+	if burst:
+		tw.tween_callback(func() -> void: pixel_burst(c, core, edge, 6, 2.4))
+	tw.tween_callback(cube.queue_free)
 
 
-## A crescent blade arc sweeping across `at`, facing along `dir` (attacker
-## toward target).
-func slash(at: Vector3, dir: Vector3, color: Color, heavy: bool = false) -> void:
+func _trail_dot(at: Vector3, color: Color, size: float) -> void:
+	var dot := _box(Vector3.ONE * size, color)
+	dot.position = at
+	add_child(dot)
+	var tw := dot.create_tween()
+	tw.tween_method(_stepper(func(k: float) -> void: dot.scale = Vector3.ONE * (1.0 - k)), 0.0, 1.0, 0.18)
+	tw.tween_callback(dot.queue_free)
+
+
+# --- Beams --------------------------------------------------------------------
+
+## An instant beam from `from` to `to`: an `edge` sheath around a `core`,
+## collapsing in steps. Heavy beams are thick and throw shock rings.
+func beam(from: Vector3, to: Vector3, core: Color, edge: Color, heavy: bool, missed: bool) -> float:
+	var end := to
+	if missed:
+		var dir := (to - from).normalized()
+		end = to + dir.cross(Vector3.UP).normalized() * 0.7 + dir * 3.0
+	var dist := from.distance_to(end)
+	if dist < 0.05:
+		return 0.0
+	var w := 0.34 if heavy else 0.13
+	var root := Node3D.new()
+	add_child(root)
+	root.look_at_from_position((from + end) * 0.5, end, _safe_up(end - from))
+	var sheath := _box(Vector3(w, w, dist), edge)
+	var inner := _box(Vector3(w * 0.45, w * 0.45, dist + 0.02), core)
+	root.add_child(sheath)
+	root.add_child(inner)
+	var tw := root.create_tween()
+	tw.tween_interval(0.06 if heavy else 0.04)
+	for k in [0.6, 0.3, 0.1]:
+		tw.tween_callback(func() -> void: root.scale = Vector3(k, k, 1.0))
+		tw.tween_interval(1.0 / STEP_FPS)
+	tw.tween_callback(root.queue_free)
+	ring(from + (end - from).normalized() * 0.3, core, 0.5 if heavy else 0.3, false, end - from)
+	if heavy:
+		for f in [0.3, 0.6]:
+			ring(from.lerp(end, f), edge, 0.55, false, end - from)
+	if not missed:
+		pixel_burst(end, core, edge, 14 if heavy else 8, 4.0 if heavy else 3.0)
+	return 0.02
+
+
+# --- Blades -------------------------------------------------------------------
+
+## A blade smear across `at`, swung along `dir`: three stepped frames of a
+## growing crescent (core inside an edge rim). `tilt` rotates the cut.
+func slash_arc(at: Vector3, dir: Vector3, core: Color, edge: Color, radius: float, tilt_deg: float, delay: float = 0.0) -> void:
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	if flat.length() < 0.001:
 		flat = Vector3.FORWARD
 	flat = flat.normalized()
-	var arc := MeshInstance3D.new()
-	arc.mesh = _crescent_mesh(0.62 if heavy else 0.5, 0.2 if heavy else 0.14, 1.9)
-	var mat := _glow_material(color.lerp(Color.WHITE, 0.7), 4.5)
-	arc.material_override = mat
-	arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(arc)
-	# The crescent lies in its local XZ plane bulging toward -Z; tilt it so
-	# the cut reads as a diagonal swing from the camera.
-	arc.look_at_from_position(at, at + flat, Vector3.UP)
-	arc.rotate_object_local(Vector3.FORWARD, deg_to_rad(-38.0))
-	arc.rotate_object_local(Vector3.UP, deg_to_rad(55.0))
-	arc.scale = Vector3.ONE * 0.55
-	var tw := arc.create_tween().set_parallel(true)
-	tw.tween_property(arc, "scale", Vector3.ONE * 1.2, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(a: float) -> void: arc.rotate_object_local(Vector3.UP, deg_to_rad(-a)), 0.0, 14.0, 0.16)
-	tw.tween_property(mat, "albedo_color", Color(mat.albedo_color, 0.0), 0.2).set_delay(0.06)
-	tw.chain().tween_callback(arc.queue_free)
+	var root := Node3D.new()
+	add_child(root)
+	root.look_at_from_position(at, at + flat, Vector3.UP)
+	root.rotate_object_local(Vector3.FORWARD, deg_to_rad(tilt_deg))
+	var rim := MeshInstance3D.new()
+	rim.mesh = _crescent_mesh(radius, radius * 0.42, 2.3)
+	rim.material_override = _mat(edge)
+	var blade := MeshInstance3D.new()
+	blade.mesh = _crescent_mesh(radius * 0.98, radius * 0.2, 2.1)
+	blade.material_override = _mat(core)
+	blade.position.y = 0.01
+	for m in [rim, blade]:
+		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(m)
+	root.visible = false
+	var tw := root.create_tween()
+	tw.tween_interval(delay)
+	tw.tween_callback(func() -> void: root.visible = true)
+	# Smear frames: the arc sweeps in three hard steps, then thins and is gone.
+	for f in 3:
+		tw.tween_callback(func() -> void:
+			root.rotation_degrees.y += -26.0
+			root.scale = Vector3.ONE * (0.7 + 0.2 * f))
+		tw.tween_interval(1.0 / STEP_FPS)
+	tw.tween_callback(func() -> void: blade.visible = false)
+	tw.tween_interval(1.0 / STEP_FPS)
+	tw.tween_callback(func() -> void: root.scale = Vector3(1.15, 1.0, 0.6))
+	tw.tween_interval(1.0 / STEP_FPS)
+	tw.tween_callback(root.queue_free)
 
 
-## Sparks and an expanding ring where a hit lands.
-func impact(at: Vector3, color: Color, heavy: bool = false) -> void:
-	_burst(at, color.lerp(Color.WHITE, 0.4), 18 if heavy else 10, 3.6 if heavy else 2.6, 0.32, Vector3(0, 1, 0), 180.0, -6.0)
-	var ring := MeshInstance3D.new()
+## Scorpion: a blade bursting out of the ground under the target.
+func spike(at: Vector3, core: Color, edge: Color) -> void:
+	var root := Node3D.new()
+	root.position = Vector3(at.x, at.y - 0.9, at.z)
+	add_child(root)
+	var cone := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.0
+	cyl.bottom_radius = 0.12
+	cyl.height = 1.3
+	cyl.radial_segments = 4
+	cyl.rings = 1
+	cone.mesh = cyl
+	cone.material_override = _mat(core)
+	cone.position.y = 0.65
+	cone.rotation.z = 0.25
+	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(cone)
+	root.scale = Vector3(1, 0.1, 1)
+	var tw := root.create_tween()
+	tw.tween_method(_stepper(func(k: float) -> void: root.scale = Vector3(1, lerpf(0.1, 1.0, k), 1)), 0.0, 1.0, 0.08)
+	tw.tween_interval(0.12)
+	tw.tween_method(_stepper(func(k: float) -> void: root.scale = Vector3(1, lerpf(1.0, 0.05, k), 1)), 0.0, 1.0, 0.12)
+	tw.tween_callback(root.queue_free)
+	pixel_burst(Vector3(at.x, at.y - 0.85, at.z), edge, core, 8, 2.0)
+
+
+## Raygust: a wide flat guard swing plus a hex flare in front of the user.
+func bash(user: Vector3, at: Vector3, core: Color, edge: Color) -> void:
+	slash_arc(at, at - user, core, edge, 0.75, -6.0)
+	shield_flash(user.lerp(at, 0.35), at - user, edge)
+
+
+# --- Hits ---------------------------------------------------------------------
+
+## Lead Bullet: a weight block drops onto the target and sinks into it.
+func weight_drop(at: Vector3, color: Color, edge: Color) -> void:
+	var block := _box(Vector3(0.8, 0.5, 0.8), color)
+	var rim := _box(Vector3(0.9, 0.12, 0.9), edge)
+	rim.position.y = -0.15
+	block.add_child(rim)
+	block.position = at + Vector3(0, 2.6, 0)
+	add_child(block)
+	var tw := block.create_tween()
+	tw.tween_property(block, "position", at + Vector3(0, 0.75, 0), 0.12).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(func() -> void:
+		block.scale = Vector3(1.3, 0.6, 1.3)
+		ring(at - Vector3(0, 0.85, 0), edge, 1.0, true))
+	tw.tween_interval(1.0 / STEP_FPS)
+	tw.tween_callback(func() -> void: block.scale = Vector3.ONE)
+	tw.tween_interval(0.45)
+	for k in [0.7, 0.4]:
+		tw.tween_callback(func() -> void: block.scale = Vector3(k, k, k))
+		tw.tween_interval(1.0 / STEP_FPS)
+	tw.tween_callback(block.queue_free)
+
+
+## Square pixel debris in two palette colors.
+func pixel_burst(at: Vector3, a: Color, b: Color, amount: int, speed: float) -> void:
+	for col in [a, b]:
+		_particles(at, col, maxi(2, amount / 2), speed, 0.35, Vector3.UP, 160.0, -9.0, 0.09)
+
+
+## Trion leaking out of a damaged body: magenta cubes drifting up.
+func trion_leak(at: Vector3, amount: int = 10) -> void:
+	_particles(at, DosStyle.TRION, amount, 1.4, 0.8, Vector3.UP, 70.0, 1.2, 0.08)
+	_particles(at, DosStyle.TRION_DARK, maxi(2, amount / 2), 1.0, 0.9, Vector3.UP, 90.0, 0.8, 0.06)
+
+
+## A ring that grows in stepped frames. `flat` lays it on the ground;
+## otherwise it faces along `axis`.
+func ring(at: Vector3, color: Color, size: float, flat: bool, axis: Vector3 = Vector3.UP) -> void:
+	var r := MeshInstance3D.new()
 	var torus := TorusMesh.new()
-	torus.inner_radius = 0.42
+	torus.inner_radius = 0.4
 	torus.outer_radius = 0.5
-	torus.rings = 24
-	torus.ring_segments = 6
-	ring.mesh = torus
-	var mat := _glow_material(color.lerp(Color.WHITE, 0.5), 3.0)
-	ring.material_override = mat
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ring.position = at
-	ring.scale = Vector3.ONE * 0.2
-	add_child(ring)
-	var size := 1.25 if heavy else 0.85
-	var tw := ring.create_tween().set_parallel(true)
-	tw.tween_property(ring, "scale", Vector3(size, size * 0.4, size), 0.24).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-	tw.tween_property(mat, "albedo_color", Color(mat.albedo_color, 0.0), 0.24).set_ease(Tween.EASE_IN)
-	tw.chain().tween_callback(ring.queue_free)
+	torus.rings = 12
+	torus.ring_segments = 4
+	r.mesh = torus
+	r.material_override = _mat(color)
+	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(r)
+	if flat:
+		r.position = at + Vector3(0, 0.05, 0)
+	else:
+		var ax := axis.normalized() if axis.length() > 0.001 else Vector3.UP
+		r.look_at_from_position(at, at + ax, _safe_up(ax))
+		r.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+	var tw := r.create_tween()
+	for k in [0.35, 0.7, 1.0, 1.2]:
+		tw.tween_callback(func() -> void: r.scale = Vector3(size * k, 0.4 if flat else 1.0, size * k))
+		tw.tween_interval(1.0 / STEP_FPS)
+	tw.tween_callback(r.queue_free)
 
 
-## A hexagon-patterned energy barrier flaring up in front of a defender.
-## `toward` is the direction the hit came from; Vector3.ZERO (or `full`)
-## draws the all-round barrier of a full guard.
+## A hexagon-patterned barrier flaring in front of a defender. `toward` is
+## where the hit came from; ZERO (or `full`) draws Full Guard all round.
 func shield_flash(at: Vector3, toward: Vector3, color: Color, full: bool = false) -> void:
 	if _shield_shader == null:
 		_shield_shader = load("res://levels/board/shield.gdshader")
@@ -151,135 +294,96 @@ func shield_flash(at: Vector3, toward: Vector3, color: Color, full: bool = false
 	var sphere := SphereMesh.new()
 	sphere.radius = 0.62
 	sphere.height = 1.24
-	sphere.radial_segments = 24
-	sphere.rings = 12
+	sphere.radial_segments = 12
+	sphere.rings = 6
 	dome.mesh = sphere
 	var mat := ShaderMaterial.new()
 	mat.shader = _shield_shader
-	mat.set_shader_parameter("color", color.lerp(Color.WHITE, 0.35))
+	mat.set_shader_parameter("color", color)
 	var flat := Vector3(toward.x, 0.0, toward.z)
 	var all_round := full or flat.length() < 0.001
 	mat.set_shader_parameter("facing", Vector3.ZERO if all_round else flat.normalized())
-	mat.set_shader_parameter("strength", 0.0)
+	mat.set_shader_parameter("strength", 1.0)
 	dome.material_override = mat
 	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	dome.position = at
-	dome.scale = Vector3.ONE * 0.85
+	dome.scale = Vector3.ONE * 1.1
 	add_child(dome)
 	var tw := dome.create_tween()
-	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("strength", v), 0.0, 1.0, 0.06)
-	tw.parallel().tween_property(dome, "scale", Vector3.ONE * 1.05, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("strength", v), 1.0, 0.0, 0.38).set_ease(Tween.EASE_IN)
+	for k in [1.0, 0.0, 1.0, 0.6, 0.0]:
+		tw.tween_callback(func() -> void: mat.set_shader_parameter("strength", k))
+		tw.tween_interval(1.0 / STEP_FPS)
 	tw.tween_callback(dome.queue_free)
 
 
-## Bail-out: a column of light shooting skyward with rising motes and a
-## ground flash.
+## Bagworm: the body dissolves into rising checker pixels.
+func cloak(at: Vector3, color: Color) -> void:
+	_particles(at, color, 12, 1.2, 0.6, Vector3.UP, 50.0, 1.5, 0.1)
+	_particles(at, DosStyle.INK, 8, 1.0, 0.6, Vector3.UP, 50.0, 1.5, 0.1)
+	ring(at - Vector3(0, 0.85, 0), color, 0.9, true)
+
+
+## Bail-out: a column of light shooting skyward, Trion pouring out, rings.
 func bail_out(at: Vector3, color: Color) -> void:
-	var beam := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.2
-	cyl.bottom_radius = 0.26
-	cyl.height = 1.0
-	cyl.radial_segments = 12
-	cyl.cap_top = false
-	cyl.cap_bottom = false
-	beam.mesh = cyl
-	var mat := _glow_material(color.lerp(Color.WHITE, 0.6), 4.0)
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	beam.material_override = mat
-	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(beam)
-	var height := 14.0
-	var grow := func(h: float) -> void:
-		beam.scale.y = h
-		beam.position = at + Vector3(0, h * 0.5, 0)
-	grow.call(0.6)
-	var tw := beam.create_tween()
-	tw.tween_method(grow, 0.6, height, 0.2).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(beam, "scale:x", 1.5, 0.1)
-	tw.parallel().tween_property(beam, "scale:z", 1.5, 0.1)
-	tw.tween_property(beam, "scale:x", 0.02, 0.35).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(beam, "scale:z", 0.02, 0.35).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(mat, "albedo_color", Color(mat.albedo_color, 0.0), 0.35).set_ease(Tween.EASE_IN)
-	tw.tween_callback(beam.queue_free)
-
-	_burst(at + Vector3(0, 0.5, 0), color.lerp(Color.WHITE, 0.5), 28, 3.2, 0.7, Vector3.UP, 35.0, 3.0)
-	impact(at + Vector3(0, 0.06, 0), color, true)
+	var root := Node3D.new()
+	add_child(root)
+	var outer := _box(Vector3(0.7, 1.0, 0.7), color)
+	var inner := _box(Vector3(0.32, 1.02, 0.32), DosStyle.TEXT)
+	root.add_child(outer)
+	root.add_child(inner)
+	var height := 16.0
+	var grow := func(k: float) -> void:
+		root.scale = Vector3(1.0, height * k, 1.0)
+		root.position = at + Vector3(0, height * k * 0.5, 0)
+	var tw := root.create_tween()
+	tw.tween_method(_stepper(grow), 0.05, 1.0, 0.2)
+	tw.tween_interval(0.18)
+	for k in [0.6, 0.3, 0.1]:
+		tw.tween_callback(func() -> void:
+			root.scale.x = k
+			root.scale.z = k)
+		tw.tween_interval(1.0 / STEP_FPS)
+	tw.tween_callback(root.queue_free)
+	trion_leak(at + Vector3(0, 0.6, 0), 24)
+	ring(at + Vector3(0, 0.05, 0), color, 1.6, true)
+	ring(at + Vector3(0, 0.05, 0), DosStyle.TEXT, 1.0, true)
 
 
-## A number (or word) that pops, floats up, and fades. Always drawn on top.
-func popup(at: Vector3, text: String, color: Color, big: bool = false) -> void:
-	var label := Label3D.new()
-	label.text = text
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.fixed_size = false
-	label.render_priority = 10
-	label.outline_render_priority = 9
-	label.font_size = 64 if big else 48
-	label.pixel_size = 0.0085
-	label.outline_size = 14
-	label.modulate = color
-	label.outline_modulate = Color(0.02, 0.03, 0.06, 0.95)
-	# A small sideways scatter keeps stacked numbers from overlapping exactly.
-	var jitter := Vector3(randf_range(-0.18, 0.18), 0.0, randf_range(-0.1, 0.1))
-	label.position = at + jitter
-	label.scale = Vector3.ONE * 0.4
-	add_child(label)
-	var tw := label.create_tween().set_parallel(true)
-	tw.tween_property(label, "scale", Vector3.ONE * (1.25 if big else 1.0), 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(label, "position:y", label.position.y + 0.9, 0.85).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(label, "modulate:a", 0.0, 0.3).set_delay(0.55)
-	tw.tween_property(label, "outline_modulate:a", 0.0, 0.3).set_delay(0.55)
-	tw.chain().tween_callback(label.queue_free)
-
-
-## A soft ring that expands along the ground (stealth toggles, landings).
+## A ring along the ground (stealth toggles, landings, wires).
 func ground_pulse(at: Vector3, color: Color, size: float = 0.9) -> void:
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.44
-	torus.outer_radius = 0.5
-	torus.rings = 24
-	torus.ring_segments = 6
-	ring.mesh = torus
-	var mat := _glow_material(color, 2.0)
-	ring.material_override = mat
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ring.position = at + Vector3(0, 0.05, 0)
-	ring.scale = Vector3(0.3, 0.3, 0.3)
-	add_child(ring)
-	var tw := ring.create_tween().set_parallel(true)
-	tw.tween_property(ring, "scale", Vector3(size, 0.3, size) * 1.6, 0.4).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-	tw.tween_property(mat, "albedo_color", Color(mat.albedo_color, 0.0), 0.4)
-	tw.chain().tween_callback(ring.queue_free)
+	ring(at, color, size * 1.6, true)
 
 
-# --- Helpers ----------------------------------------------------------------
+# --- Helpers ------------------------------------------------------------------
 
-func _burst(at: Vector3, color: Color, amount: int, speed: float, life: float, direction: Vector3, spread: float, gravity_y: float) -> void:
+## Wraps `f(k)` so k advances in STEP_FPS steps (sprite-like motion).
+func _stepper(f: Callable) -> Callable:
+	return func(k: float) -> void:
+		f.call(floorf(k * 6.0 + 0.0001) / 6.0)
+
+
+func _particles(at: Vector3, color: Color, amount: int, speed: float, life: float, direction: Vector3, spread: float, gravity_y: float, size: float) -> void:
 	var p := CPUParticles3D.new()
 	p.one_shot = true
-	p.explosiveness = 0.92
-	p.amount = amount
+	p.explosiveness = 0.95
+	p.amount = maxi(1, amount)
 	p.lifetime = life
 	p.direction = direction
 	p.spread = spread
-	p.initial_velocity_min = speed * 0.45
+	p.initial_velocity_min = speed * 0.4
 	p.initial_velocity_max = speed
 	p.gravity = Vector3(0, gravity_y, 0)
-	p.damping_min = 1.5
-	p.damping_max = 3.0
-	p.scale_amount_min = 0.5
-	p.scale_amount_max = 1.0
+	p.damping_min = 1.0
+	p.damping_max = 2.0
 	var curve := Curve.new()
 	curve.add_point(Vector2(0.0, 1.0))
-	curve.add_point(Vector2(1.0, 0.0))
+	curve.add_point(Vector2(0.7, 1.0))
+	curve.add_point(Vector2(0.71, 0.5))
+	curve.add_point(Vector2(1.0, 0.5))
 	p.scale_amount_curve = curve
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.06, 0.06, 0.06)
-	mesh.material = _glow_material(color, 4.0)
+	mesh.size = Vector3.ONE * size
+	mesh.material = _mat(color)
 	p.mesh = mesh
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.position = at
@@ -290,15 +394,28 @@ func _burst(at: Vector3, color: Color, amount: int, speed: float, life: float, d
 	tw.tween_callback(p.queue_free)
 
 
-## Unshaded, additive-looking glow: over-bright albedo so the bloom picks it
-## up, alpha-blended so it can fade out.
-func _glow_material(color: Color, energy: float) -> StandardMaterial3D:
+func _box(size: Vector3, color: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mi.mesh = box
+	mi.material_override = _mat(color)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+## Flat, unlit palette color, drawn over the world so effects stay readable
+## (the palette pass then snaps them exactly).
+func _mat(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.albedo_color = Color(color.r * energy, color.g * energy, color.b * energy, 1.0)
+	mat.albedo_color = color
 	mat.disable_receive_shadows = true
+	mat.no_depth_test = true
+	mat.render_priority = 6
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.alpha_scissor_threshold = 0.5
 	return mat
 
 
@@ -316,7 +433,7 @@ func _safe_up(dir: Vector3) -> Vector3:
 func _crescent_mesh(radius: float, thickness: float, sweep: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segments := 14
+	var segments := 10
 	var prev_in := Vector3.ZERO
 	var prev_out := Vector3.ZERO
 	for i in segments + 1:
@@ -328,12 +445,9 @@ func _crescent_mesh(radius: float, thickness: float, sweep: float) -> ArrayMesh:
 		var p_in := dir * (radius - w * 0.5)
 		if i > 0:
 			st.set_normal(Vector3.UP)
-			st.add_vertex(prev_in)
-			st.add_vertex(prev_out)
-			st.add_vertex(p_out)
-			st.add_vertex(prev_in)
-			st.add_vertex(p_out)
-			st.add_vertex(p_in)
+			for v in [prev_in, prev_out, p_out, prev_in, p_out, p_in]:
+				st.add_vertex(v)
 		prev_in = p_in
 		prev_out = p_out
-	return st.commit()
+	var mesh := st.commit()
+	return mesh

@@ -23,3 +23,8 @@ void fragment() {
 	ROUGHNESS = roughness_value;
 	SPECULAR = specular_value;
 }
+
+// PixelToon: banded diffuse, no smooth specular (see toon_light_add in tokyo_common).
+void light() {
+	toon_light_add(NORMAL, LIGHT, LIGHT_COLOR, ATTENUATION, DIFFUSE_LIGHT);
+}

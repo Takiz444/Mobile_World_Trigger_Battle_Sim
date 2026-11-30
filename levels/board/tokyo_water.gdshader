@@ -48,3 +48,9 @@ void fragment() {
 	ROUGHNESS = 0.12;
 	SPECULAR = 0.65;
 }
+
+// PixelToon: banded diffuse plus one hard sun glint so the water still reads as water.
+void light() {
+	toon_light_add(NORMAL, LIGHT, LIGHT_COLOR, ATTENUATION, DIFFUSE_LIGHT);
+	SPECULAR_LIGHT += LIGHT_COLOR * step(0.985, dot(reflect(-LIGHT, NORMAL), VIEW)) * ATTENUATION * 0.8;
+}

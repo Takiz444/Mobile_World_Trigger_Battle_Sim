@@ -13,6 +13,12 @@ signal point_hovered(point: Vector2, level: int)
 signal point_selected(point: Vector2, level: int, building: int)
 
 @export var hex_size: float = 1.0
+## Screen-space radius (m) of the see-through hole cut in buildings in front
+## of the selected character (cosmetic; LOS and physics are unchanged).
+@export var cutaway_radius: float = TokyoCity.CUTAWAY_RADIUS
+## Draw planning overlays (routes, rings, markers) over buildings instead of
+## hidden by them (the portrait arena's path indicator).
+@export var overlays_on_top := false
 
 const TAP_SLOP_PX := 12.0
 ## Physics layer of the roof pick bodies.
@@ -50,7 +56,9 @@ func _process(_delta: float) -> void:
 	if cam == null or at == Vector3.INF:
 		_tokyo.set_focus(Vector3.ZERO, 0.0)
 	else:
-		_tokyo.set_focus(at, TokyoCity.CUTAWAY_RADIUS, cam.global_position)
+		# The view origin includes h_offset / v_offset (get_camera_transform),
+		# which is what the shader's INV_VIEW_MATRIX sees; global_position doesn't.
+		_tokyo.set_focus(at, cutaway_radius, cam.get_camera_transform().origin)
 
 
 func _ready() -> void:
@@ -290,6 +298,9 @@ func _vertex_material() -> StandardMaterial3D:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.vertex_color_use_as_albedo = true
+	if overlays_on_top:
+		mat.no_depth_test = true
+		mat.render_priority = 4
 	return mat
 
 

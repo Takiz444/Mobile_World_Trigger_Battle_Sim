@@ -21,6 +21,9 @@ extends Camera3D
 ## pixels (negative = left / up). Lets the board center sit in the area not
 ## covered by UI panels.
 @export var screen_offset_px := Vector2.ZERO
+## False: the player can't pan, orbit or pinch (the portrait arena frames the
+## board itself and uses one-finger drags to draw paths); the wheel still zooms.
+@export var user_control := true
 
 const ZOOM_STEP := 0.1
 ## Directional lights in this group get their shadow range fitted to the
@@ -47,10 +50,20 @@ func _ready() -> void:
 	projection = Camera3D.PROJECTION_ORTHOGONAL
 	size = start_size
 	current = true
+	if not get_viewport().size_changed.is_connected(_update_transform):
+		get_viewport().size_changed.connect(_update_transform)
 	_update_transform()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not user_control:
+		# The arena drives the camera itself; only the wheel zooms.
+		if event is InputEventMouseButton and event.pressed:
+			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+				_zoom(1)
+			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				_zoom(-1)
+		return
 	if event is InputEventMouseButton:
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
@@ -207,8 +220,15 @@ func _update_transform() -> void:
 		target.x = clampf(target.x, _bounds.position.x, _bounds.end.x)
 		target.z = clampf(target.z, _bounds.position.z, _bounds.end.z)
 	if is_inside_tree():
-		var world_per_px := size / maxf(1.0, get_viewport().get_visible_rect().size.y)
-		h_offset = -screen_offset_px.x * world_per_px
+		var vs: Vector2 = get_viewport().get_visible_rect().size
+		# Narrow/portrait viewports (mobile web) have no right-side panel
+		# covering the board: keep the focused unit centered instead of
+		# pushing it off the left edge with the desktop -190 px shift.
+		var offset_x := screen_offset_px.x
+		if vs.x < 840.0 or vs.x < vs.y:
+			offset_x = 0.0
+		var world_per_px := size / maxf(1.0, vs.y)
+		h_offset = -offset_x * world_per_px
 		v_offset = screen_offset_px.y * world_per_px
 		if _shake > 0.0:
 			var amp := size * 0.006 * _shake * _shake

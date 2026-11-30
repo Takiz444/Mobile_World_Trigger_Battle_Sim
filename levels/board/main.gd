@@ -11,8 +11,16 @@ var _ui_layer: CanvasLayer
 var _camera: BoardCamera
 
 
+var _pixel_toon: PixelToon
+
+
 func _ready() -> void:
 	UiTheme.install(get_tree())
+	# Before anything 3D is built, so every material that enters the tree gets the toon look.
+	_pixel_toon = PixelToon.new()
+	_pixel_toon.name = "PixelToon"
+	add_child(_pixel_toon)
+	_pixel_toon.add_palette()
 	_setup_environment()
 	_setup_lights()
 	_setup_board()
@@ -49,7 +57,8 @@ func _setup_environment() -> void:
 	# Only lights bloom (windows, lamps, neon): no veil over the whole frame.
 	env.glow_bloom = 0.0
 	env.glow_hdr_threshold = 1.0
-	env.ssao_enabled = true
+	# Off for the pixel-art look: at 1/PixelToon.PIXEL_SIZE resolution SSAO noise becomes speckles.
+	env.ssao_enabled = false
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 1.6
 	env.fog_enabled = true
@@ -73,7 +82,7 @@ func _setup_lights() -> void:
 	sun.light_color = Color(1.0, 0.8, 0.62)
 	sun.light_energy = 1.5
 	sun.shadow_enabled = true
-	sun.shadow_blur = 1.5
+	sun.shadow_blur = 0.0 # hard toon shadows; soft PCF dithers into noise at pixel-art resolution
 	sun.directional_shadow_max_distance = 100.0
 	# The camera stretches the shadow range as it zooms out (BoardCamera).
 	sun.add_to_group(BoardCamera.SUN_GROUP)
@@ -102,15 +111,15 @@ func _setup_board() -> void:
 	cam.name = "BoardCamera"
 	cam.target = Vector3.ZERO
 	cam.start_size = 24.0
-	# Look straight up the map (from team 0's side) so the squads face each
-	# other vertically, like the reference map sheet.
-	cam.yaw = 0.0
-	cam.pitch = deg_to_rad(50.0)
+	# True isometric (45° yaw, arctan(1/√2) pitch): the pixel-art diorama view.
+	cam.yaw = deg_to_rad(45.0)
+	cam.pitch = deg_to_rad(35.264)
 	# Center the board in the area left free by the UI: the combat log covers
 	# ~380 px on the right, the top bar 44 px, the timeline ~250 px at the bottom.
 	cam.screen_offset_px = Vector2(-190.0, -(TimelineUI.PANEL_HEIGHT - TimelineUI.TOP_BAR_HEIGHT) / 2.0)
 	add_child(cam)
 	_camera = cam
+	_pixel_toon.add_outlines(cam)
 
 
 func _setup_ui() -> void:

@@ -90,6 +90,15 @@ vec3 outside_shade(vec3 srgb, vec3 wpos) {
 	return mix(srgb, dim, o);
 }
 
+// Toon lighting (PixelToon art direction): N·L and the shadow term are cut into a few flat bands, so
+// faces read as solid steps and shadow edges are crisp at pixel-art resolution. No specular.
+uniform float toon_bands = 3.0;
+uniform float toon_wrap = 0.2;
+void toon_light_add(vec3 n, vec3 l, vec3 light_color, float attenuation, inout vec3 diffuse) {
+	float lit = clamp(dot(n, l) + toon_wrap, 0.0, 1.0) * attenuation;
+	diffuse += light_color * (floor(lit * toon_bands + 0.5) / toon_bands);
+}
+
 vec3 to_linear(vec3 srgb) {
 	return pow(max(srgb, vec3(0.0)), vec3(2.2));
 }

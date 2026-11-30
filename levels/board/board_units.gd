@@ -42,15 +42,35 @@ var _hp_material: ShaderMaterial
 
 ## One-shot combat effects (tracers, slashes, popups); rebuilt by setup().
 var fx: BoardFx
+## Visual size of every figure, its rings and labels (the portrait arena draws
+## large units). Cosmetic only: picking and rules use UnitState positions.
+## Set before setup().
+var unit_scale := 1.0
+## Per-unit emphasis (set_focus_unit): the figure eases toward this factor.
+var _emphasis: Dictionary = {}       # UnitState -> target factor
+var _emphasis_now: Dictionary = {}   # UnitState -> current factor
 
-const TEAM_COLORS: Array[Color] = [Color(0.15, 0.62, 1.0), Color(1.0, 0.36, 0.2)]
-const SELECT_COLOR := Color(1.0, 0.9, 0.3)
-const HIT_COLOR := Color(1.0, 0.2, 0.18)
+const TEAM_COLORS: Array[Color] = DosStyle.TEAM
+const SELECT_COLOR := DosStyle.ACTIVE
+const HIT_COLOR := DosStyle.DAMAGE
+## Seconds per frame of stepped (sprite-like) hit animation.
+const HIT_FRAME := 1.0 / 15.0
+## Canvas layer of the 2D name/Trion tags (pixel_tags): over the palette
+## pass, under the HUD.
+const TAG_LAYER := 0
+
+## Draw names and Trion as 2D pixel-font tags (DosStyle) instead of 3D text:
+## 3D text can't stay crisp at the pixel-art render resolution.
+var pixel_tags := false:
+	set(v):
+		pixel_tags = v
+		_ensure_tags()
+var _tag_view: Control = null
+var _name_labels: Dictionary = {}    # UnitState -> Label3D (hidden with pixel_tags)
 
 
-## Team identity color. Blue vs orange stays distinguishable under the common
-## forms of color blindness; the team ring's shape (circle vs diamond) and the
-## facing chevron back it up.
+## Team identity color (DosStyle: light cyan vs light red). The team ring's
+## shape (circle vs diamond) and the facing chevron back it up.
 static func team_color(team: int) -> Color:
 	return TEAM_COLORS[clampi(team, 0, 1)]
 
@@ -60,6 +80,8 @@ func setup(units: Array[UnitState], hex_size: float) -> void:
 	_hex_size = hex_size
 	for c in get_children():
 		c.queue_free()
+	_tag_view = null   # freed with the other children; rebuilt below
+	_name_labels.clear()
 	_markers.clear()
 	_hp_labels.clear()
 	_figures.clear()
@@ -78,12 +100,15 @@ func setup(units: Array[UnitState], hex_size: float) -> void:
 	_pose_tweens.clear()
 	_hp_bars.clear()
 	_hp_shown.clear()
+	_emphasis.clear()
+	_emphasis_now.clear()
 	_selected = null
 	fx = BoardFx.new()
 	fx.name = "Fx"
 	add_child(fx)
 	for u in units:
 		_spawn_marker(u)
+	_ensure_tags()
 
 
 ## Idle life: figures breathe and bob slightly out of phase, and the selected
@@ -94,14 +119,17 @@ func _process(delta: float) -> void:
 	var i := 0
 	for u in _figures:
 		var fig: Node3D = _figures[u]
+		var e := lerpf(float(_emphasis_now.get(u, 1.0)), float(_emphasis.get(u, 1.0)), clampf(delta * 12.0, 0.0, 1.0))
+		_emphasis_now[u] = e
 		if fig.is_visible_in_tree():
 			var t := _time * 2.1 + i * 1.7
+			var s := 1.15 * unit_scale * e
 			fig.position.y = 0.012 + sin(t) * 0.012
-			fig.scale = Vector3(1.15, 1.15 * (1.0 + sin(t + 0.6) * 0.012), 1.15)
+			fig.scale = Vector3(s, s * (1.0 + sin(t + 0.6) * 0.012), s)
 		i += 1
 	if _selected != null and _rings.has(_selected):
 		var ring: MeshInstance3D = _rings[_selected]
-		var k := 1.0 + 0.07 * sin(_time * 4.0)
+		var k := (1.0 + 0.07 * sin(_time * 4.0)) * unit_scale * float(_emphasis_now.get(_selected, 1.0))
 		ring.scale = Vector3(k, 1.0, k)
 		ring.rotation.y = _time * 0.6
 
@@ -195,14 +223,25 @@ func add_warmup_extras() -> Array[Node3D]:
 	return out
 
 
+## Makes `u` the character being planned: it grows, the rest of its squad
+## shrinks a little (enemies keep their size). null resets everyone.
+func set_focus_unit(u: UnitState) -> void:
+	for key in _figures:
+		var other: UnitState = key
+		if u == null or other.team != u.team:
+			_emphasis[other] = 1.0
+		else:
+			_emphasis[other] = 1.3 if other == u else 0.82
+
+
 ## World position of a unit's chest (where shots leave from and land).
 func chest_pos(u: UnitState) -> Vector3:
-	return _world_pos(u) + Vector3(0, 0.95, 0)
+	return _world_pos(u) + Vector3(0, 0.95 * unit_scale, 0)
 
 
 ## World position just above a unit's head (damage numbers).
 func head_pos(u: UnitState) -> Vector3:
-	return _world_pos(u) + Vector3(0, 1.75, 0)
+	return _world_pos(u) + Vector3(0, 1.75 * unit_scale, 0)
 
 
 ## Where the selected character is drawn right now (mid-step included), at
@@ -304,41 +343,73 @@ func play_attack(u: UnitState, toward: Vector3, melee: bool) -> void:
 		return
 	dir = dir.normalized()
 	_kill_tween(_pose_tweens, u)
-	_reset_pose(u)
+	# Release from the wind-up pose (play_windup): a snap, a held frame, return.
 	var tw := pose.create_tween()
 	if melee:
-		tw.tween_property(pose, "position", -dir * 0.08, 0.05)
-		tw.parallel().tween_property(pose, "scale", Vector3(1.08, 0.92, 1.08), 0.05)
-		tw.tween_property(pose, "position", dir * 0.42, 0.07).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-		tw.parallel().tween_property(pose, "scale", Vector3(0.94, 1.06, 0.94), 0.07)
-		tw.tween_property(pose, "position", Vector3.ZERO, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tw.parallel().tween_property(pose, "scale", Vector3.ONE, 0.2)
+		tw.tween_callback(func() -> void:
+			pose.position = dir * 0.55
+			pose.scale = Vector3(0.86, 1.14, 0.86))
+		tw.tween_interval(HIT_FRAME * 2.0)
+		tw.tween_callback(func() -> void:
+			pose.position = dir * 0.42
+			pose.scale = Vector3(1.06, 0.94, 1.06))
+		tw.tween_interval(HIT_FRAME)
+		tw.tween_property(pose, "position", Vector3.ZERO, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(pose, "scale", Vector3.ONE, 0.18)
 	else:
-		tw.tween_property(pose, "position", -dir * 0.13, 0.04).set_ease(Tween.EASE_OUT)
-		tw.parallel().tween_property(pose, "scale", Vector3(1.05, 0.95, 1.05), 0.04)
+		tw.tween_callback(func() -> void:
+			pose.position = -dir * 0.2
+			pose.scale = Vector3(1.1, 0.9, 1.1))
+		tw.tween_interval(HIT_FRAME)
 		tw.tween_property(pose, "position", Vector3.ZERO, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.parallel().tween_property(pose, "scale", Vector3.ONE, 0.2)
 	tw.tween_callback(_reset_pose.bind(u))
 	_pose_tweens[u] = tw
 
 
+## Anticipation before an attack: over `time` the character pulls back from
+## `toward` and crouches (deeper for melee), and holds until play_attack.
+func play_windup(u: UnitState, toward: Vector3, melee: bool, time: float) -> void:
+	var pose: Node3D = _poses.get(u)
+	var root: Node3D = _markers.get(u)
+	if pose == null or root == null:
+		return
+	var dir := toward - root.position
+	dir.y = 0.0
+	if dir.length() < 0.001:
+		return
+	dir = dir.normalized()
+	_kill_tween(_pose_tweens, u)
+	_reset_pose(u)
+	var back := -dir * (0.18 if melee else 0.08)
+	var squash := Vector3(1.14, 0.84, 1.14) if melee else Vector3(1.06, 0.94, 1.06)
+	var tw := pose.create_tween()
+	tw.tween_property(pose, "position", back, time * 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(pose, "scale", squash, time * 0.6)
+	# A shiver while holding the pose.
+	tw.tween_callback(func() -> void: pose.position = back + dir.cross(Vector3.UP) * 0.03)
+	tw.tween_interval(HIT_FRAME * 0.5)
+	tw.tween_callback(func() -> void: pose.position = back)
+	_pose_tweens[u] = tw
+
+
 ## A unit taking damage: a white pop, then red fading back to its colors,
 ## with a squash-and-knockback away from `from_dir` (the attacker's side).
-func flash_hit(u: UnitState, from_dir: Vector3 = Vector3.ZERO) -> void:
+func flash_hit(u: UnitState, from_dir: Vector3 = Vector3.ZERO, heavy: bool = false) -> void:
 	var root: Node3D = _markers.get(u)
 	var mats: Array = _body_materials.get(u, [])
 	if root == null or mats.is_empty():
 		return
-	var tw := root.create_tween().set_parallel(true)
-	for m in mats:
-		var mat: StandardMaterial3D = m
-		mat.albedo_color = Color(1.6, 1.6, 1.6, mat.albedo_color.a)
-		tw.tween_property(mat, "albedo_color", HIT_COLOR, 0.07).set_delay(0.04)
-	tw.chain()
-	for m in mats:
-		var mat: StandardMaterial3D = m
-		tw.tween_property(mat, "albedo_color", _shade(u, mat), 0.26)
-	tw.chain().tween_callback(_apply_body_style.bind(u))
+	# Stepped blink like a sprite hit: white, red, white, red, back.
+	var tw := root.create_tween()
+	var frames: Array = [Color.WHITE, HIT_COLOR, Color.WHITE, HIT_COLOR] if heavy else [Color.WHITE, HIT_COLOR, Color.WHITE]
+	for col in frames:
+		tw.tween_callback(func() -> void:
+			for m in mats:
+				var mat: StandardMaterial3D = m
+				mat.albedo_color = Color(col, mat.albedo_color.a))
+		tw.tween_interval(HIT_FRAME)
+	tw.tween_callback(_apply_body_style.bind(u))
 
 	var pose: Node3D = _poses.get(u)
 	if pose == null:
@@ -346,12 +417,13 @@ func flash_hit(u: UnitState, from_dir: Vector3 = Vector3.ZERO) -> void:
 	_kill_tween(_pose_tweens, u)
 	_reset_pose(u)
 	var push := Vector3(from_dir.x, 0.0, from_dir.z)
-	push = -push.normalized() * 0.16 if push.length() > 0.001 else Vector3.ZERO
+	push = -push.normalized() * (0.42 if heavy else 0.22) if push.length() > 0.001 else Vector3.ZERO
 	var ptw := pose.create_tween()
 	# A held squash frame reads as a beat of hit-stop before the rebound.
-	ptw.tween_property(pose, "scale", Vector3(1.22, 0.8, 1.22), 0.03)
-	ptw.parallel().tween_property(pose, "position", push, 0.03)
-	ptw.tween_interval(0.05)
+	ptw.tween_callback(func() -> void:
+		pose.scale = Vector3(1.26, 0.76, 1.26)
+		pose.position = push)
+	ptw.tween_interval(HIT_FRAME * (2.0 if heavy else 1.0))
 	ptw.tween_property(pose, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	ptw.parallel().tween_property(pose, "position", Vector3.ZERO, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	ptw.tween_callback(_reset_pose.bind(u))
@@ -390,6 +462,7 @@ func show_ghost(u: UnitState, pos: Vector2, level: int = 0, facing: float = INF)
 	mat.albedo_color = Color(team_color.r, team_color.g, team_color.b, 0.35)
 	mat.emission = team_color
 	_ghost.position = Vector3(pos.x, HexCoord.GROUND_Y + level * HexCoord.FLOOR_HEIGHT, pos.y)
+	_ghost.scale = Vector3.ONE * unit_scale
 	if is_finite(facing):
 		_ghost.rotation.y = _facing_yaw(facing)
 	_ghost.visible = true
@@ -739,7 +812,11 @@ func _spawn_marker(u: UnitState) -> void:
 	base.position.y = 0.03
 	if u.team != 0:
 		base.scale = Vector3(1.18, 1.0, 1.18)
+	base.scale *= Vector3(unit_scale, 1.0, unit_scale)
 	root.add_child(base)
+	# Labels sit above the tallest (emphasised) figure.
+	var lift := unit_scale * (1.12 if unit_scale > 1.0 else 1.0)
+	var text_k := 1.0 + (unit_scale - 1.0) * 0.6
 
 	# Pose pivot: squash / stretch / lunge / hop happen here, so they never
 	# fight the replay's position tween on the root or the facing on the figure.
@@ -748,7 +825,7 @@ func _spawn_marker(u: UnitState) -> void:
 	root.add_child(pose)
 
 	var figure := _build_figure(u, team_color)
-	figure.scale = Vector3.ONE * 1.15
+	figure.scale = Vector3.ONE * 1.15 * unit_scale
 	figure.rotation.y = _facing_yaw(u.facing)
 	pose.add_child(figure)
 
@@ -756,34 +833,37 @@ func _spawn_marker(u: UnitState) -> void:
 	# behind solid geometry instead of floating on top of it.
 	var name_label := Label3D.new()
 	name_label.text = u.unit_data.unit_name
-	name_label.position = Vector3(0, 2.3, 0)
+	name_label.position = Vector3(0, 2.3 * lift, 0)
 	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	name_label.font_size = 40
-	name_label.pixel_size = 0.0115
+	name_label.pixel_size = 0.0115 * text_k
 	name_label.outline_size = 12
 	name_label.modulate = team_color.lerp(Color.WHITE, 0.25)
 	name_label.outline_modulate = Color(0.02, 0.03, 0.06, 0.9)
+	name_label.visible = not pixel_tags
 	root.add_child(name_label)
+	_name_labels[u] = name_label
 
 	var bar := MeshInstance3D.new()
 	bar.name = "HpBar"
 	var quad := QuadMesh.new()
-	quad.size = Vector2(1.04, 0.13)
+	quad.size = Vector2(1.04, 0.13) * text_k
 	bar.mesh = quad
 	bar.material_override = _hp_bar_material()
 	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bar.position = Vector3(0, 1.98, 0)
+	bar.position = Vector3(0, 1.98 * lift, 0)
 	bar.set_instance_shader_parameter("team_color", team_color)
 	root.add_child(bar)
 
 	var label := Label3D.new()
 	label.text = str(u.trion_hp)
-	label.position = Vector3(0, 1.74, 0)
+	label.position = Vector3(0, 1.74 * lift, 0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.font_size = 40
-	label.pixel_size = 0.0105
+	label.pixel_size = 0.0105 * text_k
 	label.outline_size = 12
 	label.outline_modulate = Color(0.02, 0.03, 0.06, 0.9)
+	label.visible = not pixel_tags
 	root.add_child(label)
 
 	add_child(root)
@@ -1110,3 +1190,64 @@ func _make_emissive(color: Color, energy: float) -> StandardMaterial3D:
 	mat.emission_energy_multiplier = energy
 	GfxLite.glow(mat, color, energy)
 	return mat
+
+
+# --- Pixel tags ---------------------------------------------------------------
+
+func _ensure_tags() -> void:
+	for u in _name_labels:
+		(_name_labels[u] as Label3D).visible = not pixel_tags
+	for u in _hp_labels:
+		(_hp_labels[u] as Label3D).visible = not pixel_tags
+	if pixel_tags and _tag_view == null:
+		var layer := CanvasLayer.new()
+		layer.name = "UnitTags"
+		layer.layer = TAG_LAYER
+		add_child(layer)
+		var view := TagView.new()
+		view.units = self
+		layer.add_child(view)
+		_tag_view = view
+	if _tag_view != null:
+		_tag_view.visible = pixel_tags
+
+
+## Name and Trion over every standing character, in the pixel font.
+func _draw_tags(ci: Control) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	for u in _markers:
+		var root: Node3D = _markers[u]
+		var unit: UnitState = u
+		if not root.is_visible_in_tree() or unit.is_bailed:
+			continue
+		var head := head_pos(unit) + Vector3(0, 0.75 * unit_scale, 0)
+		if cam.is_position_behind(head):
+			continue
+		var p := cam.unproject_position(head).round()
+		var name_text := unit.unit_data.unit_name.to_upper()
+		var w := DosStyle.text_width(name_text, 1)
+		var col := team_color(unit.team)
+		if unit == _selected:
+			col = SELECT_COLOR
+		DosStyle.draw_text(ci, p + Vector2(-w * 0.5, -10), name_text, 1, col)
+		var hp_text := str(unit.trion_hp)
+		var hw := DosStyle.text_width(hp_text, 1)
+		DosStyle.draw_text(ci, p + Vector2(-hw * 0.5, 0), hp_text, 1, DosStyle.TEXT)
+
+
+class TagView extends Control:
+	var units: BoardUnits
+
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _process(_delta: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		if units != null:
+			units._draw_tags(self)
