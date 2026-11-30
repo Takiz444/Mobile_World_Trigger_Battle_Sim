@@ -1,0 +1,152 @@
+outcome: COMPLETE
+open_blockers: []
+highest_evidenced_stage: headless-tests-pass
+starting_branch: main
+starting_head: bda04837bac125eb883abf552fdcd9cfd45b21a9
+ending_head: bda04837bac125eb883abf552fdcd9cfd45b21a9
+target_identity: WEB-PORT-20261126-01
+named_unknown: Whether BoardCamera._update_transform() viewport aspect guard keeps desktop 1280x720 framing bit-identical while centering portrait 390x844 without breaking smoke_test.tscn screen-pick assertions.
+owned_paths:
+  - levels/board/board_camera.gd
+  - levels/board/main.gd
+  - common/net/account_store.gd
+  - common/squad_store.gd
+  - project.godot
+  - export_presets.cfg
+  - docs/web/2026-11-26-web-port/WEB-PORT-20261126-01-receipt.yaml
+excluded_paths:
+  - ui/event_log/event_log_ui.gd
+  - tools/serve_web.py
+  - AGENTS.md
+  - common/combat/*
+  - common/map/*
+  - ui/*
+  - server/*
+  - test/*
+preexisting_dirty_hunks:
+  - path: ui/event_log/event_log_ui.gd
+    state: modified-tracked-foreign-root-orchestrator
+    action: untouched
+  - path: AGENTS.md
+    state: untracked-foreign-root-orchestrator
+    action: untouched
+  - path: docs/tutorial/*
+    state: untracked-foreign-root-orchestrator
+    action: untouched
+  - path: docs/web/2026-11-26-web-port/WEB-PORT-20261126-01-brief.txt
+    state: untracked-foreign-root-orchestrator
+    action: untouched
+  - path: tools/serve_web.py
+    state: untracked-foreign-root-orchestrator
+    action: untouched
+changed_paths_and_symbols:
+  - path: levels/board/board_camera.gd
+    symbols:
+      - BoardCamera._ready (connect viewport size_changed to _update_transform)
+      - BoardCamera._update_transform (zero offset_x when vs.x < 840.0 or vs.x < vs.y)
+  - path: levels/board/main.gd
+    symbols:
+      - _setup_environment (env.ssao_enabled = not GfxLite.enabled())
+  - path: common/net/account_store.gd
+    symbols:
+      - AccountStore.WEB_KEY
+      - AccountStore._write
+      - AccountStore._web_save
+      - AccountStore._web_load
+  - path: common/squad_store.gd
+    symbols:
+      - SquadStore.WEB_KEY
+      - SquadStore._decode
+      - SquadStore._web_save
+      - SquadStore._web_load
+  - path: project.godot
+    symbols:
+      - pointing/emulate_mouse_from_touch
+      - renderer/rendering_method.web
+  - path: export_presets.cfg
+    symbols:
+      - preset.1 exclude_filter
+      - vram_texture_compression/for_mobile
+      - html/head_include
+untouched_preexisting_hunks:
+  - path: ui/event_log/event_log_ui.gd
+    detail: Foreign concurrent modification by root orchestrator; left untouched per ownership.
+  - path: AGENTS.md
+    detail: Pre-existing untracked file owned by root orchestrator; left untouched.
+  - path: docs/tutorial/*
+    detail: Pre-existing untracked files owned by root orchestrator; left untouched.
+  - path: docs/web/2026-11-26-web-port/WEB-PORT-20261126-01-brief.txt
+    detail: Pre-existing untracked brief owned by root orchestrator; left untouched.
+  - path: tools/serve_web.py
+    detail: Pre-existing untracked file owned by root orchestrator; left untouched.
+commands:
+  - command: godot --headless --path . res://test/rules_test.tscn
+    intent: Verify combat rules, LOS, map, validation, save/load still pass.
+    expected_observation: RULES TEST PASS and exit code 0.
+    failure_meaning: Owned change broke rules or persistence logic.
+    exit_code: 0
+    observed_result: RULES TEST PASS
+  - command: godot --headless --path . res://test/smoke_test.tscn
+    intent: Verify local 3-turn lifecycle and camera/pick behavior still pass.
+    expected_observation: SMOKE TEST PASS and exit code 0.
+    failure_meaning: BoardCamera resize/offset change broke lifecycle or picking.
+    exit_code: 0
+    observed_result: SMOKE TEST PASS
+  - command: godot --headless --path . res://test/tokyo_test.tscn
+    intent: Verify Tokyo map sections and determinism still pass.
+    expected_observation: TOKYO TEST PASS and exit code 0.
+    failure_meaning: Owned change broke map or determinism behavior.
+    exit_code: 0
+    observed_result: TOKYO TEST PASS
+  - command: node -e <vm.Script JS syntax check of both localStorage eval strings>
+    intent: Prove embedded JavaScriptBridge payloads are syntactically valid JS.
+    expected_observation: JS OK printed, exit code 0.
+    failure_meaning: Invalid JS would throw at runtime in the web build.
+    exit_code: 0
+    observed_result: JS OK
+acceptance_checks:
+  - requirement: BoardCamera connects size_changed and zeroes horizontal offset on narrow/portrait viewports, preserving 1280x720 desktop framing.
+    evidence: _ready() connects get_viewport().size_changed to _update_transform; _update_transform() sets offset_x = 0.0 when vs.x < 840.0 or vs.x < vs.y; at 1280x720 neither condition holds so math is identical. SMOKE TEST PASS.
+    result: pass
+    falsifier: Any smoke_test failure or GDScript parse error.
+  - requirement: main.gd sets env.ssao_enabled = not GfxLite.enabled().
+    evidence: Line edited verbatim in _setup_environment(); GfxLite.enabled() is true only under gl_compatibility.
+    result: pass
+    falsifier: SSAO still enabled unconditionally under Compatibility renderer.
+  - requirement: AccountStore and SquadStore mirror to localStorage on web with user:// fallback and persist guard; desktop/server unchanged.
+    evidence: _web_save/_web_load gated on OS.has_feature("web"); _read/_load fall back to user:// files; SquadStore helpers also gated on persist; JS uses JSON.stringify quoting inside try/catch IIFE; node vm.Script check passed.
+    result: pass
+    falsifier: Any rules_test failure, parse error, or raw unescaped JS interpolation.
+  - requirement: project.godot includes emulate_mouse_from_touch and rendering_method.web gl_compatibility.
+    evidence: '[input_devices] pointing/emulate_mouse_from_touch=true added; [rendering] renderer/rendering_method.web="gl_compatibility" added; config/name, main scene, and Forward Plus untouched.'
+    result: pass
+    falsifier: Missing keys or altered application/desktop settings.
+  - requirement: Web export preset sets for_mobile=true, excludes *.md and .DS_Store, and sets branded head_include.
+    evidence: exclude_filter now ends with tools/*, *.md, .DS_Store; for_mobile=true; head_include sets theme-color, overscroll-behavior none, and Trion Tactics title.
+    result: pass
+    falsifier: for_mobile=false, missing exclusions, or default tab title.
+  - requirement: rules_test, smoke_test, tokyo_test all print PASS and exit 0 with no new script errors.
+    evidence: Observed RULES TEST PASS, SMOKE TEST PASS, TOKYO TEST PASS, each exit 0.
+    result: pass
+    falsifier: Any FAIL output or non-zero exit.
+  - requirement: Machine-parseable YAML receipt written and validated.
+    evidence: This file at docs/web/2026-11-26-web-port/WEB-PORT-20261126-01-receipt.yaml, validated with a YAML parser.
+    result: pass
+    falsifier: YAML parse failure or missing top-level keys.
+evidence_paths:
+  - docs/web/2026-11-26-web-port/WEB-PORT-20261126-01-receipt.yaml
+log_paths: []
+artifact_paths: []
+processes: "NONE: no headed, browser, or detached processes launched."
+diff_state: 6 owned tracked files modified, uncommitted; diff strictly inside owned paths (plus untouched foreign ui/event_log/event_log_ui.gd hunk).
+commit_state: "NONE: no commit, stage, or push per task contract."
+push_state: "NONE: no push per task contract."
+child_delegation: "NONE: child delegation forbidden; no children spawned."
+debt:
+  - Web re-export and Playwright browser verification remain with root orchestrator after handoff.
+exclusions:
+  - ui/event_log/event_log_ui.gd foreign hunk explicitly excluded and untouched.
+  - All other forbidden paths untouched.
+unverified_claims:
+  - Actual browser behavior (portrait framing, localStorage writes, tab title) awaits root-orchestrator headed Web QA; this lane verified headless tests and JS syntax only.
+invalidated_dependents: []

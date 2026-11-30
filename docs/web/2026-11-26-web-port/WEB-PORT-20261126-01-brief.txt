@@ -1,0 +1,73 @@
+ORIGIN: INITIAL
+SKILL PATH: /Users/r/.claude/skills/tmux-pane-subagents/SKILL.md
+REPO INSTRUCTIONS: /Users/r/Projects/Mobile_World_Trigger_Battle_Sim/AGENTS.md
+FAILURE LOG: ABSENT CHECKED at /Users/r/Projects/Mobile_World_Trigger_Battle_Sim
+FAILURE REFS: NONE
+DOC ROOT: docs/web/2026-11-26-web-port
+OWNERSHIP: Web-port runtime fixes across BoardCamera resize/portrait framing, main.gd WebGL2 SSAO guard, synchronous localStorage persistence for AccountStore and SquadStore on Web, project.godot Web/touch settings, and export_presets.cfg Web preset hardening.
+STARTING STATE:
+- Branch: main
+- Full HEAD: bda04837bac125eb883abf552fdcd9cfd45b21a9
+- Pre-existing untracked paths outside your ownership (DO NOT TOUCH): AGENTS.md, docs/tutorial/*, docs/web/2026-11-26-web-port/WEB-PORT-20261126-01-brief.txt, tools/serve_web.py, ui/event_log/event_log_ui.gd (root orchestrator owns these concurrently).
+- Pre-existing dirty tracked paths inside your ownership: NONE (working tree clean at HEAD bda0483).
+OPERATIONAL FRAME:
+- Required outcome:
+  1. `levels/board/board_camera.gd`:
+     a. Connect `get_viewport().size_changed` to `_update_transform` in `_ready()` so browser window resizes and mobile orientation switches immediately recalculate `h_offset`/`v_offset`.
+     b. In `_update_transform()`, scale or zero the horizontal `screen_offset_px.x` when the viewport is narrow/portrait (specifically: when viewport width `< 840.0` or `vs.x < vs.y`, do not apply the `-190.0` right-panel shift; set effective `offset_x = 0.0` when `vs.x < 840.0` or `vs.x < vs.y`, so the focused character stays centered instead of being pushed off the left edge on portrait mobile web). Keep desktop `1280x720` framing (`screen_offset_px` full effect) unchanged.
+  2. `levels/board/main.gd`:
+     a. Guard `env.ssao_enabled = not GfxLite.enabled()` in `_setup_environment()` so WebGL 2 / Compatibility builds do not enable unsupported SSAO.
+  3. `common/net/account_store.gd`:
+     a. On `OS.has_feature("web")`, mirror saves/clears to browser `localStorage` under key `"trion_tactics_accounts"` using safe `JavaScriptBridge.eval(...)` wrapped in JS `try { ... } catch (e) { ... }` (using `JSON.stringify` for both the JSON payload and proper JS string quoting — never raw unescaped string interpolation and never invalid GDScript syntax).
+     b. On Web read (`_read()`), read `localStorage` first; if empty/missing, fall back to `user://account.json` (so existing IDBFS saves migrate transparently). Keep desktop/iOS/headless server behavior 100% unchanged.
+  4. `common/squad_store.gd`:
+     a. On `OS.has_feature("web")`, mirror `save()` to browser `localStorage` under key `"trion_tactics_squad"` using the same safe JS `try/catch` helper, and check `localStorage` first in `_load()` with fallback to `user://squad.json`. Always respect `SquadStore.persist == false` (never touch `localStorage` or disk when `persist` is false).
+  5. `project.godot`:
+     a. Add `[input_devices]` `pointing/emulate_mouse_from_touch=true` so touch taps work reliably on mobile web and touch devices.
+     b. Under `[rendering]`, add `renderer/rendering_method.web="gl_compatibility"` explicitly. Do NOT change `config/name`, `run/main_scene`, or desktop `Forward Plus` settings.
+  6. `export_presets.cfg`:
+     a. In `[preset.1]` (`Web`), add `*.md, .DS_Store` to `exclude_filter` (keeping all existing exclusions: `test/*, server/*, deploy/*, docs/*, Project Docs/*, build/*, tools/*, *.md, .DS_Store`).
+     b. In `[preset.1.options]`, set `vram_texture_compression/for_mobile=true` so mobile browsers can render compressed textures.
+     c. In `[preset.1.options]`, set `html/head_include="<meta name=\"theme-color\" content=\"#0b101b\"><style>html,body{overscroll-behavior:none;background:#0b101b;}</style><script>document.title='Trion Tactics';</script>"` so the browser tab shows "Trion Tactics" and mobile browsers avoid pull-to-refresh bounce.
+- Observed mismatch: Real Chrome WebGL 2 testing of `build/web/index.html` proved: (a) portrait `390x844` pushes the focused unit off the left edge because `BoardCamera` neither listens to `size_changed` nor adapts `screen_offset_px.x` on narrow/portrait viewports; (b) `localStorage` remained `[]` after squad edits; (c) `project.godot` lacked `pointing/emulate_mouse_from_touch=true` and `renderer/rendering_method.web="gl_compatibility"`; (d) `main.gd` set `env.ssao_enabled = true` even under Compatibility; (e) `export_presets.cfg` had `for_mobile=false`, no `*.md` exclusion, and defaulted tab title to `Mobile_WorldTrigger_turnbased_game`.
+- Responsible owner: `levels/board/board_camera.gd`, `levels/board/main.gd`, `common/net/account_store.gd`, `common/squad_store.gd`, `project.godot`, `export_presets.cfg`.
+- Suspected stale owner: NONE: modifying live owners in place.
+- Supporting evidence: Real Playwright Chromium WebGL 2 QA run against `build/web/index.html` at `1280x720`, `800x600`, `844x390`, and `390x844`.
+- Falsifying evidence: Any failure in `rules_test.tscn`, `smoke_test.tscn`, or `tokyo_test.tscn`, or any GDScript parse error or Web `JavaScriptBridge` syntax error.
+- Exact acceptance surface: Clean GDScript parse + passing `rules_test.tscn`, `smoke_test.tscn`, and `tokyo_test.tscn` + verified git diff strictly inside owned paths. (Root orchestrator will run Web re-export and Playwright browser verification after handoff.)
+- Named unknown: Whether `BoardCamera._update_transform()` viewport aspect guard keeps desktop `1280x720` framing bit-identical while centering portrait `390x844` without breaking `smoke_test.tscn` screen-pick assertions.
+ALLOWED PATHS:
+- levels/board/board_camera.gd
+- levels/board/main.gd
+- common/net/account_store.gd
+- common/squad_store.gd
+- project.godot
+- export_presets.cfg
+- docs/web/2026-11-26-web-port/WEB-PORT-20261126-01-receipt.yaml
+FORBIDDEN:
+- Editing any file outside ALLOWED PATHS (especially `ui/event_log/event_log_ui.gd`, `tools/serve_web.py`, `AGENTS.md`, `common/combat/*`, `common/map/*`, `ui/*`, `server/*`, `test/*`).
+- Running `git commit`, `git push`, `git stash`, branch/worktree changes, or launching headed Godot windows or browser processes.
+- Child delegation or detached processes.
+DELETE FIRST: none
+REFERENCES:
+- READ /Users/r/Projects/Mobile_World_Trigger_Battle_Sim/levels/board/board_camera.gd FOR `_ready()` and `_update_transform()` offset math.
+- READ /Users/r/Projects/Mobile_World_Trigger_Battle_Sim/common/net/server_config.gd FOR existing `OS.has_feature("web")` + `JavaScriptBridge.eval` style in this repo.
+- READ /Users/r/.claude/skills/contracts/subagent-contract.md FOR the exact YAML receipt schema.
+ACCEPTANCE:
+1. `levels/board/board_camera.gd` connects `get_viewport().size_changed` to `_update_transform` in `_ready()` and zeroes horizontal `screen_offset_px.x` when `vs.x < 840.0 or vs.x < vs.y`, preserving exact desktop `1280x720` behavior.
+2. `levels/board/main.gd` sets `env.ssao_enabled = not GfxLite.enabled()`.
+3. `common/net/account_store.gd` and `common/squad_store.gd` safely read/write `localStorage` on `OS.has_feature("web")` with `user://` fallback and `persist` guard, with zero changes to desktop/server behavior.
+4. `project.godot` includes `[input_devices] pointing/emulate_mouse_from_touch=true` and `[rendering] renderer/rendering_method.web="gl_compatibility"`.
+5. `export_presets.cfg` Web preset sets `vram_texture_compression/for_mobile=true`, excludes `*.md, .DS_Store`, and sets `html/head_include` with `Trion Tactics` title and `overscroll-behavior:none`.
+6. Headless `rules_test.tscn`, `smoke_test.tscn`, and `tokyo_test.tscn` all print `PASS` and exit 0 with no new script errors.
+7. Machine-parseable YAML receipt written to `docs/web/2026-11-26-web-port/WEB-PORT-20261126-01-receipt.yaml` and validated with a YAML parser.
+TESTS:
+- RUN EXACT `godot --headless --path . res://test/rules_test.tscn` TO PRODUCE `RULES TEST PASS` and exit code 0.
+- RUN EXACT `godot --headless --path . res://test/smoke_test.tscn` TO PRODUCE `SMOKE TEST PASS` and exit code 0.
+- RUN EXACT `godot --headless --path . res://test/tokyo_test.tscn` TO PRODUCE `TOKYO TEST PASS` and exit code 0.
+- RUN EXACT `python3 -c 'import sys,json; text=open(sys.argv[1], encoding="utf-8").read(); assert "outcome:" in text and "commands:" in text' docs/web/2026-11-26-web-port/WEB-PORT-20261126-01-receipt.yaml` (or PyYAML `yaml.safe_load` if available) TO PRODUCE exit code 0.
+COMMIT OBLIGATION: NONE: do not commit, stage, or push; root orchestrator owns integration and commits.
+CONTROL CONTRACT: Accept one matching UNBLOCK and one matching CANCEL. Reject all other in-flight instructions.
+RETURN CONTRACT: Use the bundled lane-return command (`/Users/r/.claude/skills/tmux-pane-subagents/scripts/tmux_lanes.py lane-return`). First send `--return-type ACK --seq 1 --control none`, and when finished send `--return-type COMPLETE --seq 2 --control none` naming the receipt path. No progress narration.
+REPORT: Write full YAML receipt per `/Users/r/.claude/skills/contracts/subagent-contract.md` to `docs/web/2026-11-26-web-port/WEB-PORT-20261126-01-receipt.yaml`; include shared receipt fields, deleted owners (none), debt, and untouched pre-existing hunks.
+SIGN OFF EXACTLY: WEB-PORT-01-DONE

@@ -1,0 +1,215 @@
+outcome: COMPLETE
+open_blockers: []
+highest_evidenced_stage: headless-tests-pass
+starting_branch: main
+starting_head: bda04837bac125eb883abf552fdcd9cfd45b21a9
+ending_head: bda04837bac125eb883abf552fdcd9cfd45b21a9
+target_identity: TUTORIAL-V2-20261126-01
+named_unknown: Whether MapData.tutorial_arena() builds valid CityGeometry with clear ground LOS between spawns[0] (col=3, row=5) and spawns[1] (col=8, row=5) and clean CityBuildings rectangles without overlap.
+owned_paths:
+  - common/match_session.gd
+  - common/squad_store.gd
+  - common/map/map_data.gd
+  - common/combat/match_runner.gd
+  - ui/hangar/hangar_ui.gd
+  - levels/tutorial/tutorial_overlay.gd
+  - levels/tutorial/tutorial_overlay.gd.uid
+  - docs/web/2026-11-26-web-port/TUTORIAL-V2-20261126-01-receipt.yaml
+excluded_paths:
+  - ui/timeline/timeline_ui.gd
+  - levels/board/match_controller.gd
+  - levels/tutorial/tutorial_director.gd
+  - test/*
+  - project.godot
+  - export_presets.cfg
+  - ui/event_log/*
+  - ui/ui_theme.gd
+preexisting_dirty_hunks:
+  - path: common/squad_store.gd
+    state: modified-tracked-accepted-WEB-PORT-localStorage-helpers
+    action: extended-additively-preserving-WEB_KEY-_web_save-_web_load-persist
+  - path: common/net/account_store.gd
+    state: modified-tracked-accepted-WEB-PORT
+    action: untouched
+  - path: levels/board/board_camera.gd
+    state: modified-tracked-accepted-WEB-PORT
+    action: untouched
+  - path: levels/board/main.gd
+    state: modified-tracked-accepted-WEB-PORT
+    action: untouched
+  - path: project.godot
+    state: modified-tracked-accepted-WEB-PORT
+    action: untouched
+  - path: export_presets.cfg
+    state: modified-tracked-accepted-WEB-PORT
+    action: untouched
+  - path: ui/event_log/event_log_ui.gd
+    state: modified-tracked-root-orchestrator
+    action: untouched
+  - path: ui/ui_theme.gd
+    state: modified-tracked-root-orchestrator
+    action: untouched
+  - path: ui/timeline/timeline_ui.gd
+    state: modified-tracked-concurrent-root-orchestrator
+    action: untouched
+  - path: levels/board/match_controller.gd
+    state: modified-tracked-concurrent-root-orchestrator
+    action: untouched
+  - path: levels/tutorial/tutorial_director.gd
+    state: untracked-concurrent-root-orchestrator
+    action: untouched-read-only-grep-for-API-alignment
+  - path: tools/serve_web.py
+    state: untracked-root-orchestrator
+    action: untouched
+  - path: AGENTS.md
+    state: untracked-root-orchestrator
+    action: untouched
+  - path: docs/tutorial/*
+    state: untracked-root-orchestrator
+    action: untouched
+  - path: docs/web/*
+    state: untracked-root-orchestrator-prior-receipts-and-briefs
+    action: untouched-except-owned-receipt-write
+changed_paths_and_symbols:
+  - path: common/match_session.gd
+    symbols:
+      - MatchSession.tutorial
+  - path: common/squad_store.gd
+    symbols:
+      - SquadStore.TUTORIAL_PROGRESS_PATH
+      - SquadStore.TUTORIAL_WEB_KEY
+      - SquadStore.is_tutorial_completed
+      - SquadStore.mark_tutorial_completed
+      - SquadStore.reset_tutorial_progress_for_test
+      - SquadStore._read_tutorial_progress
+  - path: common/map/map_data.gd
+    symbols:
+      - MapData.tutorial_arena
+  - path: common/combat/match_runner.gd
+    symbols:
+      - MatchRunner.record_turn (always_hit param)
+  - path: ui/hangar/hangar_ui.gd
+    symbols:
+      - HangarUI._tutorial_btn
+      - HangarUI._style_outline
+      - HangarUI._on_tutorial_pressed
+  - path: levels/tutorial/tutorial_overlay.gd
+    symbols:
+      - TutorialOverlay
+      - TutorialOverlay.Side
+      - TutorialOverlay.clear_targets
+untouched_preexisting_hunks:
+  - path: ui/timeline/timeline_ui.gd
+    detail: Foreign concurrent root modification; left untouched per ownership.
+  - path: levels/board/match_controller.gd
+    detail: Foreign concurrent root modification; left untouched per ownership.
+  - path: levels/tutorial/tutorial_director.gd
+    detail: Untracked root-orchestrator file; read-only grep used to align TutorialOverlay API (primary_rect/label/side, secondary_rect, has_world_point, world_point/label/side, clear_targets, Side enum all match); never edited.
+  - path: ui/ui_theme.gd
+    detail: Foreign root modification; styling done locally in hangar_ui.gd instead; left untouched.
+  - path: ui/event_log/event_log_ui.gd
+    detail: Foreign root modification; left untouched.
+  - path: common/net/account_store.gd
+    detail: Accepted WEB-PORT hunk; left untouched.
+  - path: levels/board/board_camera.gd
+    detail: Accepted WEB-PORT hunk; left untouched.
+  - path: levels/board/main.gd
+    detail: Accepted WEB-PORT hunk; left untouched.
+  - path: project.godot
+    detail: Accepted WEB-PORT hunk; left untouched.
+  - path: export_presets.cfg
+    detail: Accepted WEB-PORT hunk; left untouched.
+commands:
+  - command: godot --headless --editor --quit --path .
+    intent: Register new TutorialOverlay class_name and generate .uid files.
+    expected_observation: Exit 0 with levels/tutorial/tutorial_overlay.gd.uid created.
+    failure_meaning: Parse error in a new or edited script.
+    exit_code: 0
+    observed_result: Exit 0; tutorial_overlay.gd.uid generated (only environmental editor-settings save error outside repo).
+  - command: godot --headless --path . res://test/rules_test.tscn
+    intent: Verify rules, validation, and save/load still pass.
+    expected_observation: RULES TEST PASS and exit code 0.
+    failure_meaning: Owned change broke rules or persistence logic.
+    exit_code: 0
+    observed_result: RULES TEST PASS
+  - command: godot --headless --path . res://test/smoke_test.tscn
+    intent: Verify local lifecycle and Hangar/match flow still pass.
+    expected_observation: SMOKE TEST PASS and exit code 0.
+    failure_meaning: HangarUI or session change broke lifecycle.
+    exit_code: 0
+    observed_result: SMOKE TEST PASS
+  - command: godot --headless --path . res://test/tokyo_test.tscn
+    intent: Verify Tokyo map sections and determinism still pass.
+    expected_observation: TOKYO TEST PASS and exit code 0.
+    failure_meaning: Owned change broke map or determinism behavior.
+    exit_code: 0
+    observed_result: TOKYO TEST PASS
+  - command: godot --headless --path . res://ui/hangar/hangar.tscn --quit-after 10
+    intent: Prove HangarUI with Play Tutorial button loads headless without script errors.
+    expected_observation: Exit code 0 with no script errors.
+    failure_meaning: HangarUI edit broke scene load.
+    exit_code: 0
+    observed_result: Exit 0, no script errors (only environmental user:// log-rotation errors).
+  - command: godot --headless --path . --script /tmp/arena_probe.gd
+    intent: Throwaway probe resolving the named unknown plus overlay/session/tutorial-progress API checks.
+    expected_observation: ARENA PROBE PASS and exit code 0.
+    failure_meaning: tutorial_arena geometry, LOS, persistence API, or overlay behavior wrong.
+    exit_code: 0
+    observed_result: "ARENA PROBE PASS (21 checks: 120 tiles, 24x2-floor buildings, open corridor, spawns, 8 rects, ground_ok, ground_clear, has_los, no rect/corridor overlap, tutorial progress API, session flag, overlay filter/clear/enum/viewport-fit)."
+  - command: node -e <vm.Script JS syntax check of tutorial localStorage eval strings>
+    intent: Prove embedded JavaScriptBridge payloads are syntactically valid JS.
+    expected_observation: JS OK printed, exit code 0.
+    failure_meaning: Invalid JS would throw at runtime in the web build.
+    exit_code: 0
+    observed_result: JS OK
+acceptance_checks:
+  - requirement: common/match_session.gd defines static var tutorial = false.
+    evidence: Added with courtyard doc comment; probe confirms default false.
+    result: pass
+    falsifier: Missing symbol or changed default.
+  - requirement: SquadStore exposes tutorial completion API with Web localStorage plus user:// persistence and persist guard.
+    evidence: is_tutorial_completed lazy-loads (localStorage first, then tutorial_progress.json); mark_tutorial_completed writes both when persist; reset_tutorial_progress_for_test is memory-only; existing WEB_KEY/_web_save/_web_load/persist preserved untouched; probe confirms all three transitions; node JS check passed.
+    result: pass
+    falsifier: Any rules_test failure, lost squad persistence, or invalid JS.
+  - requirement: MapData.tutorial_arena() builds 12x10 courtyard with flanking 2-floor buildings, open corridor, spawns at (3,5) and (8,5).
+    evidence: Probe confirms 120 tiles, 24 buildings all 2 floors, rows 2..7 open, spawns and center exact; 8 BuildingRects with clear ground LOS between spawns and no mid-corridor overlap.
+    result: pass
+    falsifier: Wrong tile/building counts, blocked corridor, or failed LOS.
+  - requirement: MatchRunner.record_turn() accepts optional always_hit = false and applies engine.always_hit.
+    evidence: Verbatim signature plus assignment before engine.begin; existing 4-arg callers unchanged (stress_test, tokyo_bench, suites pass).
+    result: pass
+    falsifier: Signature break for existing callers or suite failure.
+  - requirement: HangarUI clears tutorial flag, adds Play Tutorial / Play Tutorial (Done) in PRACTICE VS AI, launches main.tscn with tutorial = true.
+    evidence: _ready resets MatchSession.tutorial = false; HBoxContainer row holds Play vs AI plus Play Tutorial (accent outline when incomplete, standard Done label when complete); _on_tutorial_pressed sets LOCAL/live=false/test_stage=false/tutorial=true and calls _start_match_scene (UiTheme.change_scene to main.tscn); headless hangar load exit 0.
+    result: pass
+    falsifier: Headless hangar load failure or script error.
+  - requirement: TutorialOverlay class_name Control with pulsing rects, guide arrow, directional callouts, world reticle.
+    evidence: New levels/tutorial/tutorial_overlay.gd registered (uid generated); MOUSE_FILTER_IGNORE, viewport fit on ready/size_changed, gold primary plus cyan secondary, marching guide arrow, Side badges, 3D reticle, clear_targets; API matches every _overlay use in tutorial_director.gd; probe confirms filter, clear, enum, viewport fit.
+    result: pass
+    falsifier: Parse error, missing class_name, or API mismatch with director.
+  - requirement: rules_test, smoke_test, tokyo_test, and headless hangar load all exit 0 with no new script errors.
+    evidence: Observed RULES TEST PASS, SMOKE TEST PASS, TOKYO TEST PASS, hangar exit 0; no SCRIPT ERROR lines.
+    result: pass
+    falsifier: Any FAIL output, non-zero exit, or script error.
+  - requirement: Valid YAML receipt written to docs/web/2026-11-26-web-port/TUTORIAL-V2-20261126-01-receipt.yaml.
+    evidence: This file, validated with Ruby YAML safe_load mapping check.
+    result: pass
+    falsifier: YAML parse failure or missing top-level keys.
+evidence_paths:
+  - docs/web/2026-11-26-web-port/TUTORIAL-V2-20261126-01-receipt.yaml
+log_paths: []
+artifact_paths:
+  - /tmp/arena_probe.gd
+processes: "NONE: no headed, browser, or detached processes launched."
+diff_state: 5 owned tracked files modified (match_session, squad_store additive, map_data, match_runner, hangar_ui) plus new tutorial_overlay.gd and uid, all uncommitted; no owned-file reverts; foreign hunks untouched.
+commit_state: "NONE: no commit, stage, or push per task contract."
+push_state: "NONE: no push per task contract."
+child_delegation: "NONE: child delegation forbidden; no children spawned."
+debt:
+  - Browser verification of Play Tutorial flow and tutorial localStorage remains with root orchestrator after handoff.
+exclusions:
+  - ui/timeline/timeline_ui.gd, levels/board/match_controller.gd, levels/tutorial/tutorial_director.gd explicitly excluded and untouched.
+  - All other forbidden paths untouched.
+unverified_claims:
+  - Actual browser behavior (tutorial launch, overlay visuals, tutorial localStorage writes) awaits root-orchestrator headed Web QA; this lane verified headless suites, probe geometry/LOS, and JS syntax only.
+invalidated_dependents: []

@@ -1,0 +1,82 @@
+ORIGIN: INITIAL
+SKILL PATH: /Users/r/.claude/skills/tmux-pane-subagents/SKILL.md
+REPO INSTRUCTIONS: /Users/r/Projects/Mobile_World_Trigger_Battle_Sim/AGENTS.md
+FAILURE LOG: ABSENT CHECKED at /Users/r/Projects/Mobile_World_Trigger_Battle_Sim
+FAILURE REFS: NONE
+DOC ROOT: docs/web/2026-11-26-web-port
+OWNERSHIP: Tutorial v2 foundation layer — MatchSession tutorial flag, SquadStore tutorial completion persistence (localStorage + user://), HangarUI Play Tutorial button, MapData.tutorial_arena(), MatchRunner.record_turn() optional always_hit flag, and TutorialOverlay 2D highlight control.
+STARTING STATE:
+- Branch: main
+- Full HEAD: bda04837bac125eb883abf552fdcd9cfd45b21a9
+- Pre-existing dirty paths from accepted WEB-PORT-20261126-01 & root edits (DO NOT revert; extend cleanly only inside ALLOWED PATHS): common/squad_store.gd (already has localStorage helpers), common/net/account_store.gd, levels/board/board_camera.gd, levels/board/main.gd, project.godot, export_presets.cfg, ui/event_log/event_log_ui.gd, ui/ui_theme.gd, tools/serve_web.py, AGENTS.md, docs/tutorial/*, docs/web/*.
+- Concurrent root-orchestrator paths (DO NOT TOUCH): ui/timeline/timeline_ui.gd, levels/board/match_controller.gd, levels/tutorial/tutorial_director.gd, test/tutorial_test.gd, test/tutorial_test.tscn.
+OPERATIONAL FRAME:
+- Required outcome:
+  1. `common/match_session.gd`:
+     - Add `static var tutorial: bool = false` (documented as: interactive 3-turn onboarding match on the compact tutorial courtyard; cleared by HangarUI).
+  2. `common/squad_store.gd`:
+     - Preserve all existing squad persistence (`WEB_KEY`, `_web_save`, `_web_load`, `persist`).
+     - Add `TUTORIAL_PROGRESS_PATH := "user://tutorial_progress.json"` and `TUTORIAL_WEB_KEY := "trion_tactics_tutorial"`.
+     - Add `static var _tutorial_completed := false` and `static var _tutorial_loaded := false`.
+     - Expose `static func is_tutorial_completed() -> bool` (lazy-loads once when `persist` is true: checks `localStorage` on `OS.has_feature("web")` first via safe try/catch JS IIFE, falls back to `TUTORIAL_PROGRESS_PATH`; silent when unavailable).
+     - Expose `static func mark_tutorial_completed() -> void` (sets `_tutorial_completed = true`, `_tutorial_loaded = true`; when `persist` is true, writes `{"completed": true}` to `TUTORIAL_PROGRESS_PATH` if writable and mirrors to `localStorage` under `TUTORIAL_WEB_KEY` on Web).
+     - Expose `static func reset_tutorial_progress_for_test() -> void` (sets `_tutorial_completed = false`, `_tutorial_loaded = false` without touching disk/storage).
+  3. `common/map/map_data.gd`:
+     - Add `static func tutorial_arena() -> MapData` returning a compact 12x10 courtyard (cols 0..11, rows 0..9) using `offset_to_axial(col, row)`:
+       - Every `(col, row)` in `0..11 x 0..9` is in `m.tiles`.
+       - Place neat 2-floor perimeter/flanking buildings along rows `0..1` (cols `1..3` and `8..10`) and rows `8..9` (cols `1..3` and `8..10`), keeping the entire central street corridor (`rows 2..7`, all cols `0..11`) 100% open and unobstructed so player and Training Bot have a clear street and sightline.
+       - Set `m.spawns[0] = [offset_to_axial(3, 5)]` and `m.spawns[1] = [offset_to_axial(8, 5)]` and `m.center = offset_to_axial(5, 5)`.
+  4. `common/combat/match_runner.gd`:
+     - Extend `record_turn(ms: MatchState, plan0: TurnPlan, plan1: TurnPlan, salt_for: Callable, always_hit: bool = false) -> Array` with the optional trailing `always_hit: bool = false` parameter, setting `engine.always_hit = always_hit` before `engine.begin(...)`. Zero behavior change for existing 4-argument callers.
+  5. `ui/hangar/hangar_ui.gd`:
+     - In `_ready()`, reset `MatchSession.tutorial = false` alongside `MatchSession.test_stage = false`.
+     - Inside the `PRACTICE VS AI` card (`practice`), add a `"Play Tutorial"` button right alongside or cleanly below `"Play vs AI"` (e.g. in an `HBoxContainer` row inside `practice` so the card height stays compact!).
+     - Style `"Play Tutorial"` with a crisp secondary accent border/fill when `not SquadStore.is_tutorial_completed()`; when completed, label it `"Play Tutorial (Done)"` with standard button styling.
+     - Wire its `pressed` handler (`_on_tutorial_pressed`) to set `MatchSession.mode = MatchSession.Mode.LOCAL`, `MatchSession.live = false`, `MatchSession.test_stage = false`, `MatchSession.tutorial = true`, and transition via `UiTheme.change_scene(get_tree(), "res://levels/board/main.tscn")`.
+  6. `levels/tutorial/tutorial_overlay.gd`:
+     - Create `class_name TutorialOverlay extends Control` (pure 2D `Control`, `MOUSE_FILTER_IGNORE`, fits viewport on `_ready()` and `size_changed`, WebGL 2 safe).
+     - Copy/adapt the clean pulsing gold primary highlight rect, cyan secondary rect, animated marching guide arrow, directional side callout badges (`Side { AUTO, TOP, BOTTOM, LEFT, RIGHT }`), and 3D-projected screen reticle (`has_world_point`, `world_point`, `world_label`, `world_side`) with `clear_targets()`.
+- Observed mismatch: After syncing `main` to `bda0483`, the new continuous-time Tokyo architecture has no interactive tutorial entry point, no compact tutorial courtyard, no `MatchSession.tutorial` flag, no tutorial completion persistence on Web/desktop, and no `TutorialOverlay`.
+- Responsible owner: `common/match_session.gd`, `common/squad_store.gd`, `common/map/map_data.gd`, `common/combat/match_runner.gd`, `ui/hangar/hangar_ui.gd`, `levels/tutorial/tutorial_overlay.gd`.
+- Suspected stale owner: NONE: building fresh foundation on synced `main`.
+- Supporting evidence: Synced `main` (`bda0483`) verified in headless suites and WebGL 2 browser; reference overlay available at `/tmp/pre_sync_tutorial_ref/levels_tutorial/tutorial_overlay.gd` (READ ONLY if helpful).
+- Falsifying evidence: Any failure in `rules_test.tscn`, `smoke_test.tscn`, or `tokyo_test.tscn`, or `HangarUI` failing headless scene load.
+- Exact acceptance surface: Clean class registration (`godot --headless --editor --quit --path .` or headless parse) + passing `rules_test.tscn`, `smoke_test.tscn`, `tokyo_test.tscn`, and silent headless `res://ui/hangar/hangar.tscn --quit-after 10` + verified git diff strictly inside ALLOWED PATHS.
+- Named unknown: Whether `MapData.tutorial_arena()` builds valid `CityGeometry` with clear ground LOS between `spawns[0]` (`col=3, row=5`) and `spawns[1]` (`col=8, row=5`) and clean `CityBuildings` rectangles without overlap.
+ALLOWED PATHS:
+- common/match_session.gd
+- common/squad_store.gd
+- common/map/map_data.gd
+- common/combat/match_runner.gd
+- ui/hangar/hangar_ui.gd
+- levels/tutorial/tutorial_overlay.gd
+- levels/tutorial/tutorial_overlay.gd.uid
+- docs/web/2026-11-26-web-port/TUTORIAL-V2-20261126-01-receipt.yaml
+FORBIDDEN:
+- Editing any file outside ALLOWED PATHS (especially `ui/timeline/timeline_ui.gd`, `levels/board/match_controller.gd`, `levels/tutorial/tutorial_director.gd`, `test/*`, `project.godot`, `export_presets.cfg`, `ui/event_log/*`, `ui/ui_theme.gd`).
+- Running `git commit`, `git push`, `git stash`, branch/worktree changes, or launching headed/browser processes.
+- Child delegation or detached processes.
+DELETE FIRST: none
+REFERENCES:
+- READ /tmp/pre_sync_tutorial_ref/levels_tutorial/tutorial_overlay.gd FOR the proven 2D pulsing highlight + directional badge implementation.
+- READ /Users/r/Projects/Mobile_World_Trigger_Battle_Sim/ui/hangar/hangar_ui.gd FOR the PRACTICE VS AI card layout and UiTheme styling conventions.
+- READ /Users/r/.claude/skills/contracts/subagent-contract.md FOR the exact YAML receipt schema.
+ACCEPTANCE:
+1. `common/match_session.gd` defines `static var tutorial: bool = false`.
+2. `common/squad_store.gd` exposes `is_tutorial_completed()`, `mark_tutorial_completed()`, and `reset_tutorial_progress_for_test()` with Web `localStorage` + `user://` persistence and `persist` guard.
+3. `common/map/map_data.gd` defines `MapData.tutorial_arena()` with 12x10 tiles, flanking 2-floor buildings, unobstructed central corridor, and spawns at `(3, 5)` and `(8, 5)`.
+4. `common/combat/match_runner.gd` `record_turn()` accepts optional `always_hit: bool = false` and applies `engine.always_hit = always_hit`.
+5. `ui/hangar/hangar_ui.gd` clears `MatchSession.tutorial = false` on `_ready()`, adds `"Play Tutorial"` / `"Play Tutorial (Done)"` in `PRACTICE VS AI`, and launches `main.tscn` with `MatchSession.tutorial = true`.
+6. `levels/tutorial/tutorial_overlay.gd` defines `class_name TutorialOverlay` with pulsing primary/secondary rects, guide arrow, directional callouts, and world reticle.
+7. `rules_test.tscn`, `smoke_test.tscn`, `tokyo_test.tscn`, and headless `hangar.tscn --quit-after 10` all exit 0 with no new script errors.
+8. Valid YAML receipt written to `docs/web/2026-11-26-web-port/TUTORIAL-V2-20261126-01-receipt.yaml`.
+TESTS:
+- RUN EXACT `godot --headless --path . res://test/rules_test.tscn` TO PRODUCE `RULES TEST PASS` and exit code 0.
+- RUN EXACT `godot --headless --path . res://test/smoke_test.tscn` TO PRODUCE `SMOKE TEST PASS` and exit code 0.
+- RUN EXACT `godot --headless --path . res://test/tokyo_test.tscn` TO PRODUCE `TOKYO TEST PASS` and exit code 0.
+- RUN EXACT `godot --headless --path . res://ui/hangar/hangar.tscn --quit-after 10` TO PRODUCE exit code 0 with no script errors.
+COMMIT OBLIGATION: NONE: do not commit, stage, or push; root orchestrator owns integration and commits.
+CONTROL CONTRACT: Accept one matching UNBLOCK and one matching CANCEL. Reject all other in-flight instructions.
+RETURN CONTRACT: Use `/Users/r/.claude/skills/tmux-pane-subagents/scripts/tmux_lanes.py lane-return` if reachable; otherwise write the validated YAML receipt and sign off cleanly.
+REPORT: Write full YAML receipt per `/Users/r/.claude/skills/contracts/subagent-contract.md` to `docs/web/2026-11-26-web-port/TUTORIAL-V2-20261126-01-receipt.yaml`.
+SIGN OFF EXACTLY: TUTORIAL-V2-01-DONE

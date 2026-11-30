@@ -34,8 +34,14 @@ static func get_theme() -> Theme:
 
 ## Installs the theme on the whole window (every Control inherits it).
 static func install(tree: SceneTree) -> void:
-	if tree != null and tree.root.theme != get_theme():
-		tree.root.theme = get_theme()
+	if tree != null:
+		if tree.root.theme != get_theme():
+			tree.root.theme = get_theme()
+		tree.root.title = "Trion Tactics"
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_title("Trion Tactics")
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("setTimeout(function(){document.title='Trion Tactics';},0)", true)
 
 
 ## Fades to black, switches to `scene_path`, and fades back in.

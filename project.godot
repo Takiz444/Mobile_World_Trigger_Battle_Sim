@@ -27,6 +27,10 @@ window/handheld/orientation=4
 
 theme/custom="res://ui/theme.tres"
 
+[input_devices]
+
+pointing/emulate_mouse_from_touch=true
+
 [physics]
 
 3d/physics_engine="Jolt Physics"
@@ -34,4 +38,5 @@ theme/custom="res://ui/theme.tres"
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+renderer/rendering_method.web="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
