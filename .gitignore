@@ -9,3 +9,14 @@ ios_build/
 
 # Mongo gateway dependencies (npm ci)
 node_modules/
+
+# Web prototype build output (vite build) and TypeScript build cache
+prototype/dist/
+*.tsbuildinfo
+
+# Python bytecode
+__pycache__/
+
+# Local Claude Code settings and the temporary Movie Maker window override
+.claude/settings.local.json
+/override.cfg
