@@ -1,0 +1,3310 @@
+{
+  "exportedAt": "2026-11-27T04:45:14.783Z",
+  "meta": {
+    "width": 852,
+    "height": 480,
+    "fps": 30,
+    "duration": 597.467,
+    "map": "Akihabara — Electric Town, Tokyo",
+    "mode": "Practice vs AI (20 Turns — Victory)"
+  },
+  "turns": [
+    {
+      "turn": 0,
+      "label": "Pre-Match",
+      "start_t": 0,
+      "end_t": 28,
+      "count": 2,
+      "hp": {},
+      "combat_log": "Welcome & Hangar squad setup (Akihabara — Electric Town, Tokyo)"
+    },
+    {
+      "turn": 1,
+      "label": "Turn 1",
+      "start_t": 28,
+      "end_t": 99,
+      "count": 27,
+      "hp": {
+        "Assassin": "100 HP",
+        "Sniper": "100 HP",
+        "Scout": "100 HP"
+      },
+      "combat_log": "Resolving turn 1...\n[0.1s} TO.Assassin moves onto a roof\n[0.1s} TO.Sniper moves onto a roof\n[0.1s} TO.Scout moves\n[0.35] TO Assassin turns to keep watch\n[1.65] TO.Assassin jumps (Grasshopper) onto a roof\n[2.1s] TO.Assassin moves onto a roof\n[2.5s} TO.Scout jumps (Grasshopper) onto a roof\n[3.1s} TO.Scout moves onto a roof\n[5.35] TO.Sniper jumps (Grasshopper) onto a roof"
+    },
+    {
+      "turn": 2,
+      "label": "Turn 2",
+      "start_t": 99,
+      "end_t": 159,
+      "count": 21,
+      "hp": {
+        "Assassin": "100 HP",
+        "Sniper": "100 HP",
+        "Scout": "100 HP"
+      },
+      "combat_log": "Resolving turn 1...\n[0.1s} TO.Assassin moves onto a roof\n[0.1s} TO.Sniper moves onto a roof\n[0.1s} TO.Scout moves\n[0.35] TO Assassin turns to keep watch\n[1.65] TO.Assassin jumps (Grasshopper) onto a roof\n[2.1s] TO.Assassin moves onto a roof\n[2.5s] TO.Scout jumps (Grasshopper) onto a roof\n[3.1s} TO.Scout moves onto a roof\n[5.35] TO.Sniper jumps (Grasshopper) onto a roof"
+    },
+    {
+      "turn": 3,
+      "label": "Turn 3",
+      "start_t": 159,
+      "end_t": 215,
+      "count": 21,
+      "hp": {
+        "Assassin": "40 HP",
+        "Sniper": "100 HP",
+        "Scout": "100 HP"
+      },
+      "combat_log": "(Ug esey VP\n[2.73] TO.Assassin takes 15 damage (Trion 75/100) |\n{3.38} TO.Scout jumps (Grasshopper) onto a roof\n[3.35] T1.Scout hits TO.Assassin with Asteroid for 10\n(mitigated 0.0)\n[3.35] TO.Assassin takes 10 damage (Trion 65/100)\n[3.6s] T1Assassin has no shot at TO.Assassin with\nKogetsu\n[3.93] TO.Scout moves onto a roof\n{48s} T1.Scout hits TO.Assassin with Asteroid for 10\n(mitigated 0.0)\n[48s] TO_Assassin takes 10 damage (Trion 55/100)\n[S.1s} T1.Sniper hits TO_Assassin with Ibis for 1S\n(mitigated 0.0)\n{S.1s] TO.Assassin takes 15 damage (Trion 40/100)\n[5.2s] T1.Assassin has no shot at TO.Assassin with .\nKogetsu"
+    },
+    {
+      "turn": 4,
+      "label": "Turn 4",
+      "start_t": 215,
+      "end_t": 259,
+      "count": 20,
+      "hp": {
+        "Assassin": "40 HP",
+        "Sniper": "100 HP",
+        "Scout": "100 HP"
+      },
+      "combat_log": "(Ug esey VP\n[2.73] TO.Assassin takes 15 damage (Trion 75/100) |\n{3.3} TO.Scout jumps (Grasshopper) onto a roof\n[3.35] T1.Scout hits TO.Assassin with Asteroid for 10\n(mitigated 0.0)\n[3.35] TO.Assassin takes 10 damage (Trion 65/100)\n[3.6s] T1-Assassin has no shot at TO.Assassin with\nKogetsu\n[3.93] TO.Scout moves onto a roof\n{48s} T1.Scout hits TO.Assassin with Asteroid for 10\n(mitigated 0.0)\n[48s] TO.Assassin takes 10 damage (Trion 55/100)\n[S.1s} T1.Sniper hits TO_Assassin with Ibis for 1S\n(mitigated 0.0)\n{S.1s] TO.Assassin takes 15 damage (Trion 40/100)\n[5.2s] T1.Assassin has no shot at TO.Assassin with\nKogetsu"
+    },
+    {
+      "turn": 5,
+      "label": "Turn 5",
+      "start_t": 259,
+      "end_t": 327,
+      "count": 30,
+      "hp": {
+        "Assassin": "9 HP",
+        "Sniper": "100 HP",
+        "Scout": "100 HP"
+      },
+      "combat_log": "Pieter VP\n[3.6s} TO.Scout has no shot at T1.Scout with Asteroid\n[3.6s] T1.Scout takes 10 damage (Trion 105/115)\n[4.85] T1.Scout hits TO.Assassin with Asteroid for 3\n(mitigated 7.5)\n[4.85] TO.Assassin takes 3 damage (Trion 20/100)\n[5.1s] T1.Sniper hits TO.Assassin with Ibis for 11\n(mitigated 3.8)\n[5.15] TO. Assassin takes 11 damage (Trion 9/100)\n[5.25] T1 Assassin has no shot at TO.Assassin with\nKogetsu\n[5.4s] TO.Sniper hits T1_Assassin with Egret for 10\n(mitigated 0.0)\n{5.45} TO.Scout has no shot at Tl Assassin with\nAsteroid\n[54s] T1.Assassin takes 10 damage (Trion 95/115)\nTurn 5 — plan your next move."
+    },
+    {
+      "turn": 6,
+      "label": "Turn 6",
+      "start_t": 327,
+      "end_t": 341,
+      "count": 6,
+      "hp": {
+        "Assassin": "OUT",
+        "Sniper": "100 HP",
+        "Scout": "80 HP"
+      },
+      "combat_log": "139-99] PVAOTMPPEE FHSS FTO PUTS CEP ek I I\n(mitigated 0.0)\n[3.6s} TO.Scout hits T1_Assassin with Asteroid for 10\n(mitigated 0.0)\n[3.6s} T1.Scout takes 10 damage (Trion 65/115)\n[3.6s} T1 Assassin takes 10 damage (Trion 55/115)\n[4.8s} T1.Scout hits TO.Scout with Asteroid for 10\n(mitigated 0.0)\n[48s] TO.Scout takes 10 damage (Trion 80/100)\n[5.25] T1_.Assassin has no shot at TO.Scout with\nKogetsu\n[5.4s] TO.Sniper hits T1_Assassin with Egret for 10\n(mitigated 0.0)\n{5.45} TO.Scout hits T1_Assassin with Asteroid for 10\n(mitigated 0.0)\n[5.4s] T1 Assassin takes 10 damage (Trion 45/115)\n[5.4s] T1_Assassin takes 10 damage (Trion 35/115)"
+    },
+    {
+      "turn": 7,
+      "label": "Turn 7",
+      "start_t": 341,
+      "end_t": 364,
+      "count": 9,
+      "hp": {
+        "Assassin": "OUT",
+        "Sniper": "100 HP",
+        "Scout": "30 HP"
+      },
+      "combat_log": "Deo] FP RUE FTIR FUORI PPTL) POR ee\n(mitigated 0.0)\n[3.35] TO.Scout takes 10 damage (Trion 45/100)\n[3.65] T1.Assassin has no shot at TO.Scout with\nKogetsu '\n[3.6s] TO.Sniper hits T1.Assassin with Egret for 10\n(mitigated 0.0) |\n[3.6s] TO.Scout hits T1_Assassin with Asteroid for 10\n[3.65] Tl Assassin takes 10 damage (Trion 5/115)\n[3.6] T1.Assassin bails out after 10 damage (Trion 0)\n[4.8] T1.Scout misses TO.Scout\n[5.13] T1.Sniper hits TO.Scout with Ibis for 1S\n(mitigated 0.0)\n[5.15] TO.Scout takes 15 damage (Trion 30/100)\n[5.4s] TO.Sniper’s Egret finds no target |\n[5.4s} TO.Scout’s Asteroid finds no target"
+    },
+    {
+      "turn": 8,
+      "label": "Turn 8",
+      "start_t": 364,
+      "end_t": 397,
+      "count": 18,
+      "hp": {
+        "Assassin": "OUT",
+        "Sniper": "100 HP",
+        "Scout": "OUT"
+      },
+      "combat_log": "Lio] PV.OFMPer Fimooe> ft.\n[1.8s] TO.Scout hits T1.Scout with Asteroid for 10\n(mitigated 0.0)\n[1.8s] T1.Scout takes 10 damage (Trion S5/115)\n(2.7s} T1.Sniper hits TO.Scout with Ibis for 1S\n(mitigated 0.0)\n[2.7s] TO.Scout takes 15 damage (Trion 5/100)\n[3.3s] T1.Scout hits TO.Scout with Asteroid for 10\n(mitigated 0.0)\n[3.3s} TO.Scout bails out after 10 damage (Trion 0)\n[3.65] TO.Sniper hits T1.Scout with Egret for 10\n(mitigated 0.0) |\n[3.6s} T1.Scout takes 10 damage (Trion 45/115)\n[4.85] T1.Scout’s Asteroid finds no target\n[5.As] TO.Sniper hits T1.Scout with Egret for 10\n(mitigated 0.0)\n[54s] T1.Scout takes 10 damage (Trion 35/115)"
+    },
+    {
+      "turn": 9,
+      "label": "Turn 9",
+      "start_t": 397,
+      "end_t": 404,
+      "count": 1,
+      "hp": {
+        "Assassin": "OUT",
+        "Sniper": "100 HP",
+        "Scout": "OUT"
+      },
+      "combat_log": "Resolving turn 9... |\n[0.1s} T1.Scout moves\n{0.35} T1.Scout turns to keep watch\n{1.85} TO.Sniper hits T1.Scout with Egret for 3\n(mitigated 7.5)\n[1.8s] T1.Scout takes 3 damage (Trion 32/115)\n[3.6s] TO.Sniper misses T1.Scout\n[S.4s]} TO.Sniper hits T1.Scout with Egret for 3\n(mitigated 7.5)\n[54s] ¥1.Scout takes 3 damage (Trion 29/115)"
+    },
+    {
+      "turn": 10,
+      "label": "Turn 10",
+      "start_t": 404,
+      "end_t": 426,
+      "count": 4,
+      "hp": {
+        "Assassin": "OUT",
+        "Sniper": "100 HP",
+        "Scout": "OUT"
+      },
+      "combat_log": "Resolving turn 9...\n[0.1s} T1.Scout moves |\n[0.3s} T1.Scout turns to keep watch\n{1.85} TO.Sniper hits T1.Scout with Egret for 3\n(mitigated 7.5)\n[1.85] T1.Scout takes 3 damage (Trion 32/115)\n[3.65] TO.Sniper misses T1.Scout\n[S.4s] TO.Sniper hits T1.Scout with Egret for 3\n(mitigated 7.5)\n[Ss] ¥1.Scout takes 3 damage (Trion 29/115)\nTurn 10 — pian your next move.\n;\n:"
+    },
+    {
+      "turn": 11,
+      "label": "Turn 11",
+      "start_t": 426,
+      "end_t": 443,
+      "count": 6,
+      "hp": {
+        "Assassin": "OUT",
+        "Sniper": "100 HP",
+        "Scout": "OUT"
+      },
+      "combat_log": "Resolving turn 11...\n[0.3s} T1.Sniper turns to keep watch\n[1.85] TO.Sniper hits T1_Scout with Egret for 3\n(mitigated 7.5)\n{1.8} T1 Scout takes 3 damage (Trion 17/115)\n{2.75} T1.Sniper misses TO.Sniper\n[3.65} TO.Sniper hits T1.Scout with Egret for 3\n(mitigated 7.5)\n(3.65) T1-Scout takes 3 damage (Trion 14/115)\n[5.15] T1.Sniper misses TO.Sniper |\n[5.45] TO.Sniper hits T1.Scout with Egret for 3 !\n(mitigated 7.5) '\n[S.4s} T1.Scout takes 3 damage (Trion 11/115) |\n;\n|"
+    },
+    {
+      "turn": 12,
+      "label": "Turn 12",
+      "start_t": 443,
+      "end_t": 468,
+      "count": 6,
+      "hp": {
+        "Assassin": "OUT",
+        "Sniper": "85 HP",
+        "Scout": "OUT"
+      },
+      "combat_log": "Resolving turn 12...\n[0.3s) T1.Sniper turns to keep watch\n{1.85} TO.Sniper hits T1_Scout with Egret for 3\n{mitigated 7.5)\n[1.85] T1.Scout takes 3 damage (Trion 8/115)\n[2.75] T1.Sniper misses TO.Sniper |\n[3.65] TO.Sniper hits T1.Scout with Egret for 3 '\n(mitigated 7.5) |\n[3.65} T1.Scout takes 3 damage (Trion 5/115)\n[5.15] T1.Sniper hits TO.Sniper with Ibis for 15 |\n(mitigated 0.0)\n[5.15] TO.Sniper takes 15 damage (Trion 85/100) |\n[5.4] TO.Sniper hits T1_Scout with Egret for 3 |\n(mitigated 7.5)\n(5.4s} T1.Scout takes 3 damage (Trion 2/115) |"
+    },
+    {
+      "turn": 13,
+      "label": "Turn 13",
+      "start_t": 468,
+      "end_t": 482,
+      "count": 7,
+      "hp": {
+        "Assassin": "OUT",
+        "Sniper": "55 HP",
+        "Scout": "OUT"
+      },
+      "combat_log": "Resolving turn 13...\n[0.33] T1.Sniper turns to keep watch\n{1.83} TO.Sniper hits T1_Scout with Egret for 3\n(mitigated 7.5)\n[1.85] T1.Scout bails out after 3 damage (Trion 0}\n[2.7s} T1.Sniper hits TO.Sniper with Ibis for 15\n(mitigated 0.0)\n[2.73] TO.Sniper takes 15 damage (Trion 70/100)\n[3.6s} TO.Sniper’s Egret finds no target\n[5.15] T1.Sniper hits TO.Sniper with Ibis for 15\n(mitigated 0.0)\n[5.15] TO.Sniper takes 15 damage (Trion 55/100)\n(S.As} TO.Sniper’s Egret finds no target |\n:\n’\n|"
+    },
+    {
+      "turn": 14,
+      "label": "Turn 14",
+      "start_t": 482,
+      "end_t": 505,
+      "count": 13,
+      "hp": {
+        "Assassin": "OUT",
+        "Sniper": "55 HP",
+        "Scout": "OUT"
+      },
+      "combat_log": "Resolving turn 14...\n[0.13] TO.Sniper moves\n[0.3s} TO.Sniper turns to keep watch\n[0.35] T1.Sniper turns to keep watch\n[2.15] TO.Sniper hits T1_Sniper with Egret for 10\n(mitigated 0.0)\n[2.1s] T1.Sniper takes 10 damage (Trion 105/115)\n[2.7s} T1.Sniper has no shot at TO.Sniper with Ibis\n{3.93} TO.Sniper hits T1.Sniper with Egret for 10\n(mitigated 0.0)\n[3.9s} T1.Sniper takes 10 damage (Trion 95/115)\n[5.1s] T1.Sniper has no shot at TO.Sniper with Ibis\n[5.7s] TO.Sniper hits T1_Sniper with Egret for 10\n(mitigated 0.0)\n[5.75] T1.Sniper takes 10 damage (Trion 85/115)\n|"
+    },
+    {
+      "turn": 15,
+      "label": "Turn 15",
+      "start_t": 505,
+      "end_t": 519,
+      "count": 8,
+      "hp": {
+        "Assassin": "OUT",
+        "Sniper": "55 HP",
+        "Scout": "OUT"
+      },
+      "combat_log": "Resolving turn 15...\n[0.3s} T1.Sniper turns to keep watch\n{1.83} TO.Sniper hits T1_Sniper with Egret for 3\n(mitigated 7.5)\n{1.85} T1.Sniper takes 3 damage (Trion 82/115)\n[3.6s] TO.Sniper hits T1.Sniper with Egret for 3\n(mitigated 7.5)\n[3.6s} T1.Sniper takes 3 darnage (Trion 79/115)\n[5.43] TO.Sniper hits T1_Sniper with Egret for 3\n(mitigated 7.5)\n[5.45] T1.Sniper takes 3 damage (Trion 76/115)"
+    },
+    {
+      "turn": 16,
+      "label": "Turn 16",
+      "start_t": 519,
+      "end_t": 543,
+      "count": 11,
+      "hp": {
+        "Assassin": "OUT",
+        "Sniper": "25 HP",
+        "Scout": "OUT"
+      },
+      "combat_log": "FSS SEE EU.\n[0.3s} T1.Sniper turns to keep watch\n{1.85} TO.Sniper hits T1 Sniper with Egret for 10\n(mitigated 0.0)\n{1.85} T1.Sniper takes 10 damage (Trion 66/115)\n[2.7s} T1.Sniper hits TO.Sniper with Ibis for 15\n(mitigated 0.0)\n[2.73] TO.Sniper takes 1S damage (Trion 40/100)\n[3.6s} TO.Sniper hits T1_Sniper with Egret for 10\n(mitigated 0.0)\n[3.6s] T1.Sniper takes 10 damage (Trion 56/115)\n[5.15] T1.Sniper hits TO.Sniper with Ibis for 15\n(mitigated 0.0)\n[S.1s} TO.Sniper takes 15 damage (Trion 25/100)\n[5.45] TO.Sniper hits T1.Sniper with Egret for 10\n(mitigated 0.0)\n[54s] T1.Sniper takes 10 damage (Trion 46/115)"
+    },
+    {
+      "turn": 17,
+      "label": "Turn 17",
+      "start_t": 543,
+      "end_t": 550,
+      "count": 1,
+      "hp": {
+        "Assassin": "OUT",
+        "Sniper": "10 HP",
+        "Scout": "OUT"
+      },
+      "combat_log": "Resolving turn 17...\n[0.3s} T1.Sniper turns to keep watch\n[1.83] TO. Sniper hits T1.Sniper with Egret for 10\n{mitigated 0.0)\n[1.85] T1.Sniper takes 10 damage (Trion 36/115)\n[2.75] T1.Sniper misses TO.Sniper\n[3.6s] TO.Sniper hits T1.Sniper with Egret for 10\n(mitigated 0.0)\n[3.6s} T1.Sniper takes 10 damage (Trion 26/115)\n[5.15] T1.Sniper hits TO.Sniper with Ibis for 15\n(mitigated 0.0)\n[5.1s] TO.Sniper takes 15 damage (Trion 10/100)\n[5.4s} TO.Sniper hits T1.Sniper with Egret for 10\n(mitigated 0.0)\n[54s] T1.Sniper takes 10 damage (Trion 16/115) |"
+    },
+    {
+      "turn": 18,
+      "label": "Turn 18",
+      "start_t": 550,
+      "end_t": 564,
+      "count": 7,
+      "hp": {
+        "Assassin": "OUT",
+        "Sniper": "10 HP",
+        "Scout": "OUT"
+      },
+      "combat_log": "Resolving turn 18...\n[1.8] TO.Sniper misses T1_Sniper\n[3.6s} TO.Sniper hits T1_Sniper with Egret for 3\n(mitigated 7.5)\n[3.65] T1.Sniper takes 3 damage (Trion 13/115)\n[5.As] TO.Sniper hits T1.Sniper with Egret for 3\n(mitigated 7.5)\n[54s] T1.Sniper takes 3 darnage (Trion 10/115)"
+    },
+    {
+      "turn": 19,
+      "label": "Turn 19",
+      "start_t": 564,
+      "end_t": 581,
+      "count": 9,
+      "hp": {
+        "Assassin": "OUT",
+        "Sniper": "10 HP",
+        "Scout": "OUT"
+      },
+      "combat_log": "Resolving turn 19...\n[18s] TO.Sniper hits T1.Sniper with Egret for 3\n(mitigated 7.5)\n[1.8s] T1.Sniper takes 3 damage (Trion 7/115)\n[3.65] TO.Sniper hits T1.Sniper with Egret for 3\n(mitigated 7.5)\n[3.65] T1.Sniper takes 3 damage (Trion 4/115)\n[5.4s] TO.Sniper hits T1.Sniper with Egret for 3\n(mitigated 7.5)\n[S.4s) T1.Sniper takes 3 damage (Trion 1/115)"
+    },
+    {
+      "turn": 20,
+      "label": "Turn 20",
+      "start_t": 581,
+      "end_t": 597.47,
+      "count": 5,
+      "hp": {
+        "Assassin": "OUT",
+        "Sniper": "10 HP",
+        "Scout": "OUT"
+      },
+      "combat_log": "Resolving turn 20..."
+    }
+  ],
+  "states": [
+    {
+      "t": 0,
+      "turn": 0,
+      "phase": "welcome",
+      "unit": "Squad",
+      "title": "Welcome / Sign In",
+      "banner": "Trion Tactics login screen (Continue as Guest)",
+      "id": "st_001",
+      "end_t": 4,
+      "duration": 4
+    },
+    {
+      "t": 4,
+      "turn": 0,
+      "phase": "hangar",
+      "unit": "Squad",
+      "title": "Hangar / Squad Setup",
+      "banner": "Reviewing Assassin / Sniper / Scout loadouts & clicking Play vs AI",
+      "id": "st_002",
+      "end_t": 28,
+      "duration": 24
+    },
+    {
+      "t": 28,
+      "turn": 1,
+      "phase": "plan",
+      "unit": "Assassin",
+      "title": "Plan Assassin",
+      "banner": "Assassin: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_003",
+      "end_t": 31,
+      "duration": 3
+    },
+    {
+      "t": 31,
+      "turn": 1,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_004",
+      "end_t": 32,
+      "duration": 1
+    },
+    {
+      "t": 32,
+      "turn": 1,
+      "phase": "plan",
+      "unit": "Scout",
+      "title": "Plan Scout",
+      "banner": "Scout: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_005",
+      "end_t": 44,
+      "duration": 12
+    },
+    {
+      "t": 44,
+      "turn": 1,
+      "phase": "plan",
+      "unit": "Assassin",
+      "title": "Plan Assassin",
+      "banner": "Assassin: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_006",
+      "end_t": 48,
+      "duration": 4
+    },
+    {
+      "t": 48,
+      "turn": 1,
+      "phase": "target",
+      "unit": "Assassin",
+      "title": "Assassin: Target Move destination",
+      "banner": "Tap the street or a roof to send Assassin there (tap a building again for lower floors).",
+      "id": "st_007",
+      "end_t": 49,
+      "duration": 1
+    },
+    {
+      "t": 49,
+      "turn": 1,
+      "phase": "error",
+      "unit": "Assassin",
+      "title": "Assassin: Unreachable path",
+      "banner": "Can't get there.",
+      "id": "st_008",
+      "end_t": 53,
+      "duration": 4
+    },
+    {
+      "t": 53,
+      "turn": 1,
+      "phase": "target",
+      "unit": "Assassin",
+      "title": "Assassin: Target Grasshopper jump",
+      "banner": "Tap the street or a roof within 3.5 m to jump there.",
+      "id": "st_009",
+      "end_t": 55,
+      "duration": 2
+    },
+    {
+      "t": 55,
+      "turn": 1,
+      "phase": "action_set",
+      "unit": "Assassin",
+      "title": "Assassin: Grasshopper set",
+      "banner": "Grasshopper set. Add more, pick another character, or Submit Turn.",
+      "id": "st_010",
+      "end_t": 58,
+      "duration": 3
+    },
+    {
+      "t": 58,
+      "turn": 1,
+      "phase": "target",
+      "unit": "Assassin",
+      "title": "Assassin: Target Move destination",
+      "banner": "Tap the street or a roof to send Assassin there (tap a Snot I again for lower floors).",
+      "id": "st_011",
+      "end_t": 60,
+      "duration": 2
+    },
+    {
+      "t": 60,
+      "turn": 1,
+      "phase": "action_set",
+      "unit": "Assassin",
+      "title": "Assassin: Move set",
+      "banner": "Move set. Add more, pick another character, or Submit Turn.",
+      "id": "st_012",
+      "end_t": 61,
+      "duration": 1
+    },
+    {
+      "t": 61,
+      "turn": 1,
+      "phase": "target",
+      "unit": "Assassin",
+      "title": "Assassin: Target Look direction",
+      "banner": "Tap the spot Assassin should keep watching.",
+      "id": "st_013",
+      "end_t": 62,
+      "duration": 1
+    },
+    {
+      "t": 62,
+      "turn": 1,
+      "phase": "action_set",
+      "unit": "Assassin",
+      "title": "Assassin: Look set",
+      "banner": "Look set. Add more, pick another character, or Submit Turn.",
+      "id": "st_014",
+      "end_t": 64,
+      "duration": 2
+    },
+    {
+      "t": 64,
+      "turn": 1,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_015",
+      "end_t": 67,
+      "duration": 3
+    },
+    {
+      "t": 67,
+      "turn": 1,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Move destination",
+      "banner": "Tap the street or a roof to send Sniper there (tap a building again for lower floors).",
+      "id": "st_016",
+      "end_t": 68,
+      "duration": 1
+    },
+    {
+      "t": 68,
+      "turn": 1,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Move set",
+      "banner": "Move set. Add more, pick another character, or Submit Turn.",
+      "id": "st_017",
+      "end_t": 70,
+      "duration": 2
+    },
+    {
+      "t": 70,
+      "turn": 1,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Grasshopper jump",
+      "banner": "Tap the street or a roof within 3.5 m to jump there.",
+      "id": "st_018",
+      "end_t": 71,
+      "duration": 1
+    },
+    {
+      "t": 71,
+      "turn": 1,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Grasshopper set",
+      "banner": "Grasshopper set. Add more, pick another character, or Submit Turn.",
+      "id": "st_019",
+      "end_t": 73,
+      "duration": 2
+    },
+    {
+      "t": 73,
+      "turn": 1,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Move destination",
+      "banner": "Tap the street or a roof to send Sniper there (tap a building again for lower floors).",
+      "id": "st_020",
+      "end_t": 74,
+      "duration": 1
+    },
+    {
+      "t": 74,
+      "turn": 1,
+      "phase": "error",
+      "unit": "Sniper",
+      "title": "Sniper: Too far for turn",
+      "banner": "Too far for this turn (needs 6.8 s of 6).",
+      "id": "st_021",
+      "end_t": 79,
+      "duration": 5
+    },
+    {
+      "t": 79,
+      "turn": 1,
+      "phase": "error",
+      "unit": "Scout",
+      "title": "Scout: Too far for turn",
+      "banner": "Too far for this turn (needs 6.2 s of 6).",
+      "id": "st_022",
+      "end_t": 80,
+      "duration": 1
+    },
+    {
+      "t": 80,
+      "turn": 1,
+      "phase": "plan",
+      "unit": "Scout",
+      "title": "Plan Scout",
+      "banner": "Scout: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_023",
+      "end_t": 81,
+      "duration": 1
+    },
+    {
+      "t": 81,
+      "turn": 1,
+      "phase": "action_set",
+      "unit": "Scout",
+      "title": "Scout: Move set",
+      "banner": "Move set. Add more, pick another character, or Submit Turn.",
+      "id": "st_024",
+      "end_t": 84,
+      "duration": 3
+    },
+    {
+      "t": 84,
+      "turn": 1,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Grasshopper jump",
+      "banner": "Tap the street or a roof within 3.5 m to jump there.",
+      "id": "st_025",
+      "end_t": 85,
+      "duration": 1
+    },
+    {
+      "t": 85,
+      "turn": 1,
+      "phase": "action_set",
+      "unit": "Scout",
+      "title": "Scout: Grasshopper set",
+      "banner": "Grasshopper set. Add more, pick another character, or Submit Turn.",
+      "id": "st_026",
+      "end_t": 89,
+      "duration": 4
+    },
+    {
+      "t": 89,
+      "turn": 1,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Move destination",
+      "banner": "Tap the street or a roof to send Scout there (tap a building again for lower floors).",
+      "id": "st_027",
+      "end_t": 90,
+      "duration": 1
+    },
+    {
+      "t": 90,
+      "turn": 1,
+      "phase": "error",
+      "unit": "Scout",
+      "title": "Scout: Too far for turn",
+      "banner": "Too far for this turn (needs 8.4 s of 6).",
+      "id": "st_028",
+      "end_t": 93,
+      "duration": 3
+    },
+    {
+      "t": 93,
+      "turn": 1,
+      "phase": "execute",
+      "unit": "Squad",
+      "title": "Execute Turn 1",
+      "banner": "Plan locked in. Watch the turn play out.",
+      "id": "st_029",
+      "end_t": 99,
+      "duration": 6
+    },
+    {
+      "t": 99,
+      "turn": 2,
+      "phase": "plan",
+      "unit": "Scout",
+      "title": "Plan Scout",
+      "banner": "Scout: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_030",
+      "end_t": 108,
+      "duration": 9
+    },
+    {
+      "t": 108,
+      "turn": 2,
+      "phase": "plan",
+      "unit": "Assassin",
+      "title": "Plan Assassin",
+      "banner": "Assassin: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_031",
+      "end_t": 109,
+      "duration": 1
+    },
+    {
+      "t": 109,
+      "turn": 2,
+      "phase": "target",
+      "unit": "Assassin",
+      "title": "Assassin: Target Move destination",
+      "banner": "Tap the street or a roof to send Assassin there (tap a building again for lower floors).",
+      "id": "st_032",
+      "end_t": 110,
+      "duration": 1
+    },
+    {
+      "t": 110,
+      "turn": 2,
+      "phase": "error",
+      "unit": "Assassin",
+      "title": "Assassin: Too far for turn",
+      "banner": "Too far for this turn (needs 7.9 s of 6).",
+      "id": "st_033",
+      "end_t": 114,
+      "duration": 4
+    },
+    {
+      "t": 114,
+      "turn": 2,
+      "phase": "target",
+      "unit": "Assassin",
+      "title": "Assassin: Target Grasshopper jump",
+      "banner": "Tap the street or a roof within 3.5 m to jump there.",
+      "id": "st_034",
+      "end_t": 115,
+      "duration": 1
+    },
+    {
+      "t": 115,
+      "turn": 2,
+      "phase": "error",
+      "unit": "Assassin",
+      "title": "Assassin: Action missing target",
+      "banner": "Assassin: Move has no target",
+      "id": "st_035",
+      "end_t": 117,
+      "duration": 2
+    },
+    {
+      "t": 117,
+      "turn": 2,
+      "phase": "target",
+      "unit": "Assassin",
+      "title": "Assassin: Target Move destination",
+      "banner": "Tap the street or a roof to send Assassin there (tap a building again for lower floors).",
+      "id": "st_036",
+      "end_t": 118,
+      "duration": 1
+    },
+    {
+      "t": 118,
+      "turn": 2,
+      "phase": "error",
+      "unit": "Assassin",
+      "title": "Assassin: Action missing target",
+      "banner": "Assassin: Move has no target",
+      "id": "st_037",
+      "end_t": 119,
+      "duration": 1
+    },
+    {
+      "t": 119,
+      "turn": 2,
+      "phase": "target",
+      "unit": "Assassin",
+      "title": "Assassin: Target Kogetsu",
+      "banner": "Tap an enemy to target with Kogetsu.",
+      "id": "st_038",
+      "end_t": 120,
+      "duration": 1
+    },
+    {
+      "t": 120,
+      "turn": 2,
+      "phase": "error",
+      "unit": "Assassin",
+      "title": "Assassin: Action missing target",
+      "banner": "Assassin: Move has no target",
+      "id": "st_039",
+      "end_t": 123,
+      "duration": 3
+    },
+    {
+      "t": 123,
+      "turn": 2,
+      "phase": "target",
+      "unit": "Assassin",
+      "title": "Assassin: Target Kogetsu",
+      "banner": "Tap an enemy to target with Kogetsu.",
+      "id": "st_040",
+      "end_t": 124,
+      "duration": 1
+    },
+    {
+      "t": 124,
+      "turn": 2,
+      "phase": "error",
+      "unit": "Assassin",
+      "title": "Assassin: Action missing target",
+      "banner": "Assassin: Move has no target",
+      "id": "st_041",
+      "end_t": 132,
+      "duration": 8
+    },
+    {
+      "t": 132,
+      "turn": 2,
+      "phase": "error",
+      "unit": "Sniper",
+      "title": "Sniper: Action missing target",
+      "banner": "Assassin needs attention: Move has no target (tap the tab marked !).",
+      "id": "st_042",
+      "end_t": 134,
+      "duration": 2
+    },
+    {
+      "t": 134,
+      "turn": 2,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Move destination",
+      "banner": "Tap the street or a roof to send Sniper there (tap a building again for lower floors).",
+      "id": "st_043",
+      "end_t": 136,
+      "duration": 2
+    },
+    {
+      "t": 136,
+      "turn": 2,
+      "phase": "error",
+      "unit": "Sniper",
+      "title": "Sniper: Action missing target",
+      "banner": "Assassin needs attention: Move has no target (tap the tab marked !). *",
+      "id": "st_044",
+      "end_t": 139,
+      "duration": 3
+    },
+    {
+      "t": 139,
+      "turn": 2,
+      "phase": "error",
+      "unit": "Scout",
+      "title": "Scout: Action missing target",
+      "banner": "Assassin needs attention: Move has no target (tap the tab marked !).",
+      "id": "st_045",
+      "end_t": 142,
+      "duration": 3
+    },
+    {
+      "t": 142,
+      "turn": 2,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Move destination",
+      "banner": "Tap the street or a roof to send Scout there (tap a building again for lower floors).",
+      "id": "st_046",
+      "end_t": 143,
+      "duration": 1
+    },
+    {
+      "t": 143,
+      "turn": 2,
+      "phase": "error",
+      "unit": "Scout",
+      "title": "Scout: Too far for turn",
+      "banner": "Too far for this turn (needs 11.7 s of 6).",
+      "id": "st_047",
+      "end_t": 145,
+      "duration": 2
+    },
+    {
+      "t": 145,
+      "turn": 2,
+      "phase": "error",
+      "unit": "Scout",
+      "title": "Scout: Unreachable path",
+      "banner": "Can't get there (jumps reach 3.5 m).",
+      "id": "st_048",
+      "end_t": 148,
+      "duration": 3
+    },
+    {
+      "t": 148,
+      "turn": 2,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Move destination",
+      "banner": "Tap the street or a roof to send Scout there (tap a building again for lower floors).",
+      "id": "st_049",
+      "end_t": 151,
+      "duration": 3
+    },
+    {
+      "t": 151,
+      "turn": 2,
+      "phase": "error",
+      "unit": "Assassin",
+      "title": "Assassin: Action missing target",
+      "banner": "Assassin: Move has no target. Fix it, or press Submit again to go without it.",
+      "id": "st_050",
+      "end_t": 159,
+      "duration": 8
+    },
+    {
+      "t": 159,
+      "turn": 3,
+      "phase": "plan",
+      "unit": "Assassin",
+      "title": "Plan Assassin",
+      "banner": "Assassin: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_051",
+      "end_t": 165,
+      "duration": 6
+    },
+    {
+      "t": 165,
+      "turn": 3,
+      "phase": "plan",
+      "unit": "Scout",
+      "title": "Plan Scout",
+      "banner": "Scout: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_052",
+      "end_t": 168,
+      "duration": 3
+    },
+    {
+      "t": 168,
+      "turn": 3,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Move destination",
+      "banner": "Tap the street or a roof to send Scout there (tap a building again for lower floors).",
+      "id": "st_053",
+      "end_t": 169,
+      "duration": 1
+    },
+    {
+      "t": 169,
+      "turn": 3,
+      "phase": "error",
+      "unit": "Scout",
+      "title": "Scout: Too far for turn",
+      "banner": "Too far for this turn (needs 8.9 s of 6).",
+      "id": "st_054",
+      "end_t": 172,
+      "duration": 3
+    },
+    {
+      "t": 172,
+      "turn": 3,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Grasshopper jump",
+      "banner": "Tap the street or a roof within 3.5 m to jump there.",
+      "id": "st_055",
+      "end_t": 173,
+      "duration": 1
+    },
+    {
+      "t": 173,
+      "turn": 3,
+      "phase": "action_set",
+      "unit": "Scout",
+      "title": "Scout: Grasshopper set",
+      "banner": "Grasshopper set. Add more, pick another character, or Submit Turn.",
+      "id": "st_056",
+      "end_t": 175,
+      "duration": 2
+    },
+    {
+      "t": 175,
+      "turn": 3,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Grasshopper jump",
+      "banner": "Tap the street or a roof within 3.5 m to jump there.",
+      "id": "st_057",
+      "end_t": 176,
+      "duration": 1
+    },
+    {
+      "t": 176,
+      "turn": 3,
+      "phase": "action_set",
+      "unit": "Scout",
+      "title": "Scout: Grasshopper set",
+      "banner": "Grasshopper set. Add more, pick another character, or Submit Turn.",
+      "id": "st_058",
+      "end_t": 180,
+      "duration": 4
+    },
+    {
+      "t": 180,
+      "turn": 3,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_059",
+      "end_t": 184,
+      "duration": 4
+    },
+    {
+      "t": 184,
+      "turn": 3,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Move destination",
+      "banner": "Tap the street or a roof to send Sniper there (tap a building again for lower floors).",
+      "id": "st_060",
+      "end_t": 185,
+      "duration": 1
+    },
+    {
+      "t": 185,
+      "turn": 3,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Move set",
+      "banner": "Move set. Add more, pick another character, or Submit Turn.",
+      "id": "st_061",
+      "end_t": 190,
+      "duration": 5
+    },
+    {
+      "t": 190,
+      "turn": 3,
+      "phase": "plan",
+      "unit": "Scout",
+      "title": "Plan Scout",
+      "banner": "Scout: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_062",
+      "end_t": 192,
+      "duration": 2
+    },
+    {
+      "t": 192,
+      "turn": 3,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Move destination",
+      "banner": "Tap the street or a roof to send Scout there (tap a building again for lower floors).",
+      "id": "st_063",
+      "end_t": 193,
+      "duration": 1
+    },
+    {
+      "t": 193,
+      "turn": 3,
+      "phase": "action_set",
+      "unit": "Scout",
+      "title": "Scout: Move set",
+      "banner": "Move set. Add more, pick another character, or Submit Turn.",
+      "id": "st_064",
+      "end_t": 194,
+      "duration": 1
+    },
+    {
+      "t": 194,
+      "turn": 3,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Move destination",
+      "banner": "Tap the street or a roof to send Scout there (tap a building again for lower floors).",
+      "id": "st_065",
+      "end_t": 195,
+      "duration": 1
+    },
+    {
+      "t": 195,
+      "turn": 3,
+      "phase": "error",
+      "unit": "Scout",
+      "title": "Scout: Too far for turn",
+      "banner": "Too far for this turn (needs 12.8 s of 6).",
+      "id": "st_066",
+      "end_t": 199,
+      "duration": 4
+    },
+    {
+      "t": 199,
+      "turn": 3,
+      "phase": "action_set",
+      "unit": "Scout",
+      "title": "Scout: Grasshopper set",
+      "banner": "Grasshopper set. Add more, pick another character, or Submit Turn.",
+      "id": "st_067",
+      "end_t": 201,
+      "duration": 2
+    },
+    {
+      "t": 201,
+      "turn": 3,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Move destination",
+      "banner": "Tap the street or a roof to send Scout there (tap a building again for lower floors).",
+      "id": "st_068",
+      "end_t": 204,
+      "duration": 3
+    },
+    {
+      "t": 204,
+      "turn": 3,
+      "phase": "error",
+      "unit": "Scout",
+      "title": "Scout: Too far for turn",
+      "banner": "Too far for this turn (needs 6.4 s of 6).",
+      "id": "st_069",
+      "end_t": 207,
+      "duration": 3
+    },
+    {
+      "t": 207,
+      "turn": 3,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Look direction",
+      "banner": "Tap the spot Scout should keep watching.",
+      "id": "st_070",
+      "end_t": 208,
+      "duration": 1
+    },
+    {
+      "t": 208,
+      "turn": 3,
+      "phase": "execute",
+      "unit": "Squad",
+      "title": "Execute Turn 3",
+      "banner": "Plan locked in. Watch the turn play out.",
+      "id": "st_071",
+      "end_t": 215,
+      "duration": 7
+    },
+    {
+      "t": 215,
+      "turn": 4,
+      "phase": "plan",
+      "unit": "Scout",
+      "title": "Plan Scout",
+      "banner": "Scout: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_072",
+      "end_t": 224,
+      "duration": 9
+    },
+    {
+      "t": 224,
+      "turn": 4,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Asteroid",
+      "banner": "Tap an enemy to target with Asteroid.",
+      "id": "st_073",
+      "end_t": 226,
+      "duration": 2
+    },
+    {
+      "t": 226,
+      "turn": 4,
+      "phase": "action_set",
+      "unit": "Scout",
+      "title": "Scout: Asteroid set",
+      "banner": "Asteroid set. Add more, pick another character, or Submit Turn.",
+      "id": "st_074",
+      "end_t": 227,
+      "duration": 1
+    },
+    {
+      "t": 227,
+      "turn": 4,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Asteroid",
+      "banner": "Tap an enemy to target with Asteroid.",
+      "id": "st_075",
+      "end_t": 228,
+      "duration": 1
+    },
+    {
+      "t": 228,
+      "turn": 4,
+      "phase": "action_set",
+      "unit": "Scout",
+      "title": "Scout: Asteroid set",
+      "banner": "Asteroid set. Add more, pick another character, or Submit Turn.",
+      "id": "st_076",
+      "end_t": 229,
+      "duration": 1
+    },
+    {
+      "t": 229,
+      "turn": 4,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Asteroid",
+      "banner": "Tap an enemy to target with Asteroid.",
+      "id": "st_077",
+      "end_t": 230,
+      "duration": 1
+    },
+    {
+      "t": 230,
+      "turn": 4,
+      "phase": "action_set",
+      "unit": "Scout",
+      "title": "Scout: Asteroid set",
+      "banner": "Asteroid set. Add more, pick another character, or Submit Turn.",
+      "id": "st_078",
+      "end_t": 233,
+      "duration": 3
+    },
+    {
+      "t": 233,
+      "turn": 4,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_079",
+      "end_t": 235,
+      "duration": 2
+    },
+    {
+      "t": 235,
+      "turn": 4,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_080",
+      "end_t": 236,
+      "duration": 1
+    },
+    {
+      "t": 236,
+      "turn": 4,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_081",
+      "end_t": 240,
+      "duration": 4
+    },
+    {
+      "t": 240,
+      "turn": 4,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_082",
+      "end_t": 241,
+      "duration": 1
+    },
+    {
+      "t": 241,
+      "turn": 4,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_083",
+      "end_t": 242,
+      "duration": 1
+    },
+    {
+      "t": 242,
+      "turn": 4,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_084",
+      "end_t": 243,
+      "duration": 1
+    },
+    {
+      "t": 243,
+      "turn": 4,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_085",
+      "end_t": 244,
+      "duration": 1
+    },
+    {
+      "t": 244,
+      "turn": 4,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_086",
+      "end_t": 245,
+      "duration": 1
+    },
+    {
+      "t": 245,
+      "turn": 4,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_087",
+      "end_t": 248,
+      "duration": 3
+    },
+    {
+      "t": 248,
+      "turn": 4,
+      "phase": "plan",
+      "unit": "Assassin",
+      "title": "Plan Assassin",
+      "banner": "Assassin: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_088",
+      "end_t": 250,
+      "duration": 2
+    },
+    {
+      "t": 250,
+      "turn": 4,
+      "phase": "action_set",
+      "unit": "Assassin",
+      "title": "Assassin: Shield set",
+      "banner": "Shield set. Add more, pick another character, or Submit Turn. - 1.50s +",
+      "id": "st_089",
+      "end_t": 251,
+      "duration": 1
+    },
+    {
+      "t": 251,
+      "turn": 4,
+      "phase": "error",
+      "unit": "Assassin",
+      "title": "Assassin: No time left in lane",
+      "banner": "No time left in the Actions lane. Remove or shorten something first.",
+      "id": "st_090",
+      "end_t": 258,
+      "duration": 7
+    },
+    {
+      "t": 258,
+      "turn": 4,
+      "phase": "plan",
+      "unit": "Assassin",
+      "title": "Plan Assassin",
+      "banner": "Assassin: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_091",
+      "end_t": 259,
+      "duration": 1
+    },
+    {
+      "t": 259,
+      "turn": 5,
+      "phase": "plan",
+      "unit": "Assassin",
+      "title": "Plan Assassin",
+      "banner": "Assassin: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_092",
+      "end_t": 260,
+      "duration": 1
+    },
+    {
+      "t": 260,
+      "turn": 5,
+      "phase": "target",
+      "unit": "Assassin",
+      "title": "Assassin: Target Move destination",
+      "banner": "Tap the street or a roof to send Assassin there (tap a building again for lower floors).",
+      "id": "st_093",
+      "end_t": 262,
+      "duration": 2
+    },
+    {
+      "t": 262,
+      "turn": 5,
+      "phase": "action_set",
+      "unit": "Assassin",
+      "title": "Assassin: Move set",
+      "banner": "Move set. Add more, pick another character, or Submit Turn.",
+      "id": "st_094",
+      "end_t": 264,
+      "duration": 2
+    },
+    {
+      "t": 264,
+      "turn": 5,
+      "phase": "target",
+      "unit": "Assassin",
+      "title": "Assassin: Target Kogetsu",
+      "banner": "Tap an enemy to target with Kogetsu. r",
+      "id": "st_095",
+      "end_t": 265,
+      "duration": 1
+    },
+    {
+      "t": 265,
+      "turn": 5,
+      "phase": "action_set",
+      "unit": "Assassin",
+      "title": "Assassin: Kogetsu set",
+      "banner": "Kogetsu set. Add more, pick another character, or Submit Turn.",
+      "id": "st_096",
+      "end_t": 267,
+      "duration": 2
+    },
+    {
+      "t": 267,
+      "turn": 5,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_097",
+      "end_t": 269,
+      "duration": 2
+    },
+    {
+      "t": 269,
+      "turn": 5,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret. h",
+      "id": "st_098",
+      "end_t": 270,
+      "duration": 1
+    },
+    {
+      "t": 270,
+      "turn": 5,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_099",
+      "end_t": 271,
+      "duration": 1
+    },
+    {
+      "t": 271,
+      "turn": 5,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_100",
+      "end_t": 272,
+      "duration": 1
+    },
+    {
+      "t": 272,
+      "turn": 5,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_101",
+      "end_t": 273,
+      "duration": 1
+    },
+    {
+      "t": 273,
+      "turn": 5,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_102",
+      "end_t": 274,
+      "duration": 1
+    },
+    {
+      "t": 274,
+      "turn": 5,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_103",
+      "end_t": 276,
+      "duration": 2
+    },
+    {
+      "t": 276,
+      "turn": 5,
+      "phase": "plan",
+      "unit": "Scout",
+      "title": "Plan Scout",
+      "banner": "Scout: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_104",
+      "end_t": 277,
+      "duration": 1
+    },
+    {
+      "t": 277,
+      "turn": 5,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Asteroid",
+      "banner": "Tap an enemy to target with Asteroid.",
+      "id": "st_105",
+      "end_t": 280,
+      "duration": 3
+    },
+    {
+      "t": 280,
+      "turn": 5,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Move destination",
+      "banner": "Tap the street or a roof to send Scout there (tap a building again for lower floors).",
+      "id": "st_106",
+      "end_t": 281,
+      "duration": 1
+    },
+    {
+      "t": 281,
+      "turn": 5,
+      "phase": "error",
+      "unit": "Scout",
+      "title": "Scout: Action missing target",
+      "banner": "Scout: Asteroid has no target",
+      "id": "st_107",
+      "end_t": 285,
+      "duration": 4
+    },
+    {
+      "t": 285,
+      "turn": 5,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Grasshopper jump",
+      "banner": "Tap the street or a roof within 3.5 m to jump there.",
+      "id": "st_108",
+      "end_t": 286,
+      "duration": 1
+    },
+    {
+      "t": 286,
+      "turn": 5,
+      "phase": "error",
+      "unit": "Scout",
+      "title": "Scout: Action missing target",
+      "banner": "Scout: Asteroid has no target",
+      "id": "st_109",
+      "end_t": 288,
+      "duration": 2
+    },
+    {
+      "t": 288,
+      "turn": 5,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Move destination",
+      "banner": "Tap the street or a roof to send Scout there (tap a building again for lower floors).",
+      "id": "st_110",
+      "end_t": 289,
+      "duration": 1
+    },
+    {
+      "t": 289,
+      "turn": 5,
+      "phase": "error",
+      "unit": "Scout",
+      "title": "Scout: Action missing target",
+      "banner": "Scout: Asteroid has no target",
+      "id": "st_111",
+      "end_t": 291,
+      "duration": 2
+    },
+    {
+      "t": 291,
+      "turn": 5,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Look direction",
+      "banner": "Tap the spot Scout should keep watching.",
+      "id": "st_112",
+      "end_t": 293,
+      "duration": 2
+    },
+    {
+      "t": 293,
+      "turn": 5,
+      "phase": "error",
+      "unit": "Scout",
+      "title": "Scout: Action missing target",
+      "banner": "Scout: Asteroid has no target",
+      "id": "st_113",
+      "end_t": 299,
+      "duration": 6
+    },
+    {
+      "t": 299,
+      "turn": 5,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Asteroid",
+      "banner": "Tap an enemy to target with Asteroid.",
+      "id": "st_114",
+      "end_t": 301,
+      "duration": 2
+    },
+    {
+      "t": 301,
+      "turn": 5,
+      "phase": "error",
+      "unit": "Scout",
+      "title": "Scout: Action missing target",
+      "banner": "Scout: Asteroid has no target",
+      "id": "st_115",
+      "end_t": 314,
+      "duration": 13
+    },
+    {
+      "t": 314,
+      "turn": 5,
+      "phase": "plan",
+      "unit": "Scout",
+      "title": "Plan Scout",
+      "banner": "Scout: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_116",
+      "end_t": 319,
+      "duration": 5
+    },
+    {
+      "t": 319,
+      "turn": 5,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Asteroid",
+      "banner": "Tap an enemy to target with Asteroid.",
+      "id": "st_117",
+      "end_t": 321,
+      "duration": 2
+    },
+    {
+      "t": 321,
+      "turn": 5,
+      "phase": "action_set",
+      "unit": "Scout",
+      "title": "Scout: Asteroid set",
+      "banner": "Asteroid set. Add more, pick another character, or Submit Turn.",
+      "id": "st_118",
+      "end_t": 322,
+      "duration": 1
+    },
+    {
+      "t": 322,
+      "turn": 5,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Asteroid",
+      "banner": "Tap an enemy to target with Asteroid.",
+      "id": "st_119",
+      "end_t": 323,
+      "duration": 1
+    },
+    {
+      "t": 323,
+      "turn": 5,
+      "phase": "action_set",
+      "unit": "Scout",
+      "title": "Scout: Asteroid set",
+      "banner": "Asteroid set. Add more, pick another character, or Submit Turn.",
+      "id": "st_120",
+      "end_t": 326,
+      "duration": 3
+    },
+    {
+      "t": 326,
+      "turn": 5,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_121",
+      "end_t": 327,
+      "duration": 1
+    },
+    {
+      "t": 327,
+      "turn": 6,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds. nS",
+      "id": "st_122",
+      "end_t": 329,
+      "duration": 2
+    },
+    {
+      "t": 329,
+      "turn": 6,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_123",
+      "end_t": 331,
+      "duration": 2
+    },
+    {
+      "t": 331,
+      "turn": 6,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_124",
+      "end_t": 332,
+      "duration": 1
+    },
+    {
+      "t": 332,
+      "turn": 6,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_125",
+      "end_t": 333,
+      "duration": 1
+    },
+    {
+      "t": 333,
+      "turn": 6,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_126",
+      "end_t": 334,
+      "duration": 1
+    },
+    {
+      "t": 334,
+      "turn": 6,
+      "phase": "execute",
+      "unit": "Squad",
+      "title": "Execute Turn 6",
+      "banner": "Plan locked in. Watch the turn play out.",
+      "id": "st_127",
+      "end_t": 341,
+      "duration": 7
+    },
+    {
+      "t": 341,
+      "turn": 7,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_128",
+      "end_t": 343,
+      "duration": 2
+    },
+    {
+      "t": 343,
+      "turn": 7,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_129",
+      "end_t": 347,
+      "duration": 4
+    },
+    {
+      "t": 347,
+      "turn": 7,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_130",
+      "end_t": 350,
+      "duration": 3
+    },
+    {
+      "t": 350,
+      "turn": 7,
+      "phase": "plan",
+      "unit": "Scout",
+      "title": "Plan Scout",
+      "banner": "Scout: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_131",
+      "end_t": 351,
+      "duration": 1
+    },
+    {
+      "t": 351,
+      "turn": 7,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Asteroid",
+      "banner": "Tap an enemy to target with Asteroid",
+      "id": "st_132",
+      "end_t": 352,
+      "duration": 1
+    },
+    {
+      "t": 352,
+      "turn": 7,
+      "phase": "action_set",
+      "unit": "Scout",
+      "title": "Scout: Asteroid set",
+      "banner": "Asteroid set. Add more, pick another character, or Submit Turn.",
+      "id": "st_133",
+      "end_t": 353,
+      "duration": 1
+    },
+    {
+      "t": 353,
+      "turn": 7,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Asteroid",
+      "banner": "Tap an enemy to target with Asteroid.",
+      "id": "st_134",
+      "end_t": 355,
+      "duration": 2
+    },
+    {
+      "t": 355,
+      "turn": 7,
+      "phase": "action_set",
+      "unit": "Scout",
+      "title": "Scout: Asteroid set",
+      "banner": "Asteroid set. Add more, pick another character, or Submit Turn.",
+      "id": "st_135",
+      "end_t": 357,
+      "duration": 2
+    },
+    {
+      "t": 357,
+      "turn": 7,
+      "phase": "execute",
+      "unit": "Squad",
+      "title": "Execute Turn 7",
+      "banner": "Plan locked in. Watch the turn play out.",
+      "id": "st_136",
+      "end_t": 364,
+      "duration": 7
+    },
+    {
+      "t": 364,
+      "turn": 8,
+      "phase": "plan",
+      "unit": "Scout",
+      "title": "Plan Scout",
+      "banner": "Scout: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_137",
+      "end_t": 366,
+      "duration": 2
+    },
+    {
+      "t": 366,
+      "turn": 8,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Asteroid",
+      "banner": "Tap an enemy to target with Asteroid.",
+      "id": "st_138",
+      "end_t": 367,
+      "duration": 1
+    },
+    {
+      "t": 367,
+      "turn": 8,
+      "phase": "action_set",
+      "unit": "Scout",
+      "title": "Scout: Asteroid set",
+      "banner": "Asteroid set. Add more, pick another character, or Submit Turn.",
+      "id": "st_139",
+      "end_t": 369,
+      "duration": 2
+    },
+    {
+      "t": 369,
+      "turn": 8,
+      "phase": "target",
+      "unit": "Scout",
+      "title": "Scout: Target Asteroid",
+      "banner": "Tap an enemy to target with Asteroid.",
+      "id": "st_140",
+      "end_t": 370,
+      "duration": 1
+    },
+    {
+      "t": 370,
+      "turn": 8,
+      "phase": "action_set",
+      "unit": "Scout",
+      "title": "Scout: Asteroid set",
+      "banner": "Asteroid set. Add more, pick another character, or Submit Turn.",
+      "id": "st_141",
+      "end_t": 371,
+      "duration": 1
+    },
+    {
+      "t": 371,
+      "turn": 8,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_142",
+      "end_t": 373,
+      "duration": 2
+    },
+    {
+      "t": 373,
+      "turn": 8,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_143",
+      "end_t": 375,
+      "duration": 2
+    },
+    {
+      "t": 375,
+      "turn": 8,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_144",
+      "end_t": 376,
+      "duration": 1
+    },
+    {
+      "t": 376,
+      "turn": 8,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_145",
+      "end_t": 377,
+      "duration": 1
+    },
+    {
+      "t": 377,
+      "turn": 8,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_146",
+      "end_t": 378,
+      "duration": 1
+    },
+    {
+      "t": 378,
+      "turn": 8,
+      "phase": "execute",
+      "unit": "Squad",
+      "title": "Execute Turn 8",
+      "banner": "Plan locked in. Watch the turn play out.",
+      "id": "st_147",
+      "end_t": 385,
+      "duration": 7
+    },
+    {
+      "t": 385,
+      "turn": 8,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_148",
+      "end_t": 390,
+      "duration": 5
+    },
+    {
+      "t": 390,
+      "turn": 8,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_149",
+      "end_t": 391,
+      "duration": 1
+    },
+    {
+      "t": 391,
+      "turn": 8,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_150",
+      "end_t": 392,
+      "duration": 1
+    },
+    {
+      "t": 392,
+      "turn": 8,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_151",
+      "end_t": 393,
+      "duration": 1
+    },
+    {
+      "t": 393,
+      "turn": 8,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn. :",
+      "id": "st_152",
+      "end_t": 394,
+      "duration": 1
+    },
+    {
+      "t": 394,
+      "turn": 8,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_153",
+      "end_t": 395,
+      "duration": 1
+    },
+    {
+      "t": 395,
+      "turn": 8,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_154",
+      "end_t": 397,
+      "duration": 2
+    },
+    {
+      "t": 397,
+      "turn": 9,
+      "phase": "execute",
+      "unit": "Squad",
+      "title": "Execute Turn 9",
+      "banner": "Plan locked in. Watch the turn play out.",
+      "id": "st_155",
+      "end_t": 404,
+      "duration": 7
+    },
+    {
+      "t": 404,
+      "turn": 10,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_156",
+      "end_t": 409,
+      "duration": 5
+    },
+    {
+      "t": 409,
+      "turn": 10,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Move destination",
+      "banner": "Tap the street or a roof to send Sniper there (tap a building again for lower floors).",
+      "id": "st_157",
+      "end_t": 412,
+      "duration": 3
+    },
+    {
+      "t": 412,
+      "turn": 10,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Move set",
+      "banner": "Move set. Add more, pick another character, or Submit Turn.",
+      "id": "st_158",
+      "end_t": 414,
+      "duration": 2
+    },
+    {
+      "t": 414,
+      "turn": 10,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_159",
+      "end_t": 426,
+      "duration": 12
+    },
+    {
+      "t": 426,
+      "turn": 11,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_160",
+      "end_t": 428,
+      "duration": 2
+    },
+    {
+      "t": 428,
+      "turn": 11,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_161",
+      "end_t": 429,
+      "duration": 1
+    },
+    {
+      "t": 429,
+      "turn": 11,
+      "phase": "error",
+      "unit": "Sniper",
+      "title": "Sniper: Action missing target",
+      "banner": "Sniper: Egret has no target",
+      "id": "st_162",
+      "end_t": 431,
+      "duration": 2
+    },
+    {
+      "t": 431,
+      "turn": 11,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_163",
+      "end_t": 434,
+      "duration": 3
+    },
+    {
+      "t": 434,
+      "turn": 11,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_164",
+      "end_t": 436,
+      "duration": 2
+    },
+    {
+      "t": 436,
+      "turn": 11,
+      "phase": "execute",
+      "unit": "Squad",
+      "title": "Execute Turn 11",
+      "banner": "Plan locked in. Watch the turn play out.",
+      "id": "st_165",
+      "end_t": 443,
+      "duration": 7
+    },
+    {
+      "t": 443,
+      "turn": 12,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_166",
+      "end_t": 456,
+      "duration": 13
+    },
+    {
+      "t": 456,
+      "turn": 12,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_167",
+      "end_t": 457,
+      "duration": 1
+    },
+    {
+      "t": 457,
+      "turn": 12,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_168",
+      "end_t": 458,
+      "duration": 1
+    },
+    {
+      "t": 458,
+      "turn": 12,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_169",
+      "end_t": 459,
+      "duration": 1
+    },
+    {
+      "t": 459,
+      "turn": 12,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_170",
+      "end_t": 461,
+      "duration": 2
+    },
+    {
+      "t": 461,
+      "turn": 12,
+      "phase": "execute",
+      "unit": "Squad",
+      "title": "Execute Turn 12",
+      "banner": "Plan locked in. Watch the turn play out.",
+      "id": "st_171",
+      "end_t": 468,
+      "duration": 7
+    },
+    {
+      "t": 468,
+      "turn": 13,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_172",
+      "end_t": 469,
+      "duration": 1
+    },
+    {
+      "t": 469,
+      "turn": 13,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_173",
+      "end_t": 471,
+      "duration": 2
+    },
+    {
+      "t": 471,
+      "turn": 13,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_174",
+      "end_t": 472,
+      "duration": 1
+    },
+    {
+      "t": 472,
+      "turn": 13,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_175",
+      "end_t": 473,
+      "duration": 1
+    },
+    {
+      "t": 473,
+      "turn": 13,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_176",
+      "end_t": 474,
+      "duration": 1
+    },
+    {
+      "t": 474,
+      "turn": 13,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_177",
+      "end_t": 475,
+      "duration": 1
+    },
+    {
+      "t": 475,
+      "turn": 13,
+      "phase": "execute",
+      "unit": "Squad",
+      "title": "Execute Turn 13",
+      "banner": "Plan locked in. Watch the turn play out.",
+      "id": "st_178",
+      "end_t": 482,
+      "duration": 7
+    },
+    {
+      "t": 482,
+      "turn": 14,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_179",
+      "end_t": 487,
+      "duration": 5
+    },
+    {
+      "t": 487,
+      "turn": 14,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Move destination",
+      "banner": "Tap the street or a roof to send Sniper there (tap a building again for lower floors).",
+      "id": "st_180",
+      "end_t": 488,
+      "duration": 1
+    },
+    {
+      "t": 488,
+      "turn": 14,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Move set",
+      "banner": "Move set. Add more, pick another character, or Submit Turn.",
+      "id": "st_181",
+      "end_t": 489,
+      "duration": 1
+    },
+    {
+      "t": 489,
+      "turn": 14,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Look direction",
+      "banner": "Tap the spot Sniper should keep watching.",
+      "id": "st_182",
+      "end_t": 490,
+      "duration": 1
+    },
+    {
+      "t": 490,
+      "turn": 14,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Look set",
+      "banner": "Look set. Add more, pick another character, or Submit Turn. »",
+      "id": "st_183",
+      "end_t": 491,
+      "duration": 1
+    },
+    {
+      "t": 491,
+      "turn": 14,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_184",
+      "end_t": 492,
+      "duration": 1
+    },
+    {
+      "t": 492,
+      "turn": 14,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_185",
+      "end_t": 493,
+      "duration": 1
+    },
+    {
+      "t": 493,
+      "turn": 14,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Look direction",
+      "banner": "Tap the spot Sniper should keep watching.",
+      "id": "st_186",
+      "end_t": 494,
+      "duration": 1
+    },
+    {
+      "t": 494,
+      "turn": 14,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_187",
+      "end_t": 495,
+      "duration": 1
+    },
+    {
+      "t": 495,
+      "turn": 14,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_188",
+      "end_t": 496,
+      "duration": 1
+    },
+    {
+      "t": 496,
+      "turn": 14,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_189",
+      "end_t": 497,
+      "duration": 1
+    },
+    {
+      "t": 497,
+      "turn": 14,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_190",
+      "end_t": 498,
+      "duration": 1
+    },
+    {
+      "t": 498,
+      "turn": 14,
+      "phase": "execute",
+      "unit": "Squad",
+      "title": "Execute Turn 14",
+      "banner": "Plan locked in. Watch the turn play out.",
+      "id": "st_191",
+      "end_t": 505,
+      "duration": 7
+    },
+    {
+      "t": 505,
+      "turn": 15,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds. h",
+      "id": "st_192",
+      "end_t": 506,
+      "duration": 1
+    },
+    {
+      "t": 506,
+      "turn": 15,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_193",
+      "end_t": 507,
+      "duration": 1
+    },
+    {
+      "t": 507,
+      "turn": 15,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_194",
+      "end_t": 508,
+      "duration": 1
+    },
+    {
+      "t": 508,
+      "turn": 15,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_195",
+      "end_t": 509,
+      "duration": 1
+    },
+    {
+      "t": 509,
+      "turn": 15,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_196",
+      "end_t": 510,
+      "duration": 1
+    },
+    {
+      "t": 510,
+      "turn": 15,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_197",
+      "end_t": 511,
+      "duration": 1
+    },
+    {
+      "t": 511,
+      "turn": 15,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_198",
+      "end_t": 512,
+      "duration": 1
+    },
+    {
+      "t": 512,
+      "turn": 15,
+      "phase": "execute",
+      "unit": "Squad",
+      "title": "Execute Turn 15",
+      "banner": "Plan locked in. Watch the turn play out.",
+      "id": "st_199",
+      "end_t": 519,
+      "duration": 7
+    },
+    {
+      "t": 519,
+      "turn": 16,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_200",
+      "end_t": 522,
+      "duration": 3
+    },
+    {
+      "t": 522,
+      "turn": 16,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_201",
+      "end_t": 523,
+      "duration": 1
+    },
+    {
+      "t": 523,
+      "turn": 16,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_202",
+      "end_t": 525,
+      "duration": 2
+    },
+    {
+      "t": 525,
+      "turn": 16,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_203",
+      "end_t": 526,
+      "duration": 1
+    },
+    {
+      "t": 526,
+      "turn": 16,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_204",
+      "end_t": 527,
+      "duration": 1
+    },
+    {
+      "t": 527,
+      "turn": 16,
+      "phase": "execute",
+      "unit": "Squad",
+      "title": "Execute Turn 16",
+      "banner": "Plan locked in. Watch the turn play out.",
+      "id": "st_205",
+      "end_t": 534,
+      "duration": 7
+    },
+    {
+      "t": 534,
+      "turn": 16,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_206",
+      "end_t": 538,
+      "duration": 4
+    },
+    {
+      "t": 538,
+      "turn": 16,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_207",
+      "end_t": 540,
+      "duration": 2
+    },
+    {
+      "t": 540,
+      "turn": 16,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_208",
+      "end_t": 541,
+      "duration": 1
+    },
+    {
+      "t": 541,
+      "turn": 16,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_209",
+      "end_t": 542,
+      "duration": 1
+    },
+    {
+      "t": 542,
+      "turn": 16,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_210",
+      "end_t": 543,
+      "duration": 1
+    },
+    {
+      "t": 543,
+      "turn": 17,
+      "phase": "execute",
+      "unit": "Squad",
+      "title": "Execute Turn 17",
+      "banner": "Plan locked in. Watch the turn play out.",
+      "id": "st_211",
+      "end_t": 550,
+      "duration": 7
+    },
+    {
+      "t": 550,
+      "turn": 18,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_212",
+      "end_t": 551,
+      "duration": 1
+    },
+    {
+      "t": 551,
+      "turn": 18,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_213",
+      "end_t": 552,
+      "duration": 1
+    },
+    {
+      "t": 552,
+      "turn": 18,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_214",
+      "end_t": 554,
+      "duration": 2
+    },
+    {
+      "t": 554,
+      "turn": 18,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_215",
+      "end_t": 555,
+      "duration": 1
+    },
+    {
+      "t": 555,
+      "turn": 18,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_216",
+      "end_t": 556,
+      "duration": 1
+    },
+    {
+      "t": 556,
+      "turn": 18,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_217",
+      "end_t": 557,
+      "duration": 1
+    },
+    {
+      "t": 557,
+      "turn": 18,
+      "phase": "execute",
+      "unit": "Squad",
+      "title": "Execute Turn 18",
+      "banner": "Plan locked in. Watch the turn play out.",
+      "id": "st_218",
+      "end_t": 564,
+      "duration": 7
+    },
+    {
+      "t": 564,
+      "turn": 19,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_219",
+      "end_t": 567,
+      "duration": 3
+    },
+    {
+      "t": 567,
+      "turn": 19,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_220",
+      "end_t": 568,
+      "duration": 1
+    },
+    {
+      "t": 568,
+      "turn": 19,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_221",
+      "end_t": 569,
+      "duration": 1
+    },
+    {
+      "t": 569,
+      "turn": 19,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_222",
+      "end_t": 570,
+      "duration": 1
+    },
+    {
+      "t": 570,
+      "turn": 19,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_223",
+      "end_t": 571,
+      "duration": 1
+    },
+    {
+      "t": 571,
+      "turn": 19,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_224",
+      "end_t": 572,
+      "duration": 1
+    },
+    {
+      "t": 572,
+      "turn": 19,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_225",
+      "end_t": 573,
+      "duration": 1
+    },
+    {
+      "t": 573,
+      "turn": 19,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_226",
+      "end_t": 574,
+      "duration": 1
+    },
+    {
+      "t": 574,
+      "turn": 19,
+      "phase": "execute",
+      "unit": "Squad",
+      "title": "Execute Turn 19",
+      "banner": "Plan locked in. Watch the turn play out.",
+      "id": "st_227",
+      "end_t": 581,
+      "duration": 7
+    },
+    {
+      "t": 581,
+      "turn": 20,
+      "phase": "plan",
+      "unit": "Sniper",
+      "title": "Plan Sniper",
+      "banner": "Sniper: tap an action below. It goes on the end of its lane; you have 6 seconds.",
+      "id": "st_228",
+      "end_t": 583,
+      "duration": 2
+    },
+    {
+      "t": 583,
+      "turn": 20,
+      "phase": "target",
+      "unit": "Sniper",
+      "title": "Sniper: Target Egret",
+      "banner": "Tap an enemy to target with Egret.",
+      "id": "st_229",
+      "end_t": 585,
+      "duration": 2
+    },
+    {
+      "t": 585,
+      "turn": 20,
+      "phase": "action_set",
+      "unit": "Sniper",
+      "title": "Sniper: Egret set",
+      "banner": "Egret set. Add more, pick another character, or Submit Turn.",
+      "id": "st_230",
+      "end_t": 586,
+      "duration": 1
+    },
+    {
+      "t": 586,
+      "turn": 20,
+      "phase": "execute",
+      "unit": "Squad",
+      "title": "Execute Turn 20",
+      "banner": "Plan locked in. Watch the turn play out.",
+      "id": "st_231",
+      "end_t": 588,
+      "duration": 2
+    },
+    {
+      "t": 588,
+      "turn": 20,
+      "phase": "victory",
+      "unit": "Squad",
+      "title": "VICTORY (Turn 20)",
+      "banner": "Match ended after 20 turns — Victory!",
+      "id": "st_232",
+      "end_t": 597.47,
+      "duration": 9.47
+    }
+  ],
+  "shapes": [
+    {
+      "id": "sh_mwyhc6q1_64xxy",
+      "stateId": "st_002",
+      "turn": 0,
+      "t": 8,
+      "type": "highlight",
+      "color": "#ef4444",
+      "width": 3,
+      "points": [
+        [
+          0.35665903098177587,
+          0.14192586984968322
+        ],
+        [
+          0.36794279781732014,
+          0.1416204871427217
+        ],
+        [
+          0.39523803915224404,
+          0.1416204871427217
+        ],
+        [
+          0.4425718026008841,
+          0.14465514450229938
+        ],
+        [
+          0.5045934946613345,
+          0.15805815470854004
+        ],
+        [
+          0.560056497392822,
+          0.17595589810358056
+        ],
+        [
+          0.6304974151091367,
+          0.201702684399079
+        ],
+        [
+          0.6522434168548229,
+          0.20962332155349525
+        ],
+        [
+          0.6652695244417284,
+          0.2147860217508756
+        ],
+        [
+          0.6723490310500677,
+          0.21762026850551547
+        ],
+        [
+          0.6765049563698441,
+          0.21903263533446243
+        ],
+        [
+          0.6787976690623554,
+          0.21998214080104866
+        ],
+        [
+          0.6797829628841437,
+          0.2179161176133674
+        ],
+        [
+          0.6778312016293316,
+          0.21497689875670387
+        ],
+        [
+          0.6762230681125826,
+          0.21334983117533654
+        ],
+        [
+          0.6744430976552471,
+          0.21145077923743671
+        ],
+        [
+          0.6728054325482791,
+          0.20971398300567276
+        ],
+        [
+          0.6701422368278495,
+          0.20670796744815118
+        ],
+        [
+          0.6668320224229674,
+          0.20207488430926224
+        ],
+        [
+          0.6631432499459664,
+          0.19644932274952115
+        ],
+        [
+          0.6597041578356445,
+          0.19093353084490405
+        ],
+        [
+          0.6566355487532408,
+          0.1856324396927073
+        ],
+        [
+          0.6534139291190154,
+          0.17965378642572946
+        ],
+        [
+          0.6507319070098213,
+          0.17434314117205946
+        ],
+        [
+          0.6487264351752986,
+          0.17023971609638933
+        ],
+        [
+          0.646678050248739,
+          0.16698558093365468
+        ],
+        [
+          0.645000102206988,
+          0.16540144530182596
+        ],
+        [
+          0.6404764163027667,
+          0.16454256028268988
+        ],
+        [
+          0.6374400151109456,
+          0.16454256028268988
+        ],
+        [
+          0.6334344701857371,
+          0.16454256028268988
+        ],
+        [
+          0.6282503379521356,
+          0.16454256028268988
+        ],
+        [
+          0.6183921394197449,
+          0.16684243343046534
+        ],
+        [
+          0.6064023137908651,
+          0.17036375539663218
+        ],
+        [
+          0.5918110319223571,
+          0.17283535634256203
+        ],
+        [
+          0.5753485085254932,
+          0.17505887868800618
+        ],
+        [
+          0.5592618669003846,
+          0.1767574995186045
+        ],
+        [
+          0.5498090355868582,
+          0.17844185070408397
+        ],
+        [
+          0.5362460067752851,
+          0.18143355561175936
+        ],
+        [
+          0.5220842711151331,
+          0.18449681376866575
+        ],
+        [
+          0.5094366754572367,
+          0.18729768267524027
+        ],
+        [
+          0.4971703603149323,
+          0.1905661284878211
+        ],
+        [
+          0.4857818716918851,
+          0.19459800031426022
+        ],
+        [
+          0.47626467074030343,
+          0.19855831889146836
+        ],
+        [
+          0.46839851639750774,
+          0.20132576894525017
+        ],
+        [
+          0.46197138107434815,
+          0.20236117931564093
+        ],
+        [
+          0.4573483259833512,
+          0.2023945571637063
+        ],
+        [
+          0.4534931153096009,
+          0.2023945571637063
+        ],
+        [
+          0.44779351839735015,
+          0.2011635132391143
+        ],
+        [
+          0.4452350213928685,
+          0.19979411936443328
+        ],
+        [
+          0.4430416317440231,
+          0.19754677327239703
+        ],
+        [
+          0.4411328066528028,
+          0.19584811143707137
+        ],
+        [
+          0.43923205660578296,
+          0.19415900370321892
+        ],
+        [
+          0.43773129810534545,
+          0.19256059842627138
+        ],
+        [
+          0.43437274879303467,
+          0.1906806136865907
+        ],
+        [
+          0.4310840140057258,
+          0.18826625534004565
+        ],
+        [
+          0.4286302157171922,
+          0.18645310830595038
+        ],
+        [
+          0.4252582387599538,
+          0.18470675797271316
+        ],
+        [
+          0.4218352505949231,
+          0.18370952300348803
+        ],
+        [
+          0.4180203228559558,
+          0.1835091329009139
+        ],
+        [
+          0.4136093645687733,
+          0.1835091329009139
+        ],
+        [
+          0.40947226563776146,
+          0.18393857541048192
+        ],
+        [
+          0.40550428120386267,
+          0.18539383318424013
+        ],
+        [
+          0.40210814832868735,
+          0.1869302803181573
+        ],
+        [
+          0.39909057352563077,
+          0.18792271773428215
+        ],
+        [
+          0.3964649382965108,
+          0.1886336576971286
+        ],
+        [
+          0.39356546678277504,
+          0.18886271010412248
+        ]
+      ]
+    },
+    {
+      "id": "sh_mwyhf7kj_wtx69",
+      "stateId": "st_003",
+      "turn": 1,
+      "t": 28,
+      "type": "highlight",
+      "color": "#ef4444",
+      "width": 3,
+      "points": [
+        [
+          0.6629311300705971,
+          0.6174542075606813
+        ],
+        [
+          0.6665044524870859,
+          0.6174542075606813
+        ],
+        [
+          0.6711543397963834,
+          0.6174542075606813
+        ],
+        [
+          0.6816004938327889,
+          0.6174542075606813
+        ],
+        [
+          0.6969300654567697,
+          0.6174542075606813
+        ],
+        [
+          0.7104689614219608,
+          0.6174542075606813
+        ],
+        [
+          0.7210197680312046,
+          0.6174542075606813
+        ],
+        [
+          0.7307866954925749,
+          0.6174542075606813
+        ],
+        [
+          0.7389803736281423,
+          0.6179456902227344
+        ],
+        [
+          0.7464491896531644,
+          0.6194535160569592
+        ],
+        [
+          0.7520521167505579,
+          0.6214766072951018
+        ],
+        [
+          0.7557757734185049,
+          0.6230463502676297
+        ],
+        [
+          0.7583342704229865,
+          0.6242249081412098
+        ],
+        [
+          0.7599101960491531,
+          0.6255036815684407
+        ]
+      ]
+    },
+    {
+      "id": "sh_mwyho5yp_0mere",
+      "stateId": "st_011",
+      "turn": 1,
+      "t": 59.54,
+      "type": "highlight",
+      "color": "#ef4444",
+      "width": 3,
+      "points": [
+        [
+          0.6996435800665005,
+          0.8173844897695606
+        ],
+        [
+          0.7023708027015315,
+          0.8189617424834907
+        ],
+        [
+          0.7098395793230163,
+          0.8271318993573868
+        ],
+        [
+          0.7209331411837526,
+          0.8452444140108656
+        ],
+        [
+          0.7323158357756937,
+          0.8645176319216699
+        ],
+        [
+          0.7409114073831337,
+          0.8797679111316483
+        ],
+        [
+          0.7470838855977022,
+          0.8914293159740091
+        ],
+        [
+          0.751850376639515,
+          0.8998652420624483
+        ],
+        [
+          0.754792092228371,
+          0.9039326533195184
+        ],
+        [
+          0.7575791295185237,
+          0.9061390708616878
+        ],
+        [
+          0.7597778751075143,
+          0.9079999122733137
+        ],
+        [
+          0.7619118357691809,
+          0.9086910645344005
+        ],
+        [
+          0.7654567538758054,
+          0.9086910645344005
+        ],
+        [
+          0.7678849032352273,
+          0.9089481524622794
+        ],
+        [
+          0.770532430126328,
+          0.9097012921562138
+        ],
+        [
+          0.773294530361122,
+          0.9101531759725744
+        ],
+        [
+          0.7752639578740295,
+          0.9107911743907526
+        ],
+        [
+          0.7776970775056534,
+          0.9113760189660222
+        ]
+      ]
+    }
+  ],
+  "comments": [
+    {
+      "id": "cmt_mwyhcf0n_xfdzu",
+      "stateId": "st_002",
+      "turn": 0,
+      "t": 8,
+      "tag": "UX Nit",
+      "text": "wrong mental model ,\n\nin the manga its all range based . \n\nshould be 'choose your squadshort descroptor, fortnite style character on a platform, vertical, carousel for the type of character being viewed at the modment not rectangle .",
+      "createdAt": "2026-11-27T04:27:07.655Z"
+    },
+    {
+      "id": "cmt_mwyho89j_591r1",
+      "stateId": "st_011",
+      "turn": 1,
+      "t": 59.54,
+      "tag": "UX Nit",
+      "text": "vertical, each character in ur squad needs ot be icon with health status on upper left, or lower left,",
+      "createdAt": "2026-11-27T04:36:18.775Z"
+    },
+    {
+      "id": "cmt_mwyhqofk_c1ywv",
+      "stateId": "st_011",
+      "turn": 1,
+      "t": 59.54,
+      "tag": "UX Nit",
+      "text": "each action type card shoudl be compact, card, vertical, with mana(tion) cost . each card once placed in the 'planned sequence of actions' timeline should be draggable / scribbabble. . every ui element named.",
+      "createdAt": "2026-11-27T04:38:13.040Z"
+    },
+    {
+      "id": "cmt_mwyhsnru_9m8zq",
+      "stateId": "st_097",
+      "turn": 5,
+      "t": 267.1,
+      "tag": "UX Nit",
+      "text": "instead of selecting each sniper/actor in your squad at the top as sowin here, it shoudl be a single player card and u toggle /carousel between each. kind of like in gra v.",
+      "createdAt": "2026-11-27T04:39:45.498Z"
+    },
+    {
+      "id": "cmt_mwyhznad_1ga4c",
+      "stateId": "st_115",
+      "turn": 5,
+      "t": 303.93,
+      "tag": "UX Nit",
+      "text": "tapping should add to the next right after by defualt. so tapping move",
+      "createdAt": "2026-11-27T04:45:11.461Z"
+    }
+  ]
+}

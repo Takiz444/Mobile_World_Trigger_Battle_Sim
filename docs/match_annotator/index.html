@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trion Tactics — Match Annotator</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%230284c7'/><path d='M3 8h10M8 3v10' stroke='white' stroke-width='2'/></svg>" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-title">Trion Tactics · Match Annotator</span>
+        <span class="brand-meta" id="matchMeta">Loading…</span>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:6px;">
+        <div class="tool-group" id="toolGroup">
+          <button class="tool-btn active" data-tool="select" title="Select / Move / Edit (V)">Select <kbd>V</kbd></button>
+          <button class="tool-btn" data-tool="rect" title="Draw Rectangle (R)">Rect <kbd>R</kbd></button>
+          <button class="tool-btn" data-tool="arrow" title="Draw Arrow (A)">Arrow <kbd>A</kbd></button>
+          <button class="tool-btn" data-tool="pen" title="Freehand Pen (P)">Pen <kbd>P</kbd></button>
+          <button class="tool-btn" data-tool="highlight" title="Highlighter Marker (H)">Highlight <kbd>H</kbd></button>
+          <button class="tool-btn" data-tool="text" title="Text Callout (T)">Text <kbd>T</kbd></button>
+          <button class="tool-btn" data-tool="pin" title="Comment Pin (C)">Pin <kbd>C</kbd></button>
+          <button class="tool-btn" data-tool="erase" title="Eraser — click shape to delete (E)">Erase <kbd>E</kbd></button>
+        </div>
+
+        <div class="tool-group">
+          <div class="swatches" id="swatchGroup">
+            <button class="swatch active" data-color="#ef4444" style="background:#ef4444" title="Red"></button>
+            <button class="swatch" data-color="#f59e0b" style="background:#f59e0b" title="Amber"></button>
+            <button class="swatch" data-color="#10b981" style="background:#10b981" title="Emerald"></button>
+            <button class="swatch" data-color="#38bdf8" style="background:#38bdf8" title="Sky"></button>
+            <button class="swatch" data-color="#ec4899" style="background:#ec4899" title="Magenta"></button>
+            <button class="swatch" data-color="#f8fafc" style="background:#f8fafc" title="White"></button>
+          </div>
+          <label class="size-wrap" title="Stroke Width">
+            <span id="strokeVal">3px</span>
+            <input type="range" id="strokeRange" min="1" max="16" value="3" />
+          </label>
+        </div>
+
+        <div class="tool-group">
+          <button id="btnUndo" title="Undo (Cmd/Ctrl+Z)">Undo</button>
+          <button id="btnRedo" title="Redo (Cmd/Ctrl+Shift+Z)">Redo</button>
+          <button id="btnClearState" class="danger" title="Clear drawings in current state">Clear</button>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+        <span class="save-badge" id="saveBadge">Saved</span>
+        <button id="btnSnapPng" title="Download current frame with annotations as PNG">PNG</button>
+        <button id="btnExportMd" title="Export full review report as Markdown">Export MD</button>
+        <button id="btnExportJson" class="primary" title="Export project states & annotations as JSON">Export JSON</button>
+        <button id="btnImportJson" title="Import saved JSON">Import</button>
+        <input type="file" id="importFile" accept=".json,application/json" style="display:none" />
+      </div>
+    </header>
+
+    <!-- 3-PANE WORKSPACE -->
+    <main class="workspace">
+      <!-- LEFT: SEPARATED STATES / ACTIONS -->
+      <aside class="sidebar-left">
+        <div class="panel-head">
+          <div class="panel-head-row">
+            <span class="panel-title">States &amp; Actions (<span id="stateCount">0</span>)</span>
+            <button id="btnCollapseAll" class="icon-btn" title="Collapse or expand all turns">Toggle Turns</button>
+          </div>
+          <input type="text" id="stateSearch" class="search-input" placeholder="Filter by action, unit, error, comment…" />
+          <div class="filter-row" id="phaseFilters">
+            <button class="chip active" data-phase="all">All</button>
+            <button class="chip" data-phase="plan">Plan</button>
+            <button class="chip" data-phase="target">Target</button>
+            <button class="chip" data-phase="action_set">Action</button>
+            <button class="chip" data-phase="error">Error</button>
+            <button class="chip" data-phase="execute">Exec</button>
+            <button class="chip" data-phase="annotated">Annotated</button>
+          </div>
+          <div class="turn-strip" id="turnStrip"></div>
+        </div>
+
+        <div class="state-list" id="stateList"></div>
+
+        <div class="sidebar-foot">
+          <button id="btnAddState" class="primary" title="Create a new separated state at the current video timestamp">+ Split / Add State Here</button>
+        </div>
+      </aside>
+
+      <!-- CENTER: VIDEO + DRAWING CANVAS + TIMELINE -->
+      <section class="stage-col">
+        <div class="active-state-bar">
+          <div class="active-state-info">
+            <span class="badge" id="activeBadge">STATE</span>
+            <span class="badge badge-unit" id="activeUnit">Squad</span>
+            <span class="active-state-title" id="activeTitle">—</span>
+            <span class="active-state-ocr" id="activeOcr"></span>
+          </div>
+          <div class="active-state-nav">
+            <select id="overlayScope" title="Which annotations are visible on the canvas">
+              <option value="state">Layer: Current State</option>
+              <option value="turn">Layer: Entire Turn</option>
+              <option value="time">Layer: Timestamp (±1.5s)</option>
+            </select>
+            <button id="btnPrevState" title="Previous State ([)">◀ Prev</button>
+            <button id="btnNextState" title="Next State (])">Next ▶</button>
+          </div>
+        </div>
+
+        <div class="viewport-wrap" id="viewportWrap">
+          <div class="media-stage" id="mediaStage">
+            <video id="video" src="match.mp4" preload="auto" playsinline></video>
+            <canvas id="annotCanvas"></canvas>
+            <div class="inline-text-editor" id="inlineEditor">
+              <input type="text" id="inlineInput" placeholder="Enter label or pin comment…" />
+              <div class="row">
+                <button id="inlineCancel">Cancel</button>
+                <button id="inlineOk" class="primary">Apply</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="zoom-hud">
+            <button id="btnZoomOut" title="Zoom Out (-)">−</button>
+            <span id="zoomLabel">100%</span>
+            <button id="btnZoomIn" title="Zoom In (+)">+</button>
+            <button id="btnZoomFit" title="Reset Zoom (0)">Fit</button>
+          </div>
+        </div>
+
+        <div class="transport-dock">
+          <div style="position:relative;">
+            <div class="tl-hover-tip" id="tlHoverTip"></div>
+            <div class="timeline-track" id="timelineTrack">
+              <div class="timeline-segments" id="timelineSegments"></div>
+              <div class="tl-playhead" id="tlPlayhead"></div>
+            </div>
+          </div>
+
+          <div class="transport-controls">
+            <div class="transport-left">
+              <button id="btnPlay" class="primary" title="Play / Pause (Space)">▶ Play</button>
+              <button id="btnStepBack" title="Step back 1 frame (,)">−1f</button>
+              <button id="btnStepFwd" title="Step forward 1 frame (.)">+1f</button>
+              <button id="btnBack1s" title="Back 1 second (Left Arrow)">−1s</button>
+              <button id="btnFwd1s" title="Forward 1 second (Right Arrow)">+1s</button>
+              <span class="timecode" id="timecode">00:00.0 / 00:00.0</span>
+            </div>
+
+            <div class="transport-right">
+              <button id="btnLoopState" title="Loop playback inside the selected state (L)">Loop State</button>
+              <select id="speedSelect" title="Playback Speed">
+                <option value="0.25">0.25×</option>
+                <option value="0.5">0.5×</option>
+                <option value="1" selected>1.0×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2.0×</option>
+              </select>
+              <button id="btnMute" title="Mute / Unmute (M)">Audio On</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: COMMENTS, LAYERS & STATE INSPECTOR -->
+      <aside class="sidebar-right">
+        <div class="tab-bar">
+          <button class="tab-btn active" data-tab="comments">Comments (<span id="cmtCount">0</span>)</button>
+          <button class="tab-btn" data-tab="layers">Drawings (<span id="layerCount">0</span>)</button>
+          <button class="tab-btn" data-tab="inspector">State Info</button>
+        </div>
+
+        <!-- TAB 1: COMMENTS -->
+        <div class="right-pane active" id="pane-comments">
+          <div class="card">
+            <div class="card-label">
+              <span>Add Comment on Active State</span>
+              <span id="commentTimeBadge" style="font-family:var(--mono);color:var(--accent)">@ 00:00.0</span>
+            </div>
+            <div class="tag-row" id="commentTagRow">
+              <button class="tag-pill active" data-tag="UX Nit">UX Nit</button>
+              <button class="tag-pill" data-tag="Bug">Bug</button>
+              <button class="tag-pill" data-tag="AI Bot">AI Bot</button>
+              <button class="tag-pill" data-tag="Balance">Balance</button>
+              <button class="tag-pill" data-tag="Visual">Visual</button>
+              <button class="tag-pill" data-tag="Note">Note</button>
+            </div>
+            <textarea id="commentInput" rows="3" placeholder="Write feedback, bug note, or observation… (Cmd+Enter to add)"></textarea>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <label style="font-size:11px;color:var(--text-1);display:flex;align-items:center;gap:4px;">
+                <input type="checkbox" id="chkAllComments" /> Show all match comments
+              </label>
+              <button id="btnAddComment" class="primary">Add Comment</button>
+            </div>
+          </div>
+
+          <div id="commentList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+
+        <!-- TAB 2: DRAWINGS / LAYERS -->
+        <div class="right-pane" id="pane-layers">
+          <div class="card-label">
+            <span>Shapes on Active State</span>
+            <button id="btnDeleteSelectedShape" class="danger icon-btn" disabled>Delete Selected</button>
+          </div>
+          <div id="layerList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+
+        <!-- TAB 3: STATE INSPECTOR -->
+        <div class="right-pane" id="pane-inspector">
+          <div class="card">
+            <div class="card-label">
+              <span>Edit Separated State</span>
+              <span id="inspStateId" style="font-family:var(--mono)"></span>
+            </div>
+            <div class="field">
+              <label>Title</label>
+              <input type="text" id="inspTitle" />
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label>Phase</label>
+                <select id="inspPhase">
+                  <option value="welcome">Welcome</option>
+                  <option value="hangar">Hangar</option>
+                  <option value="plan">Plan</option>
+                  <option value="target">Target</option>
+                  <option value="action_set">Action Set</option>
+                  <option value="error">Error / Warning</option>
+                  <option value="execute">Execute Turn</option>
+                  <option value="victory">Victory</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Unit</label>
+                <select id="inspUnit">
+                  <option value="Squad">Squad</option>
+                  <option value="Assassin">Assassin</option>
+                  <option value="Sniper">Sniper</option>
+                  <option value="Scout">Scout</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label>Start (s)</label>
+                <input type="number" id="inspStart" step="0.1" min="0" />
+              </div>
+              <div class="field">
+                <label>End (s)</label>
+                <input type="number" id="inspEnd" step="0.1" min="0" />
+              </div>
+            </div>
+            <div class="field">
+              <label>Detected Banner / Summary</label>
+              <textarea id="inspBanner" rows="2"></textarea>
+            </div>
+            <div style="display:flex;gap:5px;">
+              <button id="btnSetStartNow" style="flex:1;justify-content:center;">Set Start = Now</button>
+              <button id="btnDeleteState" class="danger">Delete State</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-label">
+              <span>Turn Combat Log (OCR)</span>
+              <span id="inspTurnLabel" style="font-family:var(--mono)"></span>
+            </div>
+            <div class="combat-log-box" id="inspCombatLog">—</div>
+          </div>
+
+          <div class="card">
+            <div class="card-label"><span>Keyboard Shortcuts</span></div>
+            <div style="font-family:var(--mono);font-size:11px;line-height:1.65;color:var(--text-1);">
+              Space: Play/Pause · ,/.: ±1 frame · ←/→: ±1s<br/>
+              [ / ]: Prev/Next State · L: Loop State<br/>
+              V Select · R Rect · A Arrow · P Pen<br/>
+              H Highlight · T Text · C Pin · E Erase<br/>
+              Del/Bksp: Delete selected · ⌘Z / ⇧⌘Z: Undo/Redo<br/>
+              + / - / 0: Zoom in / out / fit
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="match_states.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
