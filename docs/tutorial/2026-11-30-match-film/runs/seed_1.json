@@ -1,0 +1,146 @@
+{
+  "cards_played": {
+    "Asteroid": 3,
+    "Egret": 2,
+    "Hound": 3,
+    "Ibis": 2,
+    "Kogetsu": 1,
+    "Lead Bullet": 3,
+    "Look": 3,
+    "Scorpion": 1
+  },
+  "frames": 1507,
+  "movie": "/private/tmp/claude-501/-Users-r-Projects-Mobile-World-Trigger-Battle-Sim/dce59959-e544-4c27-a151-676c867d2fc4/scratchpad/film/seed_1.avi",
+  "place": "Shimokitazawa — Backstreets",
+  "result": "DEFEAT",
+  "seed": 1,
+  "turns": [
+    {
+      "hp": [
+        [
+          0,
+          "Assassin",
+          0,
+          true
+        ],
+        [
+          0,
+          "Sniper",
+          35,
+          false
+        ],
+        [
+          0,
+          "Scout",
+          40,
+          false
+        ],
+        [
+          1,
+          "Assassin",
+          20,
+          false
+        ],
+        [
+          1,
+          "Sniper",
+          39,
+          false
+        ],
+        [
+          1,
+          "Scout",
+          42,
+          false
+        ]
+      ],
+      "turn": 1
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Assassin",
+          0,
+          true
+        ],
+        [
+          0,
+          "Sniper",
+          0,
+          true
+        ],
+        [
+          0,
+          "Scout",
+          37,
+          false
+        ],
+        [
+          1,
+          "Assassin",
+          0,
+          true
+        ],
+        [
+          1,
+          "Sniper",
+          33,
+          false
+        ],
+        [
+          1,
+          "Scout",
+          39,
+          false
+        ]
+      ],
+      "turn": 2
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Assassin",
+          0,
+          true
+        ],
+        [
+          0,
+          "Sniper",
+          0,
+          true
+        ],
+        [
+          0,
+          "Scout",
+          0,
+          true
+        ],
+        [
+          1,
+          "Assassin",
+          0,
+          true
+        ],
+        [
+          1,
+          "Sniper",
+          17,
+          false
+        ],
+        [
+          1,
+          "Scout",
+          33,
+          false
+        ]
+      ],
+      "turn": 3
+    }
+  ],
+  "window": [
+    780,
+    1688
+  ]
+}

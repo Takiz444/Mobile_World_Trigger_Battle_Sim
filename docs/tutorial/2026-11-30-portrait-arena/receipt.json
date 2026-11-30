@@ -1,13 +1,13 @@
 {
   "agent1_act_s": 5.41,
-  "agent1_path_s": 2.91,
+  "agent1_path_s": 2.95,
   "agent2_act_s": 6.0,
-  "agent2_path_s": 3.53,
+  "agent2_path_s": 3.28,
   "agent3_act_s": 5.75,
-  "agent3_path_s": 2.96,
+  "agent3_path_s": 2.79,
   "drag_route_points_0": 22,
-  "drag_route_points_1": 22,
-  "drag_route_points_2": 22,
+  "drag_route_points_1": 21,
+  "drag_route_points_2": 21,
   "failures": 0,
   "hp_after_turn1": [
     [
@@ -17,7 +17,7 @@
     ],
     [
       "T0.Sniper",
-      35,
+      45,
       false
     ],
     [
@@ -27,7 +27,7 @@
     ],
     [
       "T1.Assassin",
-      38,
+      45,
       false
     ],
     [
@@ -37,7 +37,7 @@
     ],
     [
       "T1.Scout",
-      45,
+      41,
       false
     ]
   ],
@@ -45,12 +45,12 @@
     390.0,
     847.0
   ],
-  "open_share": 0.67,
-  "resolve_ms": 4575,
+  "open_share": 0.59,
+  "resolve_ms": 4617,
   "section": [
-    "shimokitazawa",
-    135,
-    120,
+    "ginza",
+    153,
+    207,
     30,
     30
   ],

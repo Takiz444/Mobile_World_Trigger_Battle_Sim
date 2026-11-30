@@ -1,0 +1,229 @@
+{
+  "cards_played": {
+    "Asteroid": 1,
+    "Egret": 3,
+    "Hound": 1,
+    "Ibis": 3,
+    "Kogetsu": 3,
+    "Lead Bullet": 1,
+    "Look": 4,
+    "Scorpion": 3,
+    "Shield": 5
+  },
+  "frames": 2395,
+  "movie": "/private/tmp/claude-501/-Users-r-Projects-Mobile-World-Trigger-Battle-Sim/dce59959-e544-4c27-a151-676c867d2fc4/scratchpad/film/seed_2.avi",
+  "place": "Nihonbashi — Nihonbashi Bridge",
+  "result": "VICTORY",
+  "seed": 2,
+  "turns": [
+    {
+      "hp": [
+        [
+          0,
+          "Assassin",
+          45,
+          false
+        ],
+        [
+          0,
+          "Sniper",
+          45,
+          false
+        ],
+        [
+          0,
+          "Scout",
+          15,
+          false
+        ],
+        [
+          1,
+          "Assassin",
+          45,
+          false
+        ],
+        [
+          1,
+          "Sniper",
+          33,
+          false
+        ],
+        [
+          1,
+          "Scout",
+          45,
+          false
+        ]
+      ],
+      "turn": 1
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Assassin",
+          45,
+          false
+        ],
+        [
+          0,
+          "Sniper",
+          35,
+          false
+        ],
+        [
+          0,
+          "Scout",
+          0,
+          true
+        ],
+        [
+          1,
+          "Assassin",
+          45,
+          false
+        ],
+        [
+          1,
+          "Sniper",
+          0,
+          true
+        ],
+        [
+          1,
+          "Scout",
+          45,
+          false
+        ]
+      ],
+      "turn": 2
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Assassin",
+          16,
+          false
+        ],
+        [
+          0,
+          "Sniper",
+          25,
+          false
+        ],
+        [
+          0,
+          "Scout",
+          0,
+          true
+        ],
+        [
+          1,
+          "Assassin",
+          0,
+          true
+        ],
+        [
+          1,
+          "Sniper",
+          0,
+          true
+        ],
+        [
+          1,
+          "Scout",
+          45,
+          false
+        ]
+      ],
+      "turn": 3
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Assassin",
+          16,
+          false
+        ],
+        [
+          0,
+          "Sniper",
+          25,
+          false
+        ],
+        [
+          0,
+          "Scout",
+          0,
+          true
+        ],
+        [
+          1,
+          "Assassin",
+          0,
+          true
+        ],
+        [
+          1,
+          "Sniper",
+          0,
+          true
+        ],
+        [
+          1,
+          "Scout",
+          45,
+          false
+        ]
+      ],
+      "turn": 4
+    },
+    {
+      "hp": [
+        [
+          0,
+          "Assassin",
+          1,
+          false
+        ],
+        [
+          0,
+          "Sniper",
+          15,
+          false
+        ],
+        [
+          0,
+          "Scout",
+          0,
+          true
+        ],
+        [
+          1,
+          "Assassin",
+          0,
+          true
+        ],
+        [
+          1,
+          "Sniper",
+          0,
+          true
+        ],
+        [
+          1,
+          "Scout",
+          0,
+          true
+        ]
+      ],
+      "turn": 5
+    }
+  ],
+  "window": [
+    780,
+    1688
+  ]
+}
