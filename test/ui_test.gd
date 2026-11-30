@@ -1,0 +1,141 @@
+extends Node
+## Headless test for the base (pre-battle) screens: switches every page and
+## tab, spends talents, equips / refuses / removes triggers on the Loadout
+## page, and saves, applies, and deletes squad presets. Never touches the
+## player's saves (SquadStore / PresetStore persist = false).
+##
+## Run:
+##   godot --headless --path . res://test/ui_test.tscn
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var root := get_tree().root
+	var process_frame := get_tree().process_frame
+	SquadStore.persist = false
+	PresetStore.persist = false
+	SquadStore.squad = []
+	var h := (load("res://ui/hangar/hangar.tscn") as PackedScene).instantiate() as HangarUI
+	root.add_child(h)
+	await process_frame
+	await process_frame
+	var ok := true
+	# Home tabs.
+	var home: HomePage = h._pages["home"]
+	for i in [1, 2, 0]:
+		home._tabs.select(i, true)
+		await process_frame
+	home._pick_ranked(false)
+	home._pick_ranked(true)
+	# Squad: talents.
+	h.go("squad", {"unit": 1})
+	await process_frame
+	var sq: SquadPage = h._pages["squad"]
+	var u: UnitData = h.units[1]
+	var before := Talents.get_points(u, "atk")
+	sq._on_talent("atk", -1)
+	if Talents.get_points(u, "atk") != before - 1:
+		ok = false
+		print("talent minus failed")
+	sq._on_talent("hp", 1)
+	sq._save_preset()
+	# Loadout: pick slot S3 of unit 0, equip Spider, then remove.
+	h.go("loadout", {"unit": 0, "slot": [true, 2]})
+	await process_frame
+	var lo: LoadoutPage = h._pages["loadout"]
+	lo._picked = TriggerLibrary.get_card("Spider")
+	lo._refresh_detail()
+	lo._on_equip()
+	if h.units[0].get_slot(true, 2) != TriggerLibrary.get_card("Spider"):
+		ok = false
+		print("equip failed")
+	# Kogetsu in a sub slot must be refused.
+	lo._slot_is_sub = true
+	lo._slot_index = 3
+	lo._picked = TriggerLibrary.get_card("Kogetsu")
+	lo._refresh_detail()
+	if not lo._equip.disabled:
+		ok = false
+		print("main-only not refused")
+	lo._on_equip()
+	if h.units[0].get_slot(true, 3) != null:
+		ok = false
+		print("kogetsu went into sub")
+	lo._slot_index = 2
+	lo._on_remove()
+	for f in range(5):
+		lo._filter_tabs.select(f, true)
+	lo._unit_tabs.select(2, true)
+	await process_frame
+	# Presets: save, apply standard, delete.
+	h.go("presets")
+	await process_frame
+	var pr: PresetsPage = h._pages["presets"]
+	pr._name_input.text = "Test squad"
+	pr._save()
+	var n := PresetStore.saved_count()
+	h.replace_squad(PresetStore.units_of(PresetStore.list()[0]))
+	if h.active_preset_name() != "Standard":
+		ok = false
+		print("standard not detected: ", h.active_preset_name())
+	PresetStore.delete(n)
+	pr.refresh()
+	# Character colors: most-held category wins, ties mix, utility alone is blue.
+	var c := TriggerLibrary.sample_cards()
+	var t := UnitData.new()
+	t.main_trigger_slots = [c["Asteroid"], c["Hound"], c["Kogetsu"], c["Egret"]] as Array[TriggerCard]
+	t.sub_trigger_slots = [c["Shield"]] as Array[TriggerCard]
+	if UiTheme.unit_categories(t) != ["shooter"] or UiTheme.unit_color(t) != UiTheme.CAT_SHOOTER:
+		ok = false
+		print("2 shooter + 1 attacker + 1 sniper should be shooter: ", UiTheme.unit_categories(t))
+	t.main_trigger_slots = [c["Kogetsu"], c["Scorpion"], c["Egret"], c["Ibis"]] as Array[TriggerCard]
+	if UiTheme.unit_categories(t) != ["attacker", "sniper"] 			or not UiTheme.unit_color(t).is_equal_approx(UiTheme.CAT_ATTACKER.lerp(UiTheme.CAT_SNIPER, 0.5)):
+		ok = false
+		print("a 2-2 tie should mix attacker and sniper: ", UiTheme.unit_categories(t))
+	t.main_trigger_slots = [c["Shield"], c["Bagworm"]] as Array[TriggerCard]
+	if UiTheme.unit_categories(t) != ["utility"]:
+		ok = false
+		print("utility only should be utility")
+	# Names: defaults, rename rules, legacy roster names migrate.
+	if h.units[0].unit_name != "Unit 1":
+		ok = false
+		print("default name should be Unit 1, got ", h.units[0].unit_name)
+	if SquadStore.check_unit_name(h.units, 0, "Unit 2") == "":
+		ok = false
+		print("duplicate names must be refused")
+	if SquadStore.check_unit_name(h.units, 0, "[b]x[/b]") == "":
+		ok = false
+		print("markup names must be refused")
+	if SquadStore.check_unit_name(h.units, 0, "Kage") != "":
+		ok = false
+		print("a plain new name should be fine")
+	var legacy := TriggerLibrary.sample_units()
+	legacy[1].unit_name = "Sniper"
+	legacy[2].unit_name = "Mira"
+	SquadStore.migrate_names(legacy)
+	if legacy[1].unit_name != "Unit 2" or legacy[2].unit_name != "Mira":
+		ok = false
+		print("legacy roster names should migrate, custom names stay")
+	h.go("squad", {"unit": 0})
+	await process_frame
+	sq._banner_name.text = "Kage"
+	sq._commit_name()
+	if h.units[0].unit_name != "Kage":
+		ok = false
+		print("rename did not apply")
+	sq._banner_name.text = "Unit 2"
+	sq._commit_name()
+	if h.units[0].unit_name != "Kage":
+		ok = false
+		print("duplicate rename should be reverted")
+	h.go("home")
+	await process_frame
+	h.status("hello", false)
+	for _i in 10:
+		await process_frame
+	h.queue_free()
+	print("UI TEST ", "PASS" if ok else "FAIL")
+	get_tree().quit(0 if ok else 1)

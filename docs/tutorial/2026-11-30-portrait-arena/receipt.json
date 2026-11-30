@@ -2,42 +2,42 @@
   "agent1_act_s": 5.41,
   "agent1_path_s": 2.95,
   "agent2_act_s": 6.0,
-  "agent2_path_s": 3.28,
+  "agent2_path_s": 3.55,
   "agent3_act_s": 5.75,
-  "agent3_path_s": 2.79,
+  "agent3_path_s": 2.94,
   "drag_route_points_0": 22,
-  "drag_route_points_1": 21,
-  "drag_route_points_2": 21,
+  "drag_route_points_1": 22,
+  "drag_route_points_2": 22,
   "failures": 0,
   "hp_after_turn1": [
     [
-      "T0.Assassin",
-      43,
+      "T0.Unit 1",
+      129,
       false
     ],
     [
-      "T0.Sniper",
-      45,
+      "T0.Unit 2",
+      135,
       false
     ],
     [
-      "T0.Scout",
-      41,
+      "T0.Unit 3",
+      132,
       false
     ],
     [
-      "T1.Assassin",
-      45,
+      "T1.Unit 1",
+      135,
       false
     ],
     [
-      "T1.Sniper",
-      45,
+      "T1.Unit 2",
+      135,
       false
     ],
     [
-      "T1.Scout",
-      41,
+      "T1.Unit 3",
+      135,
       false
     ]
   ],
@@ -45,12 +45,12 @@
     390.0,
     847.0
   ],
-  "open_share": 0.59,
-  "resolve_ms": 4617,
+  "open_share": 0.56,
+  "resolve_ms": 4616,
   "section": [
-    "ginza",
-    153,
-    207,
+    "akihabara",
+    84,
+    120,
     30,
     30
   ],

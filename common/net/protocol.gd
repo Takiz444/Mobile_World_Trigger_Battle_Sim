@@ -32,11 +32,16 @@ extends RefCounted
 ##     plan routes on it, so they must update.
 ## 12: battle zones follow the streets: "map" is ["asakusa", zone index];
 ##     district data rebuilt (grid-aligned, lower buildings, zones).
-## 13: faster fights: Trion 40 (+5 per HP talent) and triggers spend Trion
-##     when they go off (TriggerCard.trion_use_cost). Older clients would
-##     predict different Trion, so they must update.
-const VERSION := 13
-const MIN_SUPPORTED := 13
+## 13: attacks never miss and hit x3 harder; attacks with no target unit
+##     auto-target; Ibis can aim at a building ("to") and brings buildings
+##     down (views and state snapshots carry "destroyed"); jumps fly at
+##     their apex. Rules differ, so older clients must update.
+## 14: one Trion pool: triggers spend Trion when they go off
+##     (TriggerCard.trion_use_cost) and standard Trion is rebalanced for
+##     the x3 hits (see TriggerLibrary.STANDARD_TRION_HP). Older clients
+##     would predict different Trion, so they must update.
+const VERSION := 14
+const MIN_SUPPORTED := 14
 
 
 static func is_supported(client_version: int, min_supported: int = MIN_SUPPORTED) -> bool:

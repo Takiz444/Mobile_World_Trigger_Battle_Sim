@@ -49,6 +49,7 @@ var _enemy_states: Array[UnitState] = []
 var _plan: TurnPlan
 var _team := 0
 var _turn := 1
+var _shown_destroyed: Array = []   # buildings shown as brought down (Ibis)
 var _salt_base := 0
 var _phase := Phase.PLAN
 var _active := 0
@@ -124,6 +125,8 @@ func _start_match() -> void:
 	Visibility.apply_view(_ms, Visibility.encode_view(_truth, _team, _salt(0), true), OFFBOARD)
 	_board.set_city(_ms)
 	_board.set_wires(_ms.wires)
+	_shown_destroyed = []
+	_board.set_destroyed(_ms)   # a rematch starts with every building up
 	_units_view.setup(_ms.all_units(), _board.hex_size)
 	_units_view.set_map_bounds(_ms.bounds())
 	_units_view.refresh()
@@ -193,7 +196,10 @@ func _set_active(i: int, snap := false) -> void:
 	_units_view.set_focus_unit(u)
 	_units_view.set_selected(u)
 	_camera.focus_on(_board.world_at(u.pos, u.level), CAMERA_SIZE, 0.0 if snap else 0.45)
-	_hud.set_hint("Drag %s to draw a path · tap or drag cards" % u.unit_data.unit_name)
+	if _anything_fits():
+		_hud.set_hint("Drag %s to draw a path · tap or drag cards" % u.unit_data.unit_name)
+	else:
+		_hud.set_hint("%s is out of Trion for triggers · draw a path or LOCK" % u.unit_data.unit_name)
 	_refresh()
 
 
@@ -212,18 +218,27 @@ func _advance() -> void:
 	_set_active(nxt)
 
 
-## Locks the character once no card in its hand fits the time it has left.
-func _check_full() -> void:
+## Whether any card in the planned character's hand still fits the time it
+## has left and can be paid for (Shield and moves don't count).
+func _anything_fits() -> bool:
 	var left := TurnPlan.TURN_SECONDS - _plan.act_used(_active)
-	var fits := false
 	var data := _squad[_active]
 	for c in _decks[_active]["hand"]:
 		var card: TriggerCard = c
 		if card == null or TurnPlan.is_move_card(card) or card.card_type == TriggerCard.CardType.SHIELD:
 			continue
 		if card.action_time / data.tempo <= left + TurnPlan.TIME_EPSILON and _plan.can_afford(_player_states[_active], _active, card):
-			fits = true
-	if fits or left > TurnPlan.TURN_SECONDS - 0.01:
+			return true
+	return false
+
+
+## Locks the character once no card in its hand fits the time it has left
+## (or it can pay for nothing and has drawn its path). A character with
+## nothing planned at all waits for the player.
+func _check_full() -> void:
+	if _anything_fits():
+		return
+	if _plan.act_used(_active) < 0.01 and _plan.lane(_active, TurnPlan.MOVE_LANE).is_empty():
 		return
 	_advance_serial += 1
 	var serial := _advance_serial
@@ -339,6 +354,7 @@ func _end_path() -> void:
 	_drawing = false
 	_hud.set_hand_floating(false)
 	_refresh()
+	_check_full()   # nothing to pay for: the path was all it could do
 
 
 ## Our character drawn at screen point `screen` (feet to head), or -1.
@@ -465,7 +481,7 @@ func _play_card(slot: int, screen: Vector2) -> bool:
 	# Where the character will be when this action starts (attacks aim from there).
 	var where: Dictionary = TurnPlan.position_at(_plan.move_schedule(_ms, u, _active), u, start, data)
 	if not _plan.can_afford(u, _active, card):
-		return _refuse(slot, "Not enough Trion", "%s uses %d, %d left after this plan" % [card.card_name, card.trion_use_cost, u.trion_hp - _plan.trion_spend(_active)])
+		return _refuse(slot, "Not enough Trion", "%s needs Trion to spend; this plan leaves %d" % [card.card_name, u.trion_hp - _plan.planned_spend(u, _active)])
 	if card.jump:
 		if screen == Vector2.INF:
 			return _refuse(slot, "Drag Jump onto the map", "Drop it where to land (street or roof)")
@@ -595,7 +611,7 @@ func _refresh(finger := Vector2.INF, preview: Dictionary = {}) -> void:
 	for c in deck["hand"]:
 		afford.append(c == null or _plan.can_afford(u, _active, c))
 	_hud.set_hand(deck["hand"], queue[0] if not queue.is_empty() else null, data.tempo, afford)
-	_hud.set_trion(u.trion_hp, data.base_trion_hp, _plan.trion_spend(_active))
+	_hud.set_trion(u.trion_hp, data.base_trion_hp, _plan.planned_spend(u, _active))
 	# Lanes: consecutive Moves read as one "Path" block.
 	var move_blocks: Array = []
 	var sched := _plan.move_schedule(_ms, u, _active)
@@ -726,6 +742,7 @@ func _resolve() -> void:
 	Visibility.apply_view(_ms, Visibility.encode_view(_truth, _team, _salt(0), true), OFFBOARD)
 	_units_view.refresh()
 	_board.set_wires(_ms.wires)
+	_sync_destroyed()
 	_begin_turn()
 
 
@@ -757,6 +774,7 @@ func _replay(frames: Array) -> void:
 			before[u] = { "fog": u.fog, "pos": u.pos }
 		Visibility.apply_view(_ms, frame.get("view", {}), OFFBOARD)
 		_board.set_wires(_ms.wires)
+		_sync_destroyed()
 		var events: Array = frame.get("events", [])
 		_add_feed(events)
 		_units_view.update_labels()
@@ -776,6 +794,14 @@ func _replay(frames: Array) -> void:
 		if dt > 0.0:
 			await get_tree().create_timer(dt).timeout
 	await get_tree().create_timer(0.35).timeout
+
+
+## Brings down on the board the buildings Ibis destroyed (only on change).
+func _sync_destroyed() -> void:
+	var now := _ms.destroyed_list()
+	if now != _shown_destroyed:
+		_shown_destroyed = now
+		_board.set_destroyed(_ms)
 
 
 ## Keeps our standing characters and every rival in sight in frame.

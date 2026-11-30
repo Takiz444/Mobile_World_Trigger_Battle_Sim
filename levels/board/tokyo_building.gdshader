@@ -182,16 +182,15 @@ void fragment() {
 	if (focus.w > 0.0 && distance(INV_VIEW_MATRIX[3].xyz, cut_camera) < 0.5) {
 		// Cutaway: VERTEX is the fragment in view space (the camera looks
 		// down -z); cut what is nearer the camera than the character and
-		// within `focus.w` of it on screen, with a dithered rim.
+		// within `focus.w` of it on screen: a hard cut with a solid dark rim
+		// band (a dithered rim read as noise at the 1/3 pixel scale, UX-308).
 		vec3 fv = (VIEW_MATRIX * vec4(focus.xyz, 1.0)).xyz;
 		float d = length(VERTEX.xy - fv.xy);
 		if (VERTEX.z > fv.z + 0.4 && d < focus.w) {
-			float edge = smoothstep(focus.w * 0.7, focus.w, d);
-			vec2 px = floor(FRAGCOORD.xy);
-			float dither = fract(dot(px, vec2(0.5, 0.25)) + 0.125 * mod(px.y, 2.0));
-			if (dither >= edge) {
+			if (d < focus.w * 0.9) {
 				discard;
 			}
+			col *= 0.4;
 		}
 	}
 	// Outside the zone: plain grey boxes, no windows or lights.

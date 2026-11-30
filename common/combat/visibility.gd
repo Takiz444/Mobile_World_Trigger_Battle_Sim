@@ -239,7 +239,8 @@ static func encode_view(ms: MatchState, team: int, salt: int, fog_wires: bool = 
 		if fog_wires and owner != team and not team_sees_point(ms, team, w["pos"]):
 			continue
 		wires.append([snappedf((w["pos"] as Vector2).x, 0.001), snappedf((w["pos"] as Vector2).y, 0.001), owner])
-	return { "units": units, "wires": wires }
+	# Collapsed buildings are public: everyone sees a building come down.
+	return { "units": units, "wires": wires, "destroyed": ms.destroyed_list() }
 
 
 ## The client side of encode_view: writes a received view into the client's
@@ -273,6 +274,9 @@ static func apply_view(ms: MatchState, view: Dictionary, offboard: Vector2) -> v
 	for w in view.get("wires", []):
 		if w is Array and w.size() >= 3:
 			ms.wires.append({ "pos": Vector2(float(w[0]), float(w[1])), "team": int(w[2]) })
+	# Buildings Ibis brought down (the board redraws them: CityBoard.set_destroyed).
+	if view.has("destroyed"):
+		ms.set_destroyed(view["destroyed"])
 
 
 ## Whether `team` may see a combat event: anything its own units do or

@@ -5,9 +5,10 @@ extends RefCounted
 
 ## Standard unit stats. Every unit uses these; the server rejects squads that
 ## claim anything else (loadouts are the only customization).
-## Low on purpose: hits (8-13) and trigger use (TriggerCard.trion_use_cost)
-## drain the same pool, so a character bails out in a few turns.
-const STANDARD_TRION_HP := 40
+## Hits ((8-13) x TurnEngine.DAMAGE_SCALE 3) and trigger use
+## (TriggerCard.trion_use_cost) drain the same pool, so a character bails out
+## in a few turns: 3-4 standard hits.
+const STANDARD_TRION_HP := 120
 const STANDARD_RATING := 5
 const STANDARD_TRION_CAPACITY := 100
 ## One old hex spacing in metres (ranges below are written in hexes for
@@ -72,7 +73,7 @@ static func sample_cards() -> Dictionary:
 			"Lead Bullet": _traits(make_card("Lead Bullet", 1.2, 10, ranged, true, 0), { "attack_range": 5 * HEX, "piercing": true, "effect": "weight" }),
 			# Sniper rifles.
 			"Egret": _traits(make_card("Egret", 1.8, 20, ranged, false, 5), { "attack_range": 10 * HEX, "accuracy_bonus": 0.05 }),
-			"Ibis": _traits(make_card("Ibis", 2.4, 25, ranged, false, 8), { "attack_range": 9 * HEX, "piercing": true }),
+			"Ibis": _traits(make_card("Ibis", 2.4, 25, ranged, false, 8), { "attack_range": 9 * HEX, "piercing": true, "demolish": true }),
 			# Defense / utility.
 			"Shield": make_card("Shield", 0.0, 10, TriggerCard.CardType.SHIELD, true, 0),
 			"Bagworm": make_card("Bagworm", 0.6, 10, TriggerCard.CardType.STEALTH, true, 0),
@@ -85,12 +86,14 @@ static func sample_cards() -> Dictionary:
 
 
 ## Trion spent per use in battle (cards not listed cost none: Shield and
-## Grasshopper already cost their time).
+## Grasshopper already cost their time). Scaled x3 with STANDARD_TRION_HP
+## and HP_PER_POINT to match TurnEngine.DAMAGE_SCALE (operator decision
+## 2026-11-30: keep the 40-Trion pace under x3 hits).
 const USE_COST := {
-	"Kogetsu": 3, "Scorpion": 2, "Raygust": 2,
-	"Asteroid": 3, "Viper": 3, "Hound": 3, "Lead Bullet": 2,
-	"Egret": 4, "Ibis": 6,
-	"Bagworm": 2, "Spider": 1,
+	"Kogetsu": 9, "Scorpion": 6, "Raygust": 6,
+	"Asteroid": 9, "Viper": 9, "Hound": 9, "Lead Bullet": 6,
+	"Egret": 12, "Ibis": 18,
+	"Bagworm": 6, "Spider": 3,
 }
 
 
@@ -120,31 +123,42 @@ static func all_cards() -> Array[TriggerCard]:
 	return result
 
 
-## The three playable characters, with default loadouts and a default
-## talent spread that uses the whole pool (Talents.POINTS).
-const ROSTER: Array[String] = ["Assassin", "Sniper", "Scout"]
+## Characters have no fixed roles: every one is a blank Trion body the
+## player names and builds (triggers + talents). The default squad is three
+## starter builds named "Unit 1".."Unit 3", with a talent spread that uses
+## the whole pool (Talents.POINTS).
+const SQUAD_SIZE := 3
+
+## The name a character gets until the player renames it.
+static func default_unit_name(index: int) -> String:
+	return "Unit %d" % (index + 1)
+
+
+## Names of the old fixed roster. Saved squads still using them are renamed
+## to the defaults when loaded (SquadStore.migrate_names).
+const LEGACY_NAMES: Array[String] = ["Assassin", "Sniper", "Scout"]
 
 
 static func sample_units() -> Array[UnitData]:
 	var c := sample_cards()
 	var result: Array[UnitData] = []
-	# Close-range striker: blades, stealth to get close, a jump to engage.
+	# Starter build 1: blades, stealth to get close, a jump to engage.
 	result.append(_make_unit(
-		"Assassin",
+		default_unit_name(0),
 		[c["Kogetsu"], c["Scorpion"], c["Shield"], c["Bagworm"]],
 		[c["Shield"], c["Grasshopper"]],
 		[1, 1, 1]
 	))
-	# Long-range damage from cover and rooftops.
+	# Starter build 2: long-range rifles from cover and rooftops.
 	result.append(_make_unit(
-		"Sniper",
+		default_unit_name(1),
 		[c["Egret"], c["Ibis"], c["Shield"], c["Bagworm"]],
 		[c["Shield"], c["Grasshopper"]],
 		[0, 1, 2]
 	))
-	# Mid-range support: homing shots, wires, and Lead Bullet to pin targets.
+	# Starter build 3: homing shots, wires, and Lead Bullet to pin targets.
 	result.append(_make_unit(
-		"Scout",
+		default_unit_name(2),
 		[c["Asteroid"], c["Hound"], c["Shield"], c["Spider"]],
 		[c["Shield"], c["Lead Bullet"], c["Grasshopper"]],
 		[2, 1, 0]

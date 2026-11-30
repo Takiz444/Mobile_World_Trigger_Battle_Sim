@@ -5,6 +5,8 @@ extends Control
 ## play everything: offline vs AI needs no account, and online play makes a
 ## guest account that lives only on this device. Creating an account while a
 ## guest account is saved here moves its trophies and history to the new one.
+##
+## On launch the opening animation (IntroOverlay) plays first, once.
 
 const HANGAR := "res://ui/hangar/hangar.tscn"
 const BATTLE := "res://levels/board/main.tscn"
@@ -14,12 +16,13 @@ const PASSWORD_MIN_LENGTH := 8
 ## Opened from the Hangar / Profile ("Sign In", "Create Account"): which tab
 ## to show first. Reset after use.
 static var start_on_create := false
+## Screenshots / tests: skip the opening animation.
+static var skip_intro := false
 
 var _conn: GameConnection
 var _create := false
 var _busy := false
-var _tab_sign_in: Button
-var _tab_create: Button
+var _tabs: UiKit.SegmentedTabs
 var _email: LineEdit
 var _password: LineEdit
 var _name_row: Control
@@ -30,6 +33,10 @@ var _status: Label
 var _hint: Label
 var _server_input: LineEdit
 var _forgot: Button
+var _hero: Control
+var _card: Control
+var _logo: TextureRect
+var _t := 0.0
 
 
 func _ready() -> void:
@@ -37,8 +44,16 @@ func _ready() -> void:
 	UiTheme.install(get_tree())
 	if MatchSession.server_url == ServerConfig.DEV_URL or not ServerConfig.allow_custom_server():
 		MatchSession.server_url = ServerConfig.default_url()
-	# Already signed in on this device: nothing to ask.
-	if AccountStore.is_signed_in(AccountStore.load_for(MatchSession.server_url)) and not start_on_create:
+	var signed_in := AccountStore.is_signed_in(AccountStore.load_for(MatchSession.server_url)) and not start_on_create
+	var intro: IntroOverlay = null
+	if not IntroOverlay.played and not skip_intro:
+		intro = IntroOverlay.new()
+	# Already signed in on this device: nothing to ask (after the intro).
+	if signed_in:
+		if intro != null:
+			add_child(BaseFx.backdrop())
+			add_child(intro)
+			await intro.finished
 		_go_to_hangar.call_deferred()
 		return
 	_conn = GameConnection.new()
@@ -47,14 +62,23 @@ func _ready() -> void:
 	_build()
 	_set_mode(start_on_create)
 	start_on_create = false
+	if intro != null:
+		_hero.modulate.a = 0.0
+		_card.modulate.a = 0.0
+		add_child(intro)
+		await intro.finished
+	_animate_in()
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if _logo != null:
+		# The logo floats gently.
+		_logo.position.y = sin(_t * 1.6) * 5.0
 
 
 func _build() -> void:
-	var bg := ColorRect.new()
-	bg.color = UiTheme.BG
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	add_child(BaseFx.backdrop())
 
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -64,35 +88,60 @@ func _build() -> void:
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(center)
+	var row := UiKit.hbox(64)
+	center.add_child(row)
 
-	var column := VBoxContainer.new()
-	column.custom_minimum_size = Vector2(440, 0)
-	column.add_theme_constant_override("separation", 10)
-	center.add_child(column)
+	# --- Left: the game ---------------------------------------------------------
+	_hero = UiKit.vbox(6)
+	_hero.custom_minimum_size = Vector2(440, 0)
+	_hero.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_hero)
+	var logo_box := Control.new()
+	logo_box.custom_minimum_size = Vector2(150, 150)
+	logo_box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_hero.add_child(logo_box)
+	var glow := _LogoGlow.new()
+	glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+	logo_box.add_child(glow)
+	_logo = TextureRect.new()
+	_logo.texture = load("res://ui/logo/logo_256.png")
+	_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_logo.size = Vector2(150, 150)
+	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	logo_box.add_child(_logo)
+	_hero.add_child(_gap(8))
+	var title := UiKit.vbox(-20)
+	_hero.add_child(title)
+	title.add_child(UiTheme.display_label("TRION", 64, UiTheme.ACCENT, 6))
+	title.add_child(UiTheme.display_label("TACTICS", 64, UiTheme.TEXT, 6))
+	_hero.add_child(UiTheme.label("3v3 simultaneous tactics in the streets of Tokyo", 16, UiTheme.TEXT_DIM))
+	_hero.add_child(_gap(10))
+	for f in [
+		["squad", "Build three characters your way: name them, pick their triggers"],
+		["timer", "Six-second turns, planned by both players at once"],
+		["map_pin", "Fight through real Tokyo districts under fog of war"],
+		["rank", "Climb the ranked ladder, or play friends and the AI"],
+	]:
+		var fr := UiKit.hbox(12)
+		_hero.add_child(fr)
+		fr.add_child(UiKit.hud_icon_rect(f[0], 22, UiTheme.ACCENT))
+		var fl := UiTheme.label(f[1], 15, UiTheme.TEXT)
+		fl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		fr.add_child(fl)
 
-	var title := UiTheme.label("TRION TACTICS", 34, UiTheme.ACCENT)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(title)
-	var tagline := UiTheme.label("3v3 simultaneous tactics in the streets of Tokyo", 16, UiTheme.TEXT_DIM)
-	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(tagline)
-
-	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _card_style())
-	column.add_child(card)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	# --- Right: the account card --------------------------------------------------
+	_card = UiKit.vbox(12)
+	_card.custom_minimum_size = Vector2(420, 0)
+	_card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_card)
+	var card := UiKit.card(UiTheme.SURFACE, UiTheme.LINE, 18, 22)
+	_card.add_child(card)
+	var box := UiKit.vbox(10)
 	card.add_child(box)
-
-	# Two tabs: Sign In / Create Account.
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 0)
-	box.add_child(tabs)
-	var group := ButtonGroup.new()
-	_tab_sign_in = _tab("Sign In", group, tabs)
-	_tab_sign_in.pressed.connect(_set_mode.bind(false))
-	_tab_create = _tab("Create Account", group, tabs)
-	_tab_create.pressed.connect(_set_mode.bind(true))
+	_tabs = UiKit.SegmentedTabs.new(["Sign in", "Create account"])
+	_tabs.changed.connect(func(i: int) -> void: _set_mode(i == 1))
+	box.add_child(_tabs)
 
 	_email = _field(box, "Email", "you@example.com")
 	_email.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
@@ -103,61 +152,54 @@ func _build() -> void:
 	_name.max_length = NameRules.PLAYER_NAME_MAX
 	_name_row = _name.get_parent()
 
-	_hint = UiTheme.label("", 13, UiTheme.TEXT_DIM)
-	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint = UiKit.wrap_label("", 13, UiTheme.TEXT_DIM)
 	box.add_child(_hint)
 
 	_submit = Button.new()
+	_submit.custom_minimum_size = Vector2(0, 50)
 	UiTheme.style_primary(_submit)
+	_submit.add_theme_font_override("font", UiTheme.bold_font())
 	_submit.pressed.connect(_on_submit)
 	box.add_child(_submit)
 
 	# Servers using Auth0 email a reset link; others say they can't.
-	_forgot = Button.new()
-	_forgot.text = "Forgot password?"
-	_forgot.flat = true
-	_forgot.focus_mode = Control.FOCUS_NONE
-	_forgot.add_theme_color_override("font_color", UiTheme.ACCENT)
-	_forgot.add_theme_font_size_override("font_size", 14)
+	_forgot = UiKit.link_button("Forgot password?", UiTheme.ACCENT, 14)
 	_forgot.pressed.connect(_on_forgot)
 	box.add_child(_forgot)
 
-	_status = UiTheme.label("", 14, UiTheme.DANGER)
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status = UiKit.wrap_label("", 14, UiTheme.DANGER)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.visible = false
 	box.add_child(_status)
 
 	for f in [_email, _password, _name]:
-		(f as LineEdit).text_submitted.connect(func(_t: String) -> void: _on_submit())
+		(f as LineEdit).text_submitted.connect(func(_text: String) -> void: _on_submit())
 
 	# --- or play as a guest ---------------------------------------------------------
-	var divider := HBoxContainer.new()
-	divider.add_theme_constant_override("separation", 12)
-	column.add_child(divider)
+	var divider := UiKit.hbox(12)
+	_card.add_child(divider)
 	divider.add_child(_rule())
-	var or_label := UiTheme.label("or", 14, UiTheme.TEXT_DIM)
-	divider.add_child(or_label)
+	divider.add_child(UiTheme.label("or", 14, UiTheme.TEXT_DIM))
 	divider.add_child(_rule())
 
-	_guest_btn = Button.new()
-	_guest_btn.text = "Continue as Guest"
+	_guest_btn = UiKit.outline_button("Continue as guest", UiTheme.ACCENT)
+	_guest_btn.custom_minimum_size = Vector2(0, 48)
 	_guest_btn.tooltip_text = "Play without an account"
 	_guest_btn.pressed.connect(_go_to_hangar)
-	column.add_child(_guest_btn)
-	var guest_note := UiTheme.label(
+	_card.add_child(_guest_btn)
+	var guest_note := UiKit.wrap_label(
 		"Guests can play offline and online. Online progress is kept on this device only.", 13, UiTheme.TEXT_DIM)
-	guest_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	guest_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(guest_note)
+	_card.add_child(guest_note)
 
 	# Development builds: which server to sign in to.
 	_server_input = LineEdit.new()
 	_server_input.text = MatchSession.server_url
 	_server_input.placeholder_text = "Server URL (dev)"
 	_server_input.tooltip_text = "Development builds only: which server to sign in to"
+	_server_input.add_theme_font_size_override("font_size", 13)
 	_server_input.visible = ServerConfig.allow_custom_server()
-	column.add_child(_server_input)
+	_card.add_child(_server_input)
 
 	# Bottom left, outside the scroll: the development test stage.
 	var test_btn := Button.new()
@@ -176,12 +218,22 @@ func _build() -> void:
 		UiTheme.add_press_feedback(b)
 
 
+## The hero and the card fade up, one row after another.
+func _animate_in() -> void:
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	_hero.modulate.a = 1.0
+	_card.modulate.a = 1.0
+	UiKit.stagger_in(_hero.get_children(), 0.05)
+	UiKit.stagger_in(_card.get_children(), 0.06, 0.12)
+
+
 func _set_mode(create: bool) -> void:
 	_create = create
-	_tab_sign_in.button_pressed = not create
-	_tab_create.button_pressed = create
+	_tabs.select(1 if create else 0)
 	_name_row.visible = create
-	_submit.text = "Create Account" if create else "Sign In"
+	_submit.text = "Create account" if create else "Sign in"
 	_password.placeholder_text = "At least %d characters" % PASSWORD_MIN_LENGTH if create else "Your password"
 	var saved := AccountStore.load_for(_server_url())
 	if create and not saved.is_empty() and not AccountStore.is_signed_in(saved):
@@ -191,7 +243,7 @@ func _set_mode(create: bool) -> void:
 	elif create:
 		_hint.text = "Your profile keeps your rank and match history on every device."
 	elif not saved.is_empty() and not AccountStore.is_signed_in(saved):
-		_hint.text = "Signing in replaces the guest account on this device. To keep its progress, use Create Account instead."
+		_hint.text = "Signing in replaces the guest account on this device. To keep its progress, use Create account instead."
 	else:
 		_hint.text = ""
 	_hint.visible = _hint.text != ""
@@ -271,19 +323,21 @@ func _set_busy(busy: bool) -> void:
 	_busy = busy
 	_submit.disabled = busy
 	_guest_btn.disabled = busy
-	_tab_sign_in.disabled = busy
-	_tab_create.disabled = busy
+	for b in _tabs.buttons:
+		b.disabled = busy
 	_forgot.disabled = busy
 	if busy:
 		_submit.text = "Creating account…" if _create else "Signing in…"
 	else:
-		_submit.text = "Create Account" if _create else "Sign In"
+		_submit.text = "Create account" if _create else "Sign in"
 
 
 func _show_error(text: String, good := false) -> void:
 	_status.text = text
 	_status.visible = text != ""
 	_status.add_theme_color_override("font_color", UiTheme.GOOD if good else UiTheme.DANGER)
+	if text != "" and not good:
+		UiKit.shake(_status)
 
 
 func _on_forgot() -> void:
@@ -341,59 +395,48 @@ func _go_to_test_stage() -> void:
 
 # --- Building blocks ------------------------------------------------------------
 
-func _card_style() -> StyleBoxFlat:
-	var sb := UiTheme.panel_style()
-	sb.set_content_margin_all(18)
-	sb.set_corner_radius_all(14)
-	return sb
-
-
-func _tab(text: String, group: ButtonGroup, parent: Control) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.toggle_mode = true
-	b.button_group = group
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.focus_mode = Control.FOCUS_NONE
-	var on := StyleBoxFlat.new()
-	on.bg_color = Color(0, 0, 0, 0)
-	on.border_color = UiTheme.ACCENT
-	on.border_width_bottom = 3
-	on.content_margin_top = 10
-	on.content_margin_bottom = 10
-	var off := on.duplicate() as StyleBoxFlat
-	off.border_color = UiTheme.PANEL_EDGE
-	off.border_width_bottom = 1
-	b.add_theme_stylebox_override("pressed", on)
-	b.add_theme_stylebox_override("hover_pressed", on)
-	b.add_theme_stylebox_override("normal", off)
-	b.add_theme_stylebox_override("hover", off)
-	b.add_theme_stylebox_override("disabled", off)
-	b.add_theme_color_override("font_pressed_color", UiTheme.ACCENT)
-	b.add_theme_color_override("font_hover_pressed_color", UiTheme.ACCENT)
-	b.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
-	b.add_theme_font_size_override("font_size", 17)
-	parent.add_child(b)
-	return b
-
-
 ## A labelled text field; returns the LineEdit (its parent is the row).
 func _field(parent: Control, caption: String, placeholder: String) -> LineEdit:
 	var row := VBoxContainer.new()
-	row.add_theme_constant_override("separation", 2)
+	row.add_theme_constant_override("separation", 4)
 	parent.add_child(row)
-	row.add_child(UiTheme.label(caption, 14, UiTheme.TEXT_DIM))
+	row.add_child(UiTheme.caption(caption, UiTheme.TEXT_DIM, 12))
 	var edit := LineEdit.new()
 	edit.placeholder_text = placeholder
-	edit.custom_minimum_size = Vector2(0, 42)
+	edit.custom_minimum_size = Vector2(0, 44)
 	row.add_child(edit)
 	return edit
 
 
 func _rule() -> Control:
 	var line := ColorRect.new()
-	line.color = UiTheme.PANEL_EDGE
+	line.color = UiTheme.LINE
 	line.custom_minimum_size = Vector2(0, 1)
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return line
+
+
+func _gap(px: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, px)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+
+## A soft pulsing halo behind the logo tile.
+class _LogoGlow extends Control:
+	var _t := 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(d: float) -> void:
+		_t += d
+		queue_redraw()
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var k := 0.5 + 0.5 * sin(_t * 1.6)
+		for i in 6:
+			draw_circle(c, size.x * 0.42 + i * 9.0 + k * 4.0, Color(UiTheme.ACCENT, 0.045 - i * 0.006))

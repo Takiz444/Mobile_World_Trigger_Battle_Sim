@@ -16,7 +16,7 @@ extends RefCounted
 const POINTS := 9
 const MAX_PER_STAT := 4
 const TEMPO_PER_POINT := 0.1
-const HP_PER_POINT := 5
+const HP_PER_POINT := 15
 const ATK_PER_POINT := 1
 
 const STATS: Array[String] = ["stamina", "hp", "atk"]
@@ -24,7 +24,7 @@ const LABELS := { "stamina": "Stamina", "hp": "HP", "atk": "ATK" }
 const HINTS := {
 	"stamina": "+%d%% speed: every action and move takes less time" % roundi(TEMPO_PER_POINT * 100.0),
 	"hp": "+%d Trion: survive more hits" % HP_PER_POINT,
-	"atk": "+%d damage on every hit" % ATK_PER_POINT,
+	"atk": "+%d damage on every hit" % roundi(ATK_PER_POINT * TurnEngine.DAMAGE_SCALE),
 }
 
 

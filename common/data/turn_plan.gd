@@ -139,10 +139,16 @@ func trion_spend(unit: int) -> int:
 	return total
 
 
-## Whether `us` can afford one more `card` on top of what it already plans
-## (a character never spends its last point of Trion).
+## What the planned triggers will actually take from `us`: never the last
+## point (TurnEngine.spend caps a last-ditch trigger at all but 1 Trion).
+func planned_spend(us: UnitState, unit: int) -> int:
+	return mini(trion_spend(unit), maxi(0, us.trion_hp - 1))
+
+
+## Whether `us` can still fire one more `card` on top of what it already
+## plans: it needs at least 1 Trion to spend above its last point.
 func can_afford(us: UnitState, unit: int, card: TriggerCard) -> bool:
-	return card.trion_use_cost <= 0 or trion_spend(unit) + card.trion_use_cost < us.trion_hp
+	return card.trion_use_cost <= 0 or trion_spend(unit) < us.trion_hp - 1
 
 
 func act_used(unit: int) -> float:
@@ -214,7 +220,7 @@ static func position_at(schedule: Array, us: UnitState, t: float, data: UnitData
 				var f := local / maxf(dur, 0.0001)
 				var at: Vector2 = (s["from"] as Vector2).lerp(s["to"], f)
 				var dir: Vector2 = (s["to"] as Vector2) - (s["from"] as Vector2)
-				return { "pos": at, "level": int(s["l0"]) if f < 1.0 else int(s["l1"]),
+				return { "pos": at, "level": CityGeometry.segment_level(s, f),
 					"moving_dir": dir.normalized() if dir.length() > 0.001 else Vector2.ZERO }
 			local -= dur
 		p = e["to_pos"]

@@ -80,6 +80,9 @@ func _ready() -> void:
 
 	SquadStore.persist = false
 	SquadStore.reset_tutorial_progress_for_test()
+	# The first-launch intro covers the Welcome screen and eats clicks; this
+	# test starts as a returning player.
+	IntroOverlay.played = true
 
 	var args := OS.get_cmdline_user_args()
 	for a in args:
@@ -147,7 +150,7 @@ func _glide_to(target: Vector2, duration: float = 0.42) -> void:
 		var move := InputEventMouseMotion.new()
 		move.position = target
 		move.global_position = target
-		vp.push_input(move)
+		vp.push_input(move, true)
 		await _wait_frames(2)
 		return
 
@@ -166,12 +169,21 @@ func _glide_to(target: Vector2, duration: float = 0.42) -> void:
 		move.position = p
 		move.global_position = p
 		move.relative = p - prev
-		vp.push_input(move)
+		vp.push_input(move, true)
 		prev = p
 		await get_tree().process_frame
 
 
+## Positions are viewport (canvas) coordinates, as Control rects and
+## Camera3D.unproject_position give them, so events are pushed with
+## in_local_coords = true; otherwise Godot reads them as window pixels and the
+## click lands elsewhere whenever the window isn't exactly the base size
+## (UX-316). Clicks also wait out UiTheme's SceneFade, which eats input.
 func _click_screen(pos: Vector2, pre_hover_sec: float = 0.22, post_sec: float = 0.30) -> void:
+	var waited := 0
+	while get_tree().root.has_node("SceneFade") and waited < 120:
+		await get_tree().process_frame
+		waited += 1
 	await _glide_to(pos)
 	await _pause(pre_hover_sec)
 
@@ -186,7 +198,7 @@ func _click_screen(pos: Vector2, pre_hover_sec: float = 0.22, post_sec: float = 
 	down.position = pos
 	down.global_position = pos
 	down.button_mask = MOUSE_BUTTON_MASK_LEFT
-	vp.push_input(down)
+	vp.push_input(down, true)
 	await _wait_frames(3 if _showcase else 2)
 
 	if _cursor_draw != null:
@@ -198,7 +210,7 @@ func _click_screen(pos: Vector2, pre_hover_sec: float = 0.22, post_sec: float = 
 	up.position = pos
 	up.global_position = pos
 	up.button_mask = 0
-	vp.push_input(up)
+	vp.push_input(up, true)
 	await _wait_frames(4 if _showcase else 3)
 	await _pause(post_sec)
 
@@ -265,7 +277,7 @@ func _run() -> void:
 	if welcome == null:
 		return
 	await _pause(0.6)
-	var guest_btn := _find_button_by_text(welcome, "Continue as Guest")
+	var guest_btn := _find_button_by_text(welcome, "Continue as guest")
 	_check(guest_btn != null, "Continue as Guest button present")
 	await _click_control(guest_btn, "Continue as Guest", 0.25, 0.35)
 
@@ -276,6 +288,8 @@ func _run() -> void:
 		return
 	await _pause(0.9)
 	await _snap("01_hangar")
+	# The Hangar's Home page: Practice tab, then Play Tutorial.
+	await _click_control(_find_button_by_text(hangar, "Practice"), "Practice tab", 0.25, 0.45)
 	var tut_btn := _find_button_by_text(hangar, "Play Tutorial")
 	_check(tut_btn != null and tut_btn.text == "Play Tutorial", "Play Tutorial button present (incomplete state)")
 	await _click_control(tut_btn, "Play Tutorial", 0.30, 0.35)
@@ -334,7 +348,7 @@ func _run() -> void:
 	await _click_rect(timeline.get_submit_button_rect(), "Submit Turn (T2)", 0.28, 0.20)
 	await _wait_until_turn_resolved(controller)
 	_check(director.current_step == TutorialDirector.Step.T3_TAP_MOVE, "Turn 2 resolved -> T3_TAP_MOVE")
-	var bot_left: int = 20 - 10 - TriggerLibrary.USE_COST["Asteroid"]   # hit for 10, paid for its own shot
+	var bot_left: int = 60 - 30 - TriggerLibrary.USE_COST["Asteroid"]   # hit for 30 (x3), paid for its own shot
 	_check(controller.get_tutorial_enemy().trion_hp == bot_left, "Training Bot HP dropped to %d after Turn 2" % bot_left)
 
 	# 6. Turn 3: Parallel Move + Kogetsu -> Aim Training Bot -> Submit Turn -> Bail-Out!
@@ -370,6 +384,8 @@ func _run() -> void:
 	var hangar_done := await _wait_for_scene_file("res://ui/hangar/hangar.tscn")
 	_check(hangar_done != null, "Returned to Hangar after tutorial completion")
 	if hangar_done != null:
+		await _pause(0.6)
+		await _click_control(_find_button_by_text(hangar_done, "Practice"), "Practice tab (after tutorial)", 0.25, 0.45)
 		var done_btn := _find_button_by_text(hangar_done, "Play Tutorial (Done)")
 		_check(done_btn != null, "Hangar displays 'Play Tutorial (Done)'")
 		await _pause(1.2)

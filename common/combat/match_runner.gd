@@ -224,9 +224,8 @@ const FRAME_SECONDS := 0.25
 ## The first frame (t = 0) is the starting view. `salt_for(frame)` gives the
 ## radar salt of a frame. Shared with the client's local matches, which run
 ## the same pipeline on a hidden copy of the match (the server calls this too).
-static func record_turn(ms: MatchState, plan0: TurnPlan, plan1: TurnPlan, salt_for: Callable, always_hit: bool = false) -> Array:
+static func record_turn(ms: MatchState, plan0: TurnPlan, plan1: TurnPlan, salt_for: Callable) -> Array:
 	var engine := TurnEngine.new()
-	engine.always_hit = always_hit
 	engine.begin(ms, plan0, plan1)
 	var frames: Array = [[], []]
 	var pending: Array[CombatEvent] = []

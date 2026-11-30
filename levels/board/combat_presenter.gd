@@ -25,8 +25,11 @@ const HIT_STOP_SEC := 0.07
 const HEAVY_STOP_SEC := 0.11
 const BAIL_STOP_SEC := 0.18
 const HIT_STOP_SCALE := 0.04
-## A hit at least this big gets the sound word and a bigger number.
-const BIG_HIT := 10
+## A hit at least this big gets the sound word and a bigger number (10 raw
+## damage; hits are scaled by TurnEngine.DAMAGE_SCALE).
+const BIG_HIT := 10.0 * TurnEngine.DAMAGE_SCALE
+## Damage that counts as one "unit" of shake / Trion leak (4 raw).
+const DAMAGE_UNIT := TurnEngine.DAMAGE_SCALE
 ## Canvas layer of the manga layer: over the palette pass, under the HUD.
 const SCREEN_LAYER := 0
 
@@ -161,23 +164,23 @@ func present(events: Array) -> void:
 			sfx.impact_frame(at, DosStyle.TEXT)
 			sfx.word(at, "BAIL OUT", DosStyle.ACTIVE)
 			sfx.popup(units_view.head_pos(target), "-%d" % damage, DosStyle.DAMAGE, 3)
-			worst = maxi(worst, 14)
+			worst = maxi(worst, roundi(14 * DAMAGE_UNIT))
 			bailed_any = true
 		elif on_board(target):
 			units_view.flash_hit(target, from_dir, heavy)
 			fx.pixel_burst(at, DosStyle.c(int(art["core"])), DosStyle.c(int(art["edge"])), 12 if heavy else 8, 3.4 if heavy else 2.6)
-			fx.trion_leak(at, clampi(damage, 4, 14))
+			fx.trion_leak(at, clampi(roundi(damage / DAMAGE_UNIT), 4, 14))
 			sfx.popup(units_view.head_pos(target), "-%d" % damage, DosStyle.DAMAGE, 3 if heavy else 2)
 			if punch and heavy:
 				sfx.word(at, str(art["word"]), DosStyle.c(int(art["frame"])))
-				if damage >= BIG_HIT + 2 or str(art["fx"]) == "beam_heavy":
+				if damage >= BIG_HIT + 2 * DAMAGE_UNIT or str(art["fx"]) == "beam_heavy":
 					sfx.impact_frame(at, DosStyle.TEXT)
 			worst = maxi(worst, damage)
 			heavy_any = heavy_any or heavy
 		hit_landed.emit(target, damage, target.is_bailed)
 	if worst > 0:
 		if camera != null:
-			var strength := clampf(worst / 12.0, 0.25, 1.0)
+			var strength := clampf(worst / (12.0 * DAMAGE_UNIT), 0.25, 1.0)
 			camera.shake(clampf(strength * 1.6, 0.45, 1.0) if punch else strength)
 		if punch:
 			hit_stop(BAIL_STOP_SEC if bailed_any else (HEAVY_STOP_SEC if heavy_any else HIT_STOP_SEC))
@@ -200,7 +203,7 @@ func _shot(ev: Dictionary) -> Dictionary:
 		"actor": actor, "target": target, "card": card, "art": art, "melee": melee,
 		"from": units_view.chest_pos(actor), "to": units_view.chest_pos(target),
 		"missed": message.contains("misses"),
-		"blocked": message.contains("mitigated") and not message.contains("mitigated 0.0"),
+		"blocked": message.contains("shields stopped") and not message.contains("shields stopped 0)"),
 		"core": DosStyle.c(int(art["core"])), "edge": DosStyle.c(int(art["edge"])),
 	}
 
