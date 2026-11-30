@@ -242,6 +242,39 @@ static func encode_view(ms: MatchState, team: int, salt: int, fog_wires: bool = 
 	return { "units": units, "wires": wires }
 
 
+## The client side of encode_view: writes a received view into the client's
+## MatchState `ms`. Unseen enemies are parked at `offboard`; RADAR ones keep
+## only a ping position. Never used by the server.
+static func apply_view(ms: MatchState, view: Dictionary, offboard: Vector2) -> void:
+	var units := ms.all_units()
+	var rows: Array = view.get("units", [])
+	for i in mini(units.size(), rows.size()):
+		var u: UnitState = units[i]
+		var row: Dictionary = rows[i]
+		u.fog = int(row.get("vis", State.SIGHT))
+		match u.fog:
+			State.SIGHT:
+				var pos: Array = row.get("pos", [u.pos.x, u.pos.y])
+				u.pos = Vector2(float(pos[0]), float(pos[1]))
+				u.level = int(row.get("level", 0))
+				u.facing = float(row.get("facing", u.facing))
+				u.trion_hp = int(row.get("hp", u.trion_hp))
+				u.is_bailed = bool(row.get("bailed", false))
+				u.stealth_active = bool(row.get("stealth", false))
+				u.weight_time = float(row.get("weight", 0.0))
+				u.shield_active = bool(row.get("shield", false))
+			State.RADAR:
+				var ping: Array = row.get("ping", [0, 0])
+				u.ping_pos = Vector2(float(ping[0]), float(ping[1]))
+				u.pos = offboard
+			_:
+				u.pos = offboard
+	ms.wires.clear()
+	for w in view.get("wires", []):
+		if w is Array and w.size() >= 3:
+			ms.wires.append({ "pos": Vector2(float(w[0]), float(w[1])), "team": int(w[2]) })
+
+
 ## Whether `team` may see a combat event: anything its own units do or
 ## suffer, plus actions by enemies currently in sight.
 static func event_visible(ev: CombatEvent, team: int, states: Dictionary) -> bool:

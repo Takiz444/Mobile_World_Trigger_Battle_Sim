@@ -16,7 +16,7 @@ extends RefCounted
 const POINTS := 9
 const MAX_PER_STAT := 4
 const TEMPO_PER_POINT := 0.1
-const HP_PER_POINT := 15
+const HP_PER_POINT := 5
 const ATK_PER_POINT := 1
 
 const STATS: Array[String] = ["stamina", "hp", "atk"]

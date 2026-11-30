@@ -94,7 +94,9 @@ func _test_no_probing() -> void:
 				attached = attached or ev.target != null
 		texts[label] = mine
 		_check(not attached, "a failed shot (%s) isn't attached to the target" % label)
-		_check(ms.teams[1][0].trion_hp == 100, "no damage when %s" % label)
+		# The stealthed target paid for its own Bagworm; nothing else may touch its Trion.
+		var own_spend: int = TriggerLibrary.USE_COST["Bagworm"] if label == "stealthed" else 0
+		_check(ms.teams[1][0].trion_hp == TriggerLibrary.STANDARD_TRION_HP - own_spend, "no damage when %s" % label)
 	_check(texts["out of reach"] == texts["behind a wall"] and texts["behind a wall"] == texts["stealthed"],
 		"failed shots all read the same (%s)" % str(texts["out of reach"]))
 

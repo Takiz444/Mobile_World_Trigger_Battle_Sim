@@ -5,7 +5,9 @@ extends RefCounted
 
 ## Standard unit stats. Every unit uses these; the server rejects squads that
 ## claim anything else (loadouts are the only customization).
-const STANDARD_TRION_HP := 100
+## Low on purpose: hits (8-13) and trigger use (TriggerCard.trion_use_cost)
+## drain the same pool, so a character bails out in a few turns.
+const STANDARD_TRION_HP := 40
 const STANDARD_RATING := 5
 const STANDARD_TRION_CAPACITY := 100
 ## One old hex spacing in metres (ranges below are written in hexes for
@@ -77,7 +79,19 @@ static func sample_cards() -> Dictionary:
 			"Grasshopper": _traits(make_card("Grasshopper", CityGeometry.JUMP_TIME, 15, TriggerCard.CardType.UTILITY, true, 0), { "jump": true }),
 			"Spider": make_card("Spider", 1.2, 15, TriggerCard.CardType.UTILITY, true, 0),
 		}
+		for card_name in USE_COST:
+			(_catalog[card_name] as TriggerCard).trion_use_cost = USE_COST[card_name]
 	return _catalog
+
+
+## Trion spent per use in battle (cards not listed cost none: Shield and
+## Grasshopper already cost their time).
+const USE_COST := {
+	"Kogetsu": 3, "Scorpion": 2, "Raygust": 2,
+	"Asteroid": 3, "Viper": 3, "Hound": 3, "Lead Bullet": 2,
+	"Egret": 4, "Ibis": 6,
+	"Bagworm": 2, "Spider": 1,
+}
 
 
 static func _traits(c: TriggerCard, props: Dictionary) -> TriggerCard:

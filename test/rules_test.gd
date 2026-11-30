@@ -8,6 +8,8 @@ extends Node
 ##   godot --headless --path . res://test/rules_test.tscn
 
 const HEX := 1.7320508075688772
+## Untouched Trion of a standard character.
+const FULL := TriggerLibrary.STANDARD_TRION_HP
 
 var _failed := false
 
@@ -21,6 +23,7 @@ func _ready() -> void:
 	_test_attacks()
 	_test_shields()
 	_test_triggers()
+	_test_trion_spend()
 	_test_simultaneity()
 	_test_visibility()
 	_test_city_map()
@@ -248,10 +251,10 @@ func _test_collisions() -> void:
 
 func _test_attacks() -> void:
 	# Asteroid (5 + 5 power) into an unshielded target: 10 damage.
-	_check(_shot("Asteroid", Vector2(5, 10), Vector2(10, 10)) == 90, "a ranged hit in range deals attack + power")
-	_check(_shot("Asteroid", Vector2(5, 10), Vector2(15, 10)) == 100, "out of range: no shot")
-	_check(_shot("Kogetsu", Vector2(5, 10), Vector2(6.5, 10)) == 89, "melee hits within reach (5 + 6)")
-	_check(_shot("Kogetsu", Vector2(5, 10), Vector2(8, 10)) == 100, "melee can't reach 3 m")
+	_check(_shot("Asteroid", Vector2(5, 10), Vector2(10, 10)) == FULL - 10, "a ranged hit in range deals attack + power")
+	_check(_shot("Asteroid", Vector2(5, 10), Vector2(15, 10)) == FULL, "out of range: no shot")
+	_check(_shot("Kogetsu", Vector2(5, 10), Vector2(6.5, 10)) == FULL - 11, "melee hits within reach (5 + 6)")
+	_check(_shot("Kogetsu", Vector2(5, 10), Vector2(8, 10)) == FULL, "melee can't reach 3 m")
 
 	# A building between shooter and target blocks the shot; Viper curves
 	# around it when a teammate sees the target.
@@ -274,24 +277,24 @@ func _test_attacks() -> void:
 		engine.resolve(copy, p0, _plan_for(copy, 1))
 		var hp: int = copy.teams[1][0].trion_hp
 		if card_name == "Asteroid":
-			_check(hp == 100, "a building between shooter and target blocks the shot")
+			_check(hp == FULL, "a building between shooter and target blocks the shot")
 		else:
-			_check(hp < 100, "Viper curves around the building to a target the team sees")
+			_check(hp < FULL, "Viper curves around the building to a target the team sees")
 
 	# Can't shoot what the team doesn't see (target behind, out of detection).
 	var blind := _arena()
 	blind.setup_team(0, _typed([UnitState.new(TestUnits.legacy()[1], 0, Vector2(5, 10), PI)]))
 	blind.setup_team(1, _typed([UnitState.new(TestUnits.legacy()[1], 1, Vector2(11, 10), PI)]))
-	_check(_fire(blind, "Asteroid") == 100, "no shooting at an enemy nobody on the team sees")
+	_check(_fire(blind, "Asteroid") == FULL, "no shooting at an enemy nobody on the team sees")
 
 
 func _test_shields() -> void:
 	# Standing still behind a shield: Full Guard (defense x1.5 all round).
-	_check(_shot("Asteroid", Vector2(5, 10), Vector2(10, 10), PI, "shield_still") == 97, "a standing shield is a Full Guard (10 - 7.5)")
+	_check(_shot("Asteroid", Vector2(5, 10), Vector2(10, 10), PI, "shield_still") == FULL - 3, "a standing shield is a Full Guard (10 - 7.5)")
 	# Walking away with the shield up: hit from behind, no protection.
-	_check(_shot("Asteroid", Vector2(5, 10), Vector2(7, 10), 0.0, "shield_away") == 90, "a shield doesn't cover your back")
+	_check(_shot("Asteroid", Vector2(5, 10), Vector2(7, 10), 0.0, "shield_away") == FULL - 10, "a shield doesn't cover your back")
 	# Walking but watching the shooter: the front shield holds.
-	_check(_shot("Asteroid", Vector2(5, 10), Vector2(10, 10), 0.0, "shield_watch") == 95, "a front shield on the move stops 5")
+	_check(_shot("Asteroid", Vector2(5, 10), Vector2(10, 10), 0.0, "shield_watch") == FULL - 5, "a front shield on the move stops 5")
 	# A raised front shield (not a Full Guard) against a blade that bends around it.
 	var ms := _arena()
 	_duel(ms, Vector2(5, 10), Vector2(6.5, 10), 3, 1)
@@ -304,9 +307,33 @@ func _test_shields() -> void:
 	_check(is_equal_approx(engine._mitigation(guard, Vector2(5, 10), TriggerLibrary.get_card("Asteroid")), 5.0)
 		and is_equal_approx(engine._mitigation(guard, Vector2(5, 10), TriggerLibrary.get_card("Scorpion")), 0.0),
 		"Scorpion strikes around a front shield")
-	_check(_shot("Ibis", Vector2(2, 10), Vector2(10, 10), PI, "shield_still") == 91, "Ibis pierces: Full Guard only halves (13 - 3.75)")
+	_check(_shot("Ibis", Vector2(2, 10), Vector2(10, 10), PI, "shield_still") == FULL - 9, "Ibis pierces: Full Guard only halves (13 - 3.75)")
 	var u := UnitState.new(TestUnits.legacy()[0], 0, Vector2.ZERO, 0.0)
 	_check(TurnEngine.in_shield_arc(u, Vector2(3, 1)) and not TurnEngine.in_shield_arc(u, Vector2(-3, 0.5)), "a shield covers the front half")
+
+
+func _test_trion_spend() -> void:
+	# Firing a trigger spends its use cost from the same pool hits drain.
+	var ms := _arena()
+	_duel(ms, Vector2(5, 10), Vector2(10, 10), 1, 1)
+	_fire(ms, "Asteroid")
+	_check(ms.teams[0][0].trion_hp == FULL - TriggerLibrary.USE_COST["Asteroid"], "Asteroid spends its Trion when it fires")
+	# Not enough Trion: the shot fizzles, nothing is spent, nobody is hit.
+	ms = _arena()
+	_duel(ms, Vector2(5, 10), Vector2(10, 10), 1, 1)
+	ms.teams[0][0].trion_hp = TriggerLibrary.USE_COST["Asteroid"]
+	_check(_fire(ms, "Asteroid") == FULL and ms.teams[0][0].trion_hp == TriggerLibrary.USE_COST["Asteroid"],
+		"a trigger the user can't afford fizzles (never spends the last point)")
+	# Planning refuses what the character can't pay for.
+	var plan := _plan_for(ms, 0)
+	var us: UnitState = ms.teams[0][0]
+	us.trion_hp = 7
+	var shot := PlanAction.new(TriggerLibrary.get_card("Asteroid"))
+	shot.target_unit = 0
+	plan.add(0, shot)
+	_check(plan.trion_spend(0) == 3 and plan.can_afford(us, 0, TriggerLibrary.get_card("Asteroid"))
+		and not plan.can_afford(us, 0, TriggerLibrary.get_card("Ibis"))
+		and plan.can_afford(us, 0, TriggerLibrary.get_card("Shield")), "planning counts Trion spend (7 Trion: 3 + 3 ok, 3 + 6 not)")
 
 
 func _test_triggers() -> void:
@@ -326,7 +353,7 @@ func _test_triggers() -> void:
 	engine.always_hit = true
 	engine.resolve(ms, p0, p1)
 	var b: UnitState = ms.teams[1][0]
-	_check(b.trion_hp == 100 and b.pos.distance_to(Vector2(10, 10)) < 6.0, "Lead Bullet roots the target (moved %.1f m)" % b.pos.distance_to(Vector2(10, 10)))
+	_check(b.trion_hp == FULL and b.pos.distance_to(Vector2(10, 10)) < 6.0, "Lead Bullet roots the target (moved %.1f m)" % b.pos.distance_to(Vector2(10, 10)))
 
 	# Bagworm: hidden beyond the reveal range, revealed by attacking.
 	ms = _arena()
@@ -343,7 +370,7 @@ func _test_triggers() -> void:
 	engine = TurnEngine.new()
 	engine.always_hit = true
 	engine.resolve(ms, p0b, p1)
-	_check(ms.teams[1][0].trion_hp == 100 and ms.teams[1][0].stealth_active, "Bagworm hides a character beyond the reveal range")
+	_check(ms.teams[1][0].trion_hp == FULL - TriggerLibrary.USE_COST["Bagworm"] and ms.teams[1][0].stealth_active, "Bagworm hides a character beyond the reveal range")
 	_check(Visibility.enemy_states(ms, 0)[ms.teams[1][0]] == Visibility.State.HIDDEN, "a Bagworm user is off radar")
 
 	# Spider wire: the deploying team gets defense and dodge on it.
@@ -378,11 +405,13 @@ func _test_triggers() -> void:
 
 
 func _test_simultaneity() -> void:
-	# Both 1 HP, both swing at the same moment: both bail out, a draw.
+	# Both one hit from bailing (after paying for the swing), both swing at the
+	# same moment: both bail out, a draw.
+	var last_swing: int = TriggerLibrary.USE_COST["Kogetsu"] + 1
 	var ms := _arena()
 	_duel(ms, Vector2(5, 10), Vector2(6.5, 10), 0, 0)
 	for u in ms.all_units():
-		u.trion_hp = 1
+		u.trion_hp = last_swing
 	var plans := [_plan_for(ms, 0), _plan_for(ms, 1)]
 	for team in 2:
 		var hit := PlanAction.new(TriggerLibrary.get_card("Kogetsu"))
@@ -399,7 +428,7 @@ func _test_simultaneity() -> void:
 	ms.teams[0][0].unit_data.talent_stamina = 4
 	Talents.apply(ms.teams[0][0].unit_data)
 	for u in ms.all_units():
-		u.trion_hp = 1
+		u.trion_hp = last_swing
 	plans = [_plan_for(ms, 0), _plan_for(ms, 1)]
 	for team in 2:
 		var hit := PlanAction.new(TriggerLibrary.get_card("Kogetsu"))

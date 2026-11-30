@@ -13,6 +13,10 @@ enum CardType { MOVE, MELEE, RANGED, SHIELD, UTILITY, STEALTH }
 @export var card_name: String = ""
 ## Deck-building Trion budget cost (loadout weight).
 @export var trion_equip_cost: int = 0
+## Trion the body spends each time this trigger goes off in battle (the same
+## pool that hits drain; see TurnEngine.spend). A character can't spend its
+## last point: an action it can't afford fizzles.
+@export var trion_use_cost: int = 0
 ## Seconds the action takes, before Stamina (0 = depends on route / hold).
 @export var action_time: float = 1.0
 ## Base combat damage contributed by this card (added to attack_rating).
@@ -58,6 +62,8 @@ func describe() -> String:
 		text += " · Range %.0f m" % attack_range
 	if trion_equip_cost > 0:
 		text += " · Trion %d" % trion_equip_cost
+	if trion_use_cost > 0:
+		text += " · Uses %d Trion" % trion_use_cost
 	var traits := trait_text()
 	if traits != "":
 		text += "\n" + traits

@@ -26,7 +26,8 @@ static func build_match(
 	player_data: Array[UnitData],
 	enemy_data: Array[UnitData],
 	seed: int = DEFAULT_SEED,
-	section: Variant = null
+	section: Variant = null,
+	home: Vector2 = Vector2.ZERO
 ) -> MatchState:
 	var ms := MatchState.new(seed)
 	var sec: Dictionary = {}
@@ -44,7 +45,8 @@ static func build_match(
 	else:
 		ms.layout = TokyoMap.layout(sec)
 	var squads := [player_data, enemy_data]
-	var spots := random_spawns(ms, player_data.size() + enemy_data.size(), seed)
+	var spots := random_spawns(ms, player_data.size() + enemy_data.size(), seed) if home == Vector2.ZERO \
+		else sided_spawns(ms, player_data.size(), enemy_data.size(), seed, home)
 	var center := ms.bounds().get_center()
 	var next := 0
 	for team in 2:
@@ -96,6 +98,55 @@ static func random_spawns(ms: MatchState, count: int, seed: int) -> Array[Vector
 			return out
 	push_error("not enough open street for %d spawns" % count)
 	return _spread(open, count, 0.0)
+
+
+## Spawns for two sides of an arena (the portrait arena): team 0 on the end
+## of the play area that `home` points to, team 1 on the opposite end, each
+## picked from `seed` among the open street of its end, all at least
+## SPAWN_MIN_DISTANCE apart (closer if the street is too tight). Returns
+## count0 + count1 spots, team 0 first, like random_spawns.
+static func sided_spawns(ms: MatchState, count0: int, count1: int, seed: int, home: Vector2) -> Array[Vector2]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed, "sided_spawns"])
+	var dir := home.normalized()
+	var open := _street_spots(ms)
+	open.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.dot(dir) > b.dot(dir))
+	for share in [0.3, 0.4, 0.5]:
+		var n := maxi(1, int(open.size() * share))
+		var ends: Array = [open.slice(0, n), open.slice(open.size() - n)]
+		for gap in [SPAWN_MIN_DISTANCE, SPAWN_MIN_DISTANCE * 0.66, SPAWN_MIN_DISTANCE * 0.33]:
+			var out: Array[Vector2] = []
+			var ok := true
+			for team in 2:
+				var pool: Array[Vector2] = []
+				pool.assign(ends[team])
+				_shuffle(pool, rng)
+				var want := count0 if team == 0 else count1
+				var placed := _spread_from(pool, want, gap, out)
+				if placed.size() < want:
+					ok = false
+					break
+				out.append_array(placed)
+			if ok:
+				return out
+	push_warning("no room for sided spawns; placing at random")
+	return random_spawns(ms, count0 + count1, seed)
+
+
+## Like _spread, also keeping `gap` from every spot already in `taken`.
+static func _spread_from(order: Array[Vector2], count: int, gap: float, taken: Array[Vector2]) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for p in order:
+		var ok := true
+		for other in taken + out:
+			if p.distance_to(other) < gap:
+				ok = false
+				break
+		if ok:
+			out.append(p)
+			if out.size() == count:
+				break
+	return out
 
 
 ## Candidate spawn spots: a 1 m lattice over the street, kept only where it
@@ -173,8 +224,9 @@ const FRAME_SECONDS := 0.25
 ## The first frame (t = 0) is the starting view. `salt_for(frame)` gives the
 ## radar salt of a frame. Shared with the client's local matches, which run
 ## the same pipeline on a hidden copy of the match (the server calls this too).
-static func record_turn(ms: MatchState, plan0: TurnPlan, plan1: TurnPlan, salt_for: Callable) -> Array:
+static func record_turn(ms: MatchState, plan0: TurnPlan, plan1: TurnPlan, salt_for: Callable, always_hit: bool = false) -> Array:
 	var engine := TurnEngine.new()
+	engine.always_hit = always_hit
 	engine.begin(ms, plan0, plan1)
 	var frames: Array = [[], []]
 	var pending: Array[CombatEvent] = []

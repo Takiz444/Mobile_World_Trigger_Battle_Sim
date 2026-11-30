@@ -27,6 +27,8 @@ const EDGE_MARGIN := 6
 const MIN_OPEN_SHARE := 0.27
 const MIN_CONNECTED_SHARE := 0.72
 const SECTION_ATTEMPTS := 16
+## Portrait arenas: open-street share a candidate square needs to be taken at once.
+const ARENA_OPEN_SHARE := 0.55
 const LAYOUT_CACHE := 12
 
 ## QA only (screenshots, local tests): when set, random sections come from
@@ -110,6 +112,62 @@ static func random_section(seed: int) -> Dictionary:
 			return s
 	push_warning("no well-connected Tokyo zone for seed %d; using a rougher one" % seed)
 	return fallback
+
+
+## A compact square arena (`side` metres) cut from a battle zone of a
+## district: the portrait arena's map. A rectangle section, so it validates
+## and serializes like the older rectangle form. {} when none fits.
+static func arena_section(seed: int, side: int = SECTION_MIN_SIDE + 2) -> Dictionary:
+	side = clampi(side, SECTION_MIN_SIDE, SECTION_MAX_SIDE)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed, "arena"])
+	# Prefer open ground (plazas, wide streets): a low camera sees little of
+	# a dense block. Take the most open candidate, early-out on a good one.
+	var best := {}
+	var best_open := -1.0
+	for attempt in SECTION_ATTEMPTS:
+		var zone := random_section(seed + attempt * 7919)
+		if is_sheet(zone):
+			continue
+		var poly := section_polygon(zone)
+		if poly.is_empty():
+			continue
+		var c := Vector2.ZERO
+		for p in poly:
+			c += p
+		c /= poly.size()
+		var size: Array = district_info(str(zone["district"]))["size"]
+		for k in 6:
+			var jitter := Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * side * 0.5 * (k / 5.0)
+			var at := c + jitter - Vector2(side, side) * 0.5
+			var x := clampi(int(at.x), EDGE_MARGIN, int(size[0]) - side - EDGE_MARGIN)
+			var z := clampi(int(at.y), EDGE_MARGIN, int(size[1]) - side - EDGE_MARGIN)
+			var s := { "district": str(zone["district"]), "rect": Rect2i(x, z, side, side) }
+			if valid_section(s) and playable(s):
+				var open := open_share(s)
+				if open >= ARENA_OPEN_SHARE:
+					return s
+				if open > best_open:
+					best_open = open
+					best = s
+	return best
+
+
+## Share of the section's 1 m cells that are open street.
+static func open_share(s: Dictionary) -> float:
+	var lay := layout(s)
+	if lay == null:
+		return 0.0
+	var geo := CityGeometry.new(lay.bounds, lay.buildings, lay.solids, lay.decks, lay.blocked)
+	var b := lay.bounds
+	var open := 0
+	var total := 0
+	for x in int(b.size.x):
+		for z in int(b.size.y):
+			total += 1
+			if geo.ground_ok(b.position + Vector2(x + 0.5, z + 0.5)):
+				open += 1
+	return float(open) / maxf(1.0, float(total))
 
 
 static func zone_count(id: String) -> int:

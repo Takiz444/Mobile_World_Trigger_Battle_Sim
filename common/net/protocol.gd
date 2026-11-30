@@ -32,8 +32,11 @@ extends RefCounted
 ##     plan routes on it, so they must update.
 ## 12: battle zones follow the streets: "map" is ["asakusa", zone index];
 ##     district data rebuilt (grid-aligned, lower buildings, zones).
-const VERSION := 12
-const MIN_SUPPORTED := 12
+## 13: faster fights: Trion 40 (+5 per HP talent) and triggers spend Trion
+##     when they go off (TriggerCard.trion_use_cost). Older clients would
+##     predict different Trion, so they must update.
+const VERSION := 13
+const MIN_SUPPORTED := 13
 
 
 static func is_supported(client_version: int, min_supported: int = MIN_SUPPORTED) -> bool:

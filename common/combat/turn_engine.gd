@@ -213,16 +213,16 @@ func _state_phase(t0: float, t1: float, events: Array[CombatEvent]) -> void:
 					events.append(CombatEvent.new(t1, CombatEvent.Phase.STATE, "%s turns to keep watch" % u.display_name(), u))
 				"Bagworm":
 					r["act_done"][k] = true
-					if not u.stealth_active:
+					if not u.stealth_active and spend(u, a.card, t1, events):
 						u.stealth_active = true
 						events.append(CombatEvent.new(t1, CombatEvent.Phase.STATE, "%s activates Bagworm (stealth)" % u.display_name(), u))
 				"Spider":
 					r["act_done"][k] = true
-					if u.pos.distance_to(a.point) <= SPIDER_RANGE + 0.01 and _ms.geometry().ground_ok(a.point):
+					if u.pos.distance_to(a.point) > SPIDER_RANGE + 0.01 or not _ms.geometry().ground_ok(a.point):
+						events.append(CombatEvent.new(t1, CombatEvent.Phase.STATE, "%s can't string Spider wire there" % u.display_name(), u))
+					elif spend(u, a.card, t1, events):
 						_ms.wires.append({ "pos": a.point, "team": u.team })
 						events.append(CombatEvent.new(t1, CombatEvent.Phase.STATE, "%s strings a Spider wire" % u.display_name(), u))
-					else:
-						events.append(CombatEvent.new(t1, CombatEvent.Phase.STATE, "%s can't string Spider wire there" % u.display_name(), u))
 				"Wait":
 					r["act_done"][k] = true
 
@@ -445,6 +445,8 @@ func _resolve_attack(attacker: UnitState, a: PlanAction, t: float, events: Array
 		# so the other side doesn't see this either).
 		events.append(CombatEvent.new(t, CombatEvent.Phase.ATTACK, "%s has no shot at %s with %s" % [attacker.display_name(), target.display_name(), card.card_name], attacker))
 		return
+	if not spend(attacker, card, t, events):
+		return
 	_face(attacker, target.pos)
 	if not always_hit and _ms.rng.randf() > hit_chance(attacker, target, card):
 		events.append(CombatEvent.new(t, CombatEvent.Phase.ATTACK, "%s misses %s" % [attacker.display_name(), target.display_name()], attacker, target))
@@ -458,6 +460,22 @@ func _resolve_attack(attacker: UnitState, a: PlanAction, t: float, events: Array
 	var damage := maxi(0, roundi(raw - mitigation))
 	pending.append({ "target": target, "damage": damage, "effect": "" })
 	events.append(CombatEvent.new(t, CombatEvent.Phase.ATTACK, "%s hits %s with %s for %d (mitigated %.1f)" % [attacker.display_name(), target.display_name(), card.card_name, damage, mitigation], attacker, target, damage))
+
+
+## A trigger going off costs the user `card.trion_use_cost` Trion (the same
+## pool hits drain). Never the last point: if the user can't afford it, the
+## action fizzles. Returns whether it goes off. The spend event carries the
+## amount in `damage` (actor = target = the user).
+func spend(u: UnitState, card: TriggerCard, t: float, events: Array[CombatEvent]) -> bool:
+	var cost := card.trion_use_cost
+	if cost <= 0:
+		return true
+	if u.trion_hp <= cost:
+		events.append(CombatEvent.new(t, CombatEvent.Phase.STATE, "%s is too low on Trion for %s" % [u.display_name(), card.card_name], u))
+		return false
+	u.trion_hp -= cost
+	events.append(CombatEvent.new(t, CombatEvent.Phase.STATE, "%s spends %d Trion on %s" % [u.display_name(), cost, card.card_name], u, u, cost))
+	return true
 
 
 ## Whether `attacker` can land `card` on `target` right now: in reach, the

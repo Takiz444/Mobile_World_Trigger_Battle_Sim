@@ -141,6 +141,24 @@ static func city(section: Rect2i = Rect2i()) -> MapData:
 	return m
 
 
+## Compact 12x10 tutorial courtyard (offset cols 0..11, rows 0..9): neat
+## 2-floor buildings flank the north (rows 0..1) and south (rows 8..9) edges
+## while the whole central street corridor (rows 2..7) stays open, so the
+## player and the Training Bot face each other across a clear street.
+static func tutorial_arena() -> MapData:
+	var m := MapData.new()
+	for row in 10:
+		for col in 12:
+			m.tiles[offset_to_axial(col, row)] = true
+	for row in [0, 1, 8, 9]:
+		for col in [1, 2, 3, 8, 9, 10]:
+			m.buildings[offset_to_axial(col, row)] = 2
+	m.spawns[0] = [offset_to_axial(3, 5)]
+	m.spawns[1] = [offset_to_axial(8, 5)]
+	m.center = offset_to_axial(5, 5)
+	return m
+
+
 ## Facing (0..5) from `hex` that points most directly at the map center
 ## (compared in world space — several hex directions can tie on distance).
 func facing_toward_center(hex: Vector2i) -> int:

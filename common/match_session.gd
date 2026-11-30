@@ -22,3 +22,6 @@ static var squad: Array[UnitData] = []
 ## instead of a Tokyo zone. Cleared by
 ## the Hangar.
 static var test_stage: bool = false
+## Interactive 3-turn onboarding match on the compact tutorial courtyard
+## (MapData.tutorial_arena). Cleared by the Hangar.
+static var tutorial: bool = false

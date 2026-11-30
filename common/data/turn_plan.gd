@@ -131,6 +131,20 @@ func act_schedule(unit: int) -> Array:
 	return out
 
 
+## Trion this character's Action lane spends if every action goes off.
+func trion_spend(unit: int) -> int:
+	var total := 0
+	for a in lane(unit, ACT_LANE):
+		total += a.card.trion_use_cost
+	return total
+
+
+## Whether `us` can afford one more `card` on top of what it already plans
+## (a character never spends its last point of Trion).
+func can_afford(us: UnitState, unit: int, card: TriggerCard) -> bool:
+	return card.trion_use_cost <= 0 or trion_spend(unit) + card.trion_use_cost < us.trion_hp
+
+
 func act_used(unit: int) -> float:
 	var s := act_schedule(unit)
 	return 0.0 if s.is_empty() else float(s.back()["end"])
