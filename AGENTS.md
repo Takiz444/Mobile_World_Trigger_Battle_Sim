@@ -32,7 +32,7 @@ All UI and 3D board scenes are built **procedurally in GDScript** from minimal r
 | `deploy/` | `Dockerfile` (`server` + `web` Caddy targets), `docker-compose.yml`, `Caddyfile`, `fetch_web_templates.py`, `bootstrap.sh`, `backup.sh`, `mongo-gateway/`, `native/` (`install.sh`, `make_bundle.sh`). |
 | `tools/` | `tools/serve_web.py` (local Web export + HTTP dev server with optional same-origin API proxy), `tools/tokyo/` (PLATEAU/OSM district builder). |
 | `docs/` | `docs/multiplayer/LAUNCH_PLAN.md`, `docs/tutorial/` (`UX_NITS_LOG.md`), `docs/web/`. |
-| `test/` | Headless suites (`rules_test`, `tokyo_test`, `smoke_test`, `security_test`, `net_test`, `online_test`, `live_test`, `account_test`, `auth0_test`, `matchmaking_test`, `store_test`, `stress_test`) + headed visual QA (`screenshot.tscn`, `tokyo_shot.tscn`). |
+| `test/` | Headless suites (`rules_test`, `tokyo_test`, `smoke_test`, `security_test`, `net_test`, `online_test`, `live_test`, `account_test`, `auth0_test`, `matchmaking_test`, `store_test`, `stress_test`) + headless `tutorial_test`, `dos_style_test` + headed visual QA (`screenshot.tscn`, `tokyo_shot.tscn`) + headed drivers (`arena_e2e_headed`, `tutorial_e2e_headed`, `fx_gallery_headed`, `match_film_headed`). |
 
 ## Architectural Invariants (Do Not Break)
 
@@ -80,6 +80,18 @@ python3 tools/serve_web.py --proxy http://127.0.0.1:8080
 ```bash
 godot --path . res://test/screenshot.tscn -- out.png [ortho_size] [pitch_deg] [turns] [center|unit]
 ```
+
+### Portrait Match Film (Headed Movie Maker)
+```bash
+# Parse-check first so a typo cannot leave an idle window open.
+godot --headless --path . --check-only --script res://test/match_film_headed.gd
+# Temporary override.cfg (git-ignored) gives the 780x1688 portrait movie size:
+#   [display] window/size/window_width_override=780, window_height_override=1688
+godot --path . --fixed-fps 30 --quit-after 15000 --write-movie /abs/out.avi \
+    res://test/match_film_headed.tscn -- seed=2
+ffmpeg -i /abs/out.avi -an -c:v libx264 -crf 23 -pix_fmt yuv420p -movflags +faststart out.mp4
+```
+Receipts land in `docs/tutorial/2026-11-30-match-film/runs/`. Delete `override.cfg` afterwards.
 
 ### Run Headless Backend Locally
 ```bash
