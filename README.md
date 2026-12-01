@@ -40,9 +40,9 @@ See `Project Docs/GDDV1.pdf` for the full design document.
 
 Naming: `snake_case` for files/folders, `PascalCase` for node names.
 
-**Look.** Every screen draws through `style/`: the landscape board, the
-tutorial and the portrait arena share the same palette, world shader, cards
-and combat effects. `GameStyle.look` (or `-- --style=classic` on the command
+**Look.** Every screen draws through `style/`: the Welcome, Hangar and
+Profile menus, the landscape board, the tutorial and the portrait arena share
+the same palette, pixel font, world shader, cards and combat effects. `GameStyle.look` (or `-- --style=classic` on the command
 line) switches the whole game between the pixel look and the classic one.
 
 ## Implemented So Far
