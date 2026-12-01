@@ -11,24 +11,39 @@ See `Project Docs/GDDV1.pdf` for the full design document.
 
 ```
 /project.godot
-/common/           # Shared resources, math, and data definitions
-    /hex_grid/     # Hexagonal grid math (axial coords, pathfinding, mesh)
-    /data/         # Core Resource/RefCounted definitions
+/common/           # Shared rules and data (client and server run the same code)
+    /hex_grid/     # Legacy sheet coordinates
+    /data/         # Cards, units, talents, turn plans
+    /map/          # Tokyo districts, city geometry, battle zones
     /combat/       # Deterministic continuous-time turn engine + shared match runner
-    /net/          # JSON codec, HTTP client, HTTP server
-/entities/         # Units, actors (future)
+    /net/          # JSON codec, HTTP/WebSocket client and server, ladder, accounts
+/style/            # The look, applied to every screen (GameStyle switch)
+    game_style.gd  # PIXEL (default) or CLASSIC; apply_world / apply_ui
+    dos_style.gd   # 16-colour DOS palette, 5x7 pixel font, per-card sprite art
+    pixel_card.gd  # pixel trigger card (sway, shine, hover, fly into lane)
+    pixel_toon.gd  # 3D pixel art: low-res render, toon light, outlines, palette snap
+    /fx/           # combat effects: per-card recipes, hit-stop, shake, pop-ups
 /ui/
-    /timeline/     # two 6-second lanes per character (the planning UI)
-    /event_log/    # On-screen combat log panel
-    /hangar/       # pre-match deck-builder (Trigger Holder + Trion budget)
+    /welcome/      # sign-in / guest (main scene)
+    /hangar/       # Home (Ranked / Practice / Friend), squad, loadout, presets
+    /profile/      # rank, history, favourite move
+    /timeline/     # landscape planning HUD: two 6-second lanes + hand
+    /event_log/    # on-screen combat log
 /levels/
-    /board/        # 3D city diorama (board + camera + controller)
-/server/           # Headless REST backend (async multiplayer)
-/test/             # Headless smoke / networking tests
-/addons/           # Third-party plugins
+    /board/        # landscape battle: 3D city diorama, camera, match controller
+    /arena/        # portrait battle (Clash-style) vs AI: drawn paths, card hand
+    /tutorial/     # guided 3-turn tutorial on the board
+/server/           # Headless REST + WebSocket backend
+/test/             # Headless suites + headed drivers
+/docs/             # Design notes, UX log, evidence captures (.gdignore: not game assets)
 ```
 
 Naming: `snake_case` for files/folders, `PascalCase` for node names.
+
+**Look.** Every screen draws through `style/`: the landscape board, the
+tutorial and the portrait arena share the same palette, world shader, cards
+and combat effects. `GameStyle.look` (or `-- --style=classic` on the command
+line) switches the whole game between the pixel look and the classic one.
 
 ## Implemented So Far
 
@@ -336,7 +351,11 @@ Naming: `snake_case` for files/folders, `PascalCase` for node names.
 
 ## Run It
 
-**Local play:** open the project in Godot and press F5 (main scene is the Hangar).
+**Local play:** open the project in Godot and press F5 (main scene is the
+Welcome screen; Continue as guest leads to the Hangar). Hangar → Home →
+**Practice** has the landscape practice match (BATTLE), **Play Tutorial**, and
+**Arena (portrait)**. The portrait arena also runs on its own:
+`godot --path . res://levels/arena/arena.tscn`.
 
 **Flow:**
 1. **Squad Setup (Hangar)** — spend the talent points and configure each
