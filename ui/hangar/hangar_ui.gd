@@ -50,6 +50,7 @@ var resumable: Array = []
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	UiTheme.install(get_tree())
+	GameStyle.apply_menu(self)
 	MatchSession.test_stage = false
 	MatchSession.tutorial = false
 	if MatchSession.server_url == ServerConfig.DEV_URL or not ServerConfig.allow_custom_server():

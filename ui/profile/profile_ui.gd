@@ -20,6 +20,7 @@ var _signed_in := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	UiTheme.install(get_tree())
+	GameStyle.apply_menu(self)
 	_conn = GameConnection.new()
 	_conn.name = "GameConnection"
 	add_child(_conn)

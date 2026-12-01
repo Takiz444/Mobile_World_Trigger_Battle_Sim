@@ -42,6 +42,7 @@ var _t := 0.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	UiTheme.install(get_tree())
+	GameStyle.apply_menu(self)
 	if MatchSession.server_url == ServerConfig.DEV_URL or not ServerConfig.allow_custom_server():
 		MatchSession.server_url = ServerConfig.default_url()
 	var signed_in := AccountStore.is_signed_in(AccountStore.load_for(MatchSession.server_url)) and not start_on_create

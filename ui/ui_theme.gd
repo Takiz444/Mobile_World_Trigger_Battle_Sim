@@ -52,7 +52,25 @@ static var _icons := {}
 static func get_theme() -> Theme:
 	if _theme == null:
 		_theme = _build()
+		if GameStyle.pixel():
+			_pixelize(_theme)
 	return _theme
+
+
+## The pixel look (GameStyle): DosStyle's pixel font and square, unsmoothed
+## boxes; colours stay (the menu's DOS palette pass snaps them on screen).
+static func _pixelize(t: Theme) -> void:
+	t.default_font = DosStyle.font()
+	for type in t.get_stylebox_type_list():
+		for sb_name in t.get_stylebox_list(type):
+			var sb := t.get_stylebox(sb_name, type)
+			if sb is StyleBoxFlat:
+				t.set_stylebox(sb_name, type, GameStyle.square_box(sb as StyleBoxFlat))
+
+
+## Corner radius in the current look (pixel art has no round corners).
+static func corner(r: int) -> int:
+	return 0 if GameStyle.pixel() else r
 
 
 ## Installs the theme on the whole window (every Control inherits it).
@@ -102,10 +120,11 @@ static func panel_style(fill: Color = PANEL, edge: Color = PANEL_EDGE, radius: i
 	sb.bg_color = fill
 	sb.border_color = edge
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(radius)
+	sb.set_corner_radius_all(corner(radius))
 	sb.set_content_margin_all(10)
 	sb.shadow_color = Color(0, 0, 0, 0.35)
-	sb.shadow_size = 6
+	sb.shadow_size = 0 if GameStyle.pixel() else 6
+	sb.anti_aliasing = not GameStyle.pixel()
 	return sb
 
 
@@ -123,7 +142,8 @@ static func style_primary(b: Button, color: Color = ACCENT) -> void:
 				sb.bg_color = Color(color.r, color.g, color.b, 0.22)
 			_:
 				sb.bg_color = color
-		sb.set_corner_radius_all(8)
+		sb.set_corner_radius_all(corner(8))
+		sb.anti_aliasing = not GameStyle.pixel()
 		sb.content_margin_left = 16
 		sb.content_margin_right = 16
 		sb.content_margin_top = 10
@@ -150,6 +170,8 @@ static func label(text: String, size: int = 16, color: Color = TEXT) -> Label:
 
 ## The display face (Rajdhani Bold) for titles, numbers, and big buttons.
 static func display_font() -> Font:
+	if GameStyle.pixel():
+		return DosStyle.font()
 	if _display_font == null:
 		_display_font = load("res://ui/fonts/Rajdhani-Bold.ttf") as Font
 		if _display_font == null:
@@ -159,6 +181,8 @@ static func display_font() -> Font:
 
 ## The body face, emboldened (the default font ships one weight).
 static func bold_font() -> Font:
+	if GameStyle.pixel():
+		return DosStyle.font()
 	if _bold_font == null:
 		var v := FontVariation.new()
 		v.base_font = ThemeDB.fallback_font
@@ -331,9 +355,9 @@ static func box(fill: Color, edge: Color = Color(0, 0, 0, 0), radius: int = 12, 
 	sb.bg_color = fill
 	sb.border_color = edge
 	sb.set_border_width_all(edge_width if edge.a > 0.0 else 0)
-	sb.set_corner_radius_all(radius)
+	sb.set_corner_radius_all(corner(radius))
 	sb.set_content_margin_all(margin)
-	sb.anti_aliasing = true
+	sb.anti_aliasing = not GameStyle.pixel()
 	return sb
 
 

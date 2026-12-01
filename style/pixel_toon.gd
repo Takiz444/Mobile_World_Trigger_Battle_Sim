@@ -28,18 +28,7 @@ const PALETTE_LAYER := -1
 func add_palette() -> void:
 	if not DOS_PALETTE:
 		return
-	var layer := CanvasLayer.new()
-	layer.name = "DosPalette"
-	layer.layer = PALETTE_LAYER
-	var rect := ColorRect.new()
-	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var mat := ShaderMaterial.new()
-	mat.shader = PALETTE_SHADER
-	mat.set_shader_parameter("pixel", float(PIXEL_SIZE))
-	rect.material = mat
-	layer.add_child(rect)
-	add_child(layer)
+	GameStyle.add_palette(self, PALETTE_LAYER, float(PIXEL_SIZE))
 
 
 func _enter_tree() -> void:
