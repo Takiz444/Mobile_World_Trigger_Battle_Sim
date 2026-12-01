@@ -41,7 +41,7 @@ func _fit() -> void:
 	size = get_viewport().get_visible_rect().size
 	# The board shows between the top bar, the planning panel, and the log.
 	board_rect = Rect2(0.0, TimelineUI.TOP_BAR_HEIGHT, size.x - 386.0,
-		size.y - TimelineUI.TOP_BAR_HEIGHT - TimelineUI.PANEL_HEIGHT)
+		size.y - TimelineUI.TOP_BAR_HEIGHT - TimelineUI.panel_height())
 
 
 func set_units(p_units: Array[UnitState]) -> void:
@@ -133,7 +133,7 @@ func _style(b: Button, u: UnitState, is_selected: bool) -> void:
 		sb.set_border_width_all(3 if is_selected else 2)
 		sb.shadow_color = Color(0, 0, 0, 0.45)
 		sb.shadow_size = 4
-		b.add_theme_stylebox_override(state, sb)
+		b.add_theme_stylebox_override(state, GameStyle.square_box(sb) if GameStyle.pixel() else sb)
 
 
 func _draw() -> void:

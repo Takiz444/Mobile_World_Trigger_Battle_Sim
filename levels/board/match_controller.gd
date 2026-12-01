@@ -1131,7 +1131,7 @@ func _fit_prediction_label() -> void:
 		return
 	var vs := get_viewport().get_visible_rect().size
 	if _tutorial_mode:
-		_prediction_label.position = Vector2(0, vs.y - TimelineUI.PANEL_HEIGHT - 32.0)
+		_prediction_label.position = Vector2(0, vs.y - TimelineUI.panel_height() - 32.0)
 	else:
 		_prediction_label.position = Vector2(0, TimelineUI.TOP_BAR_HEIGHT + 4.0)
 	_prediction_label.size = Vector2(vs.x, 34)

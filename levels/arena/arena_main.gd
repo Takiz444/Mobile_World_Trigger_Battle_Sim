@@ -51,7 +51,8 @@ func _setup_board() -> void:
 	cam.screen_offset_px = Vector2(0.0, -(ArenaHUD.BOTTOM_H - ArenaHUD.TOP_H) / 2.0)
 	add_child(cam)
 	_camera = cam
-	_pixel_toon.add_outlines(cam)
+	if _pixel_toon != null:
+		_pixel_toon.add_outlines(cam)
 
 
 func _setup_ui() -> void:

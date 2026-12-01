@@ -1,8 +1,9 @@
 class_name ActionCard
 extends PanelContainer
-## An action card in the planning hand: tap it to add the action to the end
-## of its lane. Shows how long it takes this character. The hand is a palette,
-## not a deck: cards are never used up.
+## An action card in the planning hand in the classic look (GameStyle.CLASSIC;
+## the pixel look uses PixelCard): tap it to add the action to the end of its
+## lane. Shows how long it takes this character. The hand is a palette, not a
+## deck: cards are never used up.
 
 signal tapped(card: TriggerCard)
 
@@ -18,6 +19,15 @@ const TYPE_COLORS := {
 var card: TriggerCard
 var _press := Vector2.INF
 var _sb: StyleBoxFlat
+
+
+## Classic accent colour of a card (by type; Jump as a move, Wait grey).
+static func accent(c: TriggerCard) -> Color:
+	if c == null or c.card_name == "Wait":
+		return Color(0.5, 0.55, 0.65)
+	if c.jump:
+		return TYPE_COLORS[TriggerCard.CardType.MOVE]
+	return TYPE_COLORS.get(c.card_type, Color(0.35, 0.55, 0.85))
 
 
 func _init(c: TriggerCard, data: UnitData = null) -> void:
@@ -53,12 +63,9 @@ func _init(c: TriggerCard, data: UnitData = null) -> void:
 	cost.add_theme_color_override("font_color", Color(0.7, 0.76, 0.86))
 	box.add_child(cost)
 
-	var accent: Color = TYPE_COLORS.get(c.card_type, Color(0.35, 0.55, 0.85))
-	if c.jump:
-		accent = TYPE_COLORS[TriggerCard.CardType.MOVE]
 	_sb = StyleBoxFlat.new()
 	_sb.bg_color = Color(0.13, 0.18, 0.28, 0.96)
-	_sb.border_color = accent
+	_sb.border_color = accent(c)
 	_sb.set_border_width_all(1)
 	_sb.border_width_top = 3
 	_sb.set_corner_radius_all(6)

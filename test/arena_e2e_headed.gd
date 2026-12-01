@@ -7,12 +7,15 @@ extends Node
 ##      full and the next agent comes up on its own
 ##   4. same for agents 2 and 3, then the turn plays (hit-stop / shake / pop-ups)
 ##   5. back to planning for turn 2
-## Saves screenshots and a receipt (receipt.json) to OUT_DIR. Refuses --headless.
+## Saves screenshots and a receipt (receipt.json) to OUT_DIR, or to the
+## directory given as `out=<dir>` (regression runs that must not overwrite the
+## committed evidence). Refuses --headless.
 ##
-##   godot --path . res://test/arena_e2e_headed.tscn
+##   godot --path . res://test/arena_e2e_headed.tscn [-- out=/abs/dir/]
 
 const OUT_DIR := "res://docs/tutorial/2026-11-30-portrait-arena/"
 
+var _out_dir := OUT_DIR
 var _arena: Node
 var _ctl: ArenaController
 var _hud: ArenaHUD
@@ -26,7 +29,10 @@ func _ready() -> void:
 		push_error("arena_e2e_headed must run headed")
 		get_tree().quit(2)
 		return
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("out="):
+			_out_dir = a.trim_prefix("out=").trim_suffix("/") + "/"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out_dir))
 	_arena = load("res://levels/arena/arena.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(_arena)
 	await get_tree().create_timer(2.5).timeout
@@ -37,10 +43,10 @@ func _ready() -> void:
 	_receipt["shots"] = _shots
 	_receipt["window"] = [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y]
 	_receipt["logical"] = [_hud.size.x, _hud.size.y]
-	var f := FileAccess.open(OUT_DIR + "receipt.json", FileAccess.WRITE)
+	var f := FileAccess.open(_out_dir + "receipt.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(_receipt, "  "))
 	f.close()
-	print("receipt: ", ProjectSettings.globalize_path(OUT_DIR + "receipt.json"))
+	print("receipt: ", ProjectSettings.globalize_path(_out_dir + "receipt.json"))
 	print("ARENA E2E %s (%d failures)" % ["PASS" if _fail == 0 else "FAIL", _fail])
 	get_tree().quit(0 if _fail == 0 else 1)
 
@@ -191,7 +197,7 @@ func _snap(name: String) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var img := get_viewport().get_texture().get_image()
-	var path := OUT_DIR + name + ".png"
+	var path := _out_dir + name + ".png"
 	img.save_png(path)
 	_shots.append(name + ".png")
 	print("  snap: ", ProjectSettings.globalize_path(path))

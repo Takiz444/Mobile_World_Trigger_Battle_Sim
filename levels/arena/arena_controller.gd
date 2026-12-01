@@ -450,7 +450,7 @@ func _on_card_dragging(slot: int, screen: Vector2) -> void:
 		var start := _plan.act_used(_active)
 		var a := PlanAction.new(card)
 		var d := _duration(a, TurnPlan.TURN_SECONDS - start)
-		preview = { "lane": TurnPlan.ACT_LANE, "start": start, "end": start + d, "label": ArenaHUD.label_of(card), "color": ArenaHUD.card_color(card) }
+		preview = { "lane": TurnPlan.ACT_LANE, "start": start, "end": start + d, "label": PixelCard.label_of(card), "color": PixelCard.color_of(card) }
 	_refresh(Vector2.INF, preview)
 	if card.card_type == TriggerCard.CardType.MELEE or card.card_type == TriggerCard.CardType.RANGED:
 		var e := _enemy_at_screen(screen)
@@ -459,7 +459,7 @@ func _on_card_dragging(slot: int, screen: Vector2) -> void:
 	elif not _hud.covers(screen):
 		var p := _ground_at(screen)
 		if p != Vector2.INF:
-			_board.add_marker(p, 0, ArenaHUD.card_color(card), 0.5)
+			_board.add_marker(p, 0, PixelCard.color_of(card), 0.5)
 
 
 ## Plays the card in hand `slot` for the planned character. `screen` is where
@@ -624,15 +624,15 @@ func _refresh(finger := Vector2.INF, preview: Dictionary = {}) -> void:
 			move_blocks.back()["label"] = "Path %.1fs" % (float(e["end"]) - float(move_blocks.back()["start"]))
 			continue
 		move_blocks.append({ "start": e["start"], "end": e["end"], "index": k, "walk": is_walk,
-			"label": ("Path %.1fs" % (float(e["end"]) - float(e["start"]))) if is_walk else ArenaHUD.label_of(a.card),
-			"color": ArenaHUD.BLUE if is_walk else ArenaHUD.card_color(a.card) })
+			"label": ("Path %.1fs" % (float(e["end"]) - float(e["start"]))) if is_walk else PixelCard.label_of(a.card),
+			"color": ArenaHUD.BLUE if is_walk else PixelCard.color_of(a.card) })
 	var act_blocks: Array = []
 	var acts := _plan.act_schedule(_active)
 	for k in acts.size():
 		var e: Dictionary = acts[k]
 		var a: PlanAction = e["action"]
 		act_blocks.append({ "start": e["start"], "end": e["end"], "index": k,
-			"label": "%s %.1f" % [ArenaHUD.label_of(a.card), float(e["end"]) - float(e["start"])], "color": ArenaHUD.card_color(a.card) })
+			"label": "%s %.1f" % [PixelCard.label_of(a.card), float(e["end"]) - float(e["start"])], "color": PixelCard.color_of(a.card) })
 	var mu := 0.0 if sched.is_empty() else float(sched.back()["end"])
 	_hud.set_lanes("%s · %s" % [u.unit_data.unit_name.to_upper(), _role(data)], move_blocks, act_blocks, mu, _plan.act_used(_active), preview)
 	_draw_overlays(finger)
@@ -755,7 +755,7 @@ func _plan_rows() -> Array:
 			moves.append([e["start"], e["end"]])
 		var acts: Array = []
 		for e in _plan.act_schedule(i):
-			acts.append({ "start": e["start"], "end": e["end"], "color": ArenaHUD.card_color((e["action"] as PlanAction).card) })
+			acts.append({ "start": e["start"], "end": e["end"], "color": PixelCard.color_of((e["action"] as PlanAction).card) })
 		rows.append({ "name": u.unit_data.unit_name.left(6), "color": ArenaHUD.TEXT if not u.is_bailed else ArenaHUD.DIM, "move": moves, "act": acts })
 	return rows
 

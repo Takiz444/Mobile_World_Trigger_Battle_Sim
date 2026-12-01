@@ -97,7 +97,7 @@ func _fit_viewport() -> void:
 		return
 	var panel_w := minf(368.0, maxf(240.0, vs.x * 0.44))
 	position = Vector2(vs.x - panel_w - 12.0, top)
-	size = Vector2(panel_w, maxf(0.0, vs.y - top - TimelineUI.PANEL_HEIGHT - 6.0))
+	size = Vector2(panel_w, maxf(0.0, vs.y - top - TimelineUI.panel_height() - 6.0))
 
 
 func set_turn(n: int) -> void:

@@ -39,8 +39,6 @@ const RED := Color("#ff5555")     # rival (DosStyle.TEAM[1])
 const TRION := DosStyle.TRION
 const GOOD := DosStyle.GOOD
 const INK := DosStyle.INK
-## Seconds between the shine sweeps across a card's art (Balatro-style).
-const SHINE_EVERY := 3.2
 
 ## True while the turn plays (or the match is over): cards and lanes ignore input.
 var locked := false
@@ -71,30 +69,6 @@ var _float_tween: Tween
 
 static func font() -> Font:
 	return DosStyle.font()
-
-
-## Card frame color (the style guide's per-card frame).
-static func card_color(card: TriggerCard) -> Color:
-	if card == null:
-		return DIM
-	return DosStyle.frame_color(card)
-
-
-## The seconds a card costs, as printed in its corner.
-static func card_time(card: TriggerCard, tempo: float) -> String:
-	if card == null:
-		return ""
-	if card.card_type == TriggerCard.CardType.SHIELD:
-		return "%.1f" % TurnPlan.DEFAULT_SHIELD_HOLD
-	if card.jump:
-		return "%.1f" % (CityGeometry.JUMP_TIME / tempo)
-	return "%.1f" % (card.action_time / maxf(tempo, 0.01))
-
-
-static func label_of(card: TriggerCard) -> String:
-	if card == null:
-		return ""
-	return "Jump" if card.jump else card.card_name
 
 
 func _ready() -> void:
@@ -416,22 +390,9 @@ func play_card_fx(slot: int, lane: int, t: float) -> void:
 	if slot < 0 or slot >= 4:
 		return
 	var src := _cards[slot]
-	var fly := CardView.new()
-	fly.hud = self
-	fly.card = src.card if _drag_proxy == null else _drag_proxy.card
-	fly.tempo = src.tempo
-	fly.size = CARD_SIZE
-	fly.pivot_offset = CARD_SIZE * 0.5
-	fly.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_drag_layer.add_child(fly)
-	fly.global_position = src.global_position
 	var lr := lane_rect(lane)
-	var to := Vector2(lr.position.x + lr.size.x * clampf(t / TurnPlan.TURN_SECONDS, 0.0, 1.0), lr.get_center().y) - CARD_SIZE * 0.5
-	var tw := fly.create_tween().set_parallel(true)
-	tw.tween_property(fly, "global_position", to, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(fly, "scale", Vector2(0.3, 0.3), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(fly, "modulate:a", 0.2, 0.22)
-	tw.chain().tween_callback(fly.queue_free)
+	var to := Vector2(lr.position.x + lr.size.x * clampf(t / TurnPlan.TURN_SECONDS, 0.0, 1.0), lr.get_center().y)
+	PixelCard.fly(src, _drag_layer, to, src.card if _drag_proxy == null else _drag_proxy.card)
 	_lanes.flash = 1.0
 	var ltw := _lanes.create_tween()
 	ltw.tween_interval(0.2)
@@ -568,21 +529,11 @@ static func box(ci: CanvasItem, r: Rect2, bg: Color, _radius: int = 0, edge: Col
 
 # === Views =========================================================================
 
-## One trigger card (or the small NEXT card).
-class CardView extends Control:
+## One trigger card in the hand (or the small NEXT card): the shared
+## PixelCard look, plus tap (quick play) and drag (aimed play).
+class CardView extends PixelCard:
 	var hud: ArenaHUD
-	var card: TriggerCard
-	var slot := -1
-	var tempo := 1.0
-	var mini := false
-	var placeholder := false
-	## False: the planned character can't pay this card's Trion (greyed out).
-	var affordable := true
-	var _press := Vector2.INF
 	var _dragging := false
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_STOP
 
 	func _gui_input(ev: InputEvent) -> void:
 		if slot < 0 or card == null or hud == null or hud.locked:
@@ -606,96 +557,6 @@ class CardView extends Control:
 				hud._begin_drag(self)
 			if _dragging:
 				hud._move_drag(self, ev.global_position)
-
-	## Seconds of unscaled frame time, so the idle sway ignores hit-stop and
-	## advances by frame (correct under --write-movie, unlike the wall clock).
-	var _t := 0.0
-
-	func _process(delta: float) -> void:
-		_t += delta / maxf(Engine.time_scale, 0.001)
-		if card != null and not placeholder:
-			queue_redraw()   # idle sway and shine
-
-	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size)
-		if placeholder:
-			_dashed(r, Color(ArenaHUD.TEXT, 0.5))
-			return
-		if card == null:
-			ArenaHUD.box(self, r, Color(ArenaHUD.INK, 0.25))
-			return
-		# Balatro-style idle: each card sways and bobs on its own phase.
-		var t := _t
-		var phase := float(slot) * 1.37 + (0.6 if mini else 0.0)
-		var sway := sin(t * 1.5 + phase) * 0.03 if slot >= 0 else 0.0
-		var bob := roundf(sin(t * 2.1 + phase) * 1.5) if slot >= 0 else 0.0
-		draw_set_transform(size * 0.5 + Vector2(0, bob), sway, Vector2.ONE)
-		var o := -size * 0.5
-		var frame := ArenaHUD.card_color(card)
-		var s := 1.0 if mini else 2.0
-		# Hard drop shadow, ink border, frame band, gray face with a white bevel.
-		draw_rect(Rect2(o + Vector2(3, 4), size), Color(ArenaHUD.INK, 0.6))
-		DosStyle.draw_box(self, Rect2(o, size), frame, ArenaHUD.INK, Color(0, 0, 0, 0), s)
-		var face := Rect2(o, size).grow(-s * 3.0)
-		DosStyle.draw_box(self, face, DosStyle.CARD_FACE, DosStyle.CARD_SHADE, DosStyle.CARD_LIGHT, s)
-		# Art window: the card's 16x16 sprite at a whole-pixel scale.
-		var px := 1 if mini else 3
-		var art_size := Vector2(16, 16) * px
-		var win := Rect2(Vector2(o.x + (size.x - art_size.x) * 0.5 - s * 2.0, face.position.y + s * 2.0 + (0.0 if mini else 8.0)), art_size + Vector2(s * 4.0, s * 4.0))
-		DosStyle.draw_box(self, win, ArenaHUD.INK if not mini else DosStyle.PANEL, ArenaHUD.INK, Color(0, 0, 0, 0), s)
-		var art_rect := Rect2(win.position + Vector2(s * 2.0, s * 2.0), art_size)
-		draw_texture_rect(DosStyle.sprite(card.card_name), art_rect, false)
-		if not mini:
-			_shine(art_rect, t + phase)
-		# Name plate.
-		var plate := Rect2(face.position.x + s, face.end.y - (12.0 if mini else 16.0), face.size.x - s * 2.0, 12.0 if mini else 14.0)
-		ArenaHUD.box(self, plate, ArenaHUD.INK)
-		ArenaHUD.text(self, Vector2(plate.position.x, plate.end.y - (3.0 if mini else 4.0)), ArenaHUD.label_of(card).to_upper(), 8,
-			ArenaHUD.TEXT, plate.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-		if mini:
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			ArenaHUD.text(self, Vector2(0, -4), "NEXT", 8, ArenaHUD.DIM, size.x, HORIZONTAL_ALIGNMENT_CENTER)
-			return
-		# Seconds of the 6 s lane (yellow chip) and Trion per use (magenta chip).
-		_chip(o + Vector2(-4, -5), ArenaHUD.card_time(card, tempo), ArenaHUD.ACTIVE, ArenaHUD.INK)
-		if card.trion_use_cost > 0:
-			_chip(o + Vector2(size.x - 18, -5), str(card.trion_use_cost), ArenaHUD.TRION, ArenaHUD.INK)
-		if not affordable:
-			_dither(Rect2(o, size))
-			ArenaHUD.text(self, Vector2(o.x, o.y + size.y * 0.5 + 4), "NO TRION", 8, ArenaHUD.TRION, size.x, HORIZONTAL_ALIGNMENT_CENTER)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-	func _chip(at: Vector2, label: String, fill: Color, ink: Color) -> void:
-		var w := maxf(22.0, DosStyle.text_width(label, 1) + 8.0)
-		var r := Rect2(at, Vector2(w, 16))
-		draw_rect(Rect2(r.position + Vector2(2, 2), r.size), Color(ArenaHUD.INK, 0.6))
-		DosStyle.draw_box(self, r, fill, ArenaHUD.INK, DosStyle.CARD_LIGHT, 2.0)
-		DosStyle.draw_text(self, Vector2(r.position.x, r.end.y - 4), label, 1, ink, r.size.x, HORIZONTAL_ALIGNMENT_CENTER, Color(0, 0, 0, 0))
-
-	## A diagonal white glint crossing the art every SHINE_EVERY seconds.
-	func _shine(r: Rect2, t: float) -> void:
-		var k := fmod(t, ArenaHUD.SHINE_EVERY) / 0.35
-		if k > 1.0:
-			return
-		var x := r.position.x - r.size.y + (r.size.x + r.size.y) * k
-		for y in range(0, int(r.size.y), 3):
-			var px := x + y
-			if px >= r.position.x and px + 6.0 <= r.end.x:
-				draw_rect(Rect2(px, r.end.y - y - 3, 6, 3), Color(DosStyle.CARD_LIGHT, 0.7))
-
-	## Checkerboard dither over the card (the DOS way to grey something out).
-	func _dither(r: Rect2) -> void:
-		for y in range(0, int(r.size.y), 2):
-			for x in range((y / 2) % 2 * 2, int(r.size.x), 4):
-				draw_rect(Rect2(r.position + Vector2(x, y), Vector2(2, 2)), Color(ArenaHUD.INK, 0.85))
-
-	func _dashed(r: Rect2, c: Color) -> void:
-		for x in range(0, int(r.size.x), 8):
-			draw_rect(Rect2(x, 0, 4, 2), c)
-			draw_rect(Rect2(x, r.size.y - 2, 4, 2), c)
-		for y in range(0, int(r.size.y), 8):
-			draw_rect(Rect2(0, y, 2, 4), c)
-			draw_rect(Rect2(r.size.x - 2, y, 2, 4), c)
 
 
 ## Top bar: exit, both squads' standing characters, turn and plan clock.

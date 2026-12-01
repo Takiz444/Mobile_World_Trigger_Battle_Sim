@@ -69,6 +69,12 @@ var _tag_view: Control = null
 var _name_labels: Dictionary = {}    # UnitState -> Label3D (hidden with pixel_tags)
 
 
+func _ready() -> void:
+	# The pixel look draws every scene's tags in the pixel font (GameStyle).
+	if GameStyle.pixel() and not pixel_tags:
+		pixel_tags = true
+
+
 ## Team identity color (DosStyle: light cyan vs light red). The team ring's
 ## shape (circle vs diamond) and the facing chevron back it up.
 static func team_color(team: int) -> Color:
@@ -1217,6 +1223,8 @@ func _draw_tags(ci: Control) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
+	# 1x on the 390-wide portrait canvas, 2x on the 1280-wide landscape one.
+	var s := 2 if ci.get_viewport_rect().size.x > 800.0 else 1
 	for u in _markers:
 		var root: Node3D = _markers[u]
 		var unit: UnitState = u
@@ -1227,14 +1235,14 @@ func _draw_tags(ci: Control) -> void:
 			continue
 		var p := cam.unproject_position(head).round()
 		var name_text := unit.unit_data.unit_name.to_upper()
-		var w := DosStyle.text_width(name_text, 1)
+		var w := DosStyle.text_width(name_text, s)
 		var col := team_color(unit.team)
 		if unit == _selected:
 			col = SELECT_COLOR
-		DosStyle.draw_text(ci, p + Vector2(-w * 0.5, -10), name_text, 1, col)
+		DosStyle.draw_text(ci, p + Vector2(-w * 0.5, -10 * s), name_text, s, col)
 		var hp_text := str(unit.trion_hp)
-		var hw := DosStyle.text_width(hp_text, 1)
-		DosStyle.draw_text(ci, p + Vector2(-hw * 0.5, 0), hp_text, 1, DosStyle.TEXT)
+		var hw := DosStyle.text_width(hp_text, s)
+		DosStyle.draw_text(ci, p + Vector2(-hw * 0.5, 0), hp_text, s, DosStyle.TEXT)
 
 
 class TagView extends Control:

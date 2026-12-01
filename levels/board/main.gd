@@ -16,11 +16,9 @@ var _pixel_toon: PixelToon
 
 func _ready() -> void:
 	UiTheme.install(get_tree())
-	# Before anything 3D is built, so every material that enters the tree gets the toon look.
-	_pixel_toon = PixelToon.new()
-	_pixel_toon.name = "PixelToon"
-	add_child(_pixel_toon)
-	_pixel_toon.add_palette()
+	# Before anything 3D is built, so every material that enters the tree gets
+	# the look (null in the classic look).
+	_pixel_toon = GameStyle.apply_world(self)
 	_setup_environment()
 	_setup_lights()
 	_setup_board()
@@ -58,7 +56,7 @@ func _setup_environment() -> void:
 	env.glow_bloom = 0.0
 	env.glow_hdr_threshold = 1.0
 	# Off for the pixel-art look: at 1/PixelToon.PIXEL_SIZE resolution SSAO noise becomes speckles.
-	env.ssao_enabled = false
+	env.ssao_enabled = not GameStyle.pixel()
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 1.6
 	env.fog_enabled = true
@@ -116,10 +114,11 @@ func _setup_board() -> void:
 	cam.pitch = deg_to_rad(35.264)
 	# Center the board in the area left free by the UI: the combat log covers
 	# ~380 px on the right, the top bar 44 px, the timeline ~250 px at the bottom.
-	cam.screen_offset_px = Vector2(-190.0, -(TimelineUI.PANEL_HEIGHT - TimelineUI.TOP_BAR_HEIGHT) / 2.0)
+	cam.screen_offset_px = Vector2(-190.0, -(TimelineUI.panel_height() - TimelineUI.TOP_BAR_HEIGHT) / 2.0)
 	add_child(cam)
 	_camera = cam
-	_pixel_toon.add_outlines(cam)
+	if _pixel_toon != null:
+		_pixel_toon.add_outlines(cam)
 
 
 func _setup_ui() -> void:
@@ -127,6 +126,8 @@ func _setup_ui() -> void:
 	layer.name = "UILayer"
 	add_child(layer)
 	_ui_layer = layer
+	# Every HUD Control (timeline, log, tutorial, banners, result) in the look.
+	GameStyle.apply_ui(layer)
 
 	var timeline := TimelineUI.new()
 	timeline.name = "TimelineUI"

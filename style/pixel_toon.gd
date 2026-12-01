@@ -10,11 +10,12 @@ extends Node
 ## - Outlines: pixel_outline.gdshader on a full-screen quad, Forward+/Mobile only (WebGL has no
 ##   normal-roughness buffer; GfxLite builds skip it).
 ##
-## Add one PixelToon to the board scene before the world is built (main.gd does this).
+## Part of the pixel look (GameStyle). GameStyle.apply_world adds one to a
+## scene before its world is built (main.gd does this); the classic look adds none.
 
 const PIXEL_SIZE := 3 # screen pixels per art pixel
-const OUTLINE_SHADER := preload("res://levels/board/pixel_outline.gdshader")
-const PALETTE_SHADER := preload("res://levels/board/dos_palette.gdshader")
+const OUTLINE_SHADER := preload("res://style/pixel_outline.gdshader")
+const PALETTE_SHADER := preload("res://style/dos_palette.gdshader")
 ## The world snaps to DosStyle's 16 DOS colors (dos_palette.gdshader).
 const DOS_PALETTE := true
 ## Canvas layer of the palette pass: above the 3D view, under ScreenFx (0)

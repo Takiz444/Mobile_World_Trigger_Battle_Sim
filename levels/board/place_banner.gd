@@ -43,9 +43,10 @@ func _init() -> void:
 	_card.modulate.a = 0.0
 	_credit = Label.new()
 	_credit.add_theme_font_size_override("font_size", 11)
+	_credit.set_meta(&"pixel_min_scale", 1)   # fine print: 1x in the pixel look
 	_credit.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
 	_credit.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_credit.position = Vector2(8, -TimelineUI.PANEL_HEIGHT - 18)
+	_credit.position = Vector2(8, -TimelineUI.panel_height() - 18)
 	_credit.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_credit)
 
@@ -73,4 +74,4 @@ func show_place(section: Dictionary) -> void:
 func _process(_delta: float) -> void:
 	# Keep the credit just above the timeline whatever the window size.
 	var vs := get_viewport_rect().size
-	_credit.position = Vector2(8, vs.y - TimelineUI.PANEL_HEIGHT - 18)
+	_credit.position = Vector2(8, vs.y - TimelineUI.panel_height() - 18)

@@ -11,22 +11,26 @@ extends Control
 ## shorter). Tap a card to add it to the end of its lane, tap the board to
 ## aim it, tap a block to select it, right-click / double-tap to remove it.
 ## The middle of the screen passes input through to the 3D board.
+##
+## The look comes from GameStyle: in the pixel look the hand is PixelCards
+## (sway, shine, hover lift, fly into the lane when played) and the panels,
+## ruler, lanes and blocks are drawn in the DosStyle palette and pixel font.
 
 signal unit_selected(unit_index: int)
 signal plan_submitted
 ## The selected block, or the plan, changed (the board refreshes previews).
 signal selection_changed
 
-const READY_COLOR := Color(0.45, 0.95, 0.6)
-const WARN_COLOR := Color(1.0, 0.78, 0.35)
-const ERROR_COLOR := Color(1.0, 0.5, 0.45)
-## HUD footprint, shared with the combat log and camera framing.
+## HUD footprint, shared with the combat log and camera framing (panel_height()).
 const TOP_BAR_HEIGHT := 52.0
-const PANEL_HEIGHT := 252.0
+const PANEL_HEIGHT_CLASSIC := 252.0
+const PANEL_HEIGHT_PIXEL := 284.0
 ## Lane width in pixels for the whole turn.
 const LANE_WIDTH := 720.0
 const LANE_HEIGHT := 40.0
 const HOLD_STEP := 0.25
+## A pixel card in the landscape hand (2x art).
+const PIXEL_CARD_SIZE := Vector2(68, 88)
 
 var _units: Array[UnitData] = []
 var _plan: TurnPlan
@@ -51,6 +55,11 @@ var _flash_until := 0
 ## submits without the unfinished parts.
 var _submit_armed_until := 0
 const SUBMIT_CONFIRM_MS := 4000
+
+
+## Height of the bottom planning panel in the current look.
+static func panel_height() -> float:
+	return PANEL_HEIGHT_PIXEL if GameStyle.pixel() else PANEL_HEIGHT_CLASSIC
 
 
 func _ready() -> void:
@@ -90,7 +99,7 @@ func _build_layout() -> void:
 	var top_bar := PanelContainer.new()
 	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	top_bar.offset_bottom = TOP_BAR_HEIGHT
-	_style_panel(top_bar, Color(0.07, 0.09, 0.14, 0.9))
+	top_bar.add_theme_stylebox_override("panel", GameStyle.panel_box(Color(0.07, 0.09, 0.14, 0.9), Vector4i(0, 0, 0, 3)))
 	add_child(top_bar)
 	_unit_tabs = HBoxContainer.new()
 	_unit_tabs.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -99,8 +108,8 @@ func _build_layout() -> void:
 
 	var bottom := PanelContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom.offset_top = -PANEL_HEIGHT
-	_style_panel(bottom, Color(0.06, 0.08, 0.12, 0.94))
+	bottom.offset_top = -panel_height()
+	bottom.add_theme_stylebox_override("panel", GameStyle.panel_box(Color(0.06, 0.08, 0.12, 0.94), Vector4i(0, 3, 0, 0)))
 	add_child(bottom)
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 6)
@@ -159,7 +168,7 @@ func _build_layout() -> void:
 		caption.text = "Movement" if lane_id == TurnPlan.MOVE_LANE else "Actions"
 		caption.custom_minimum_size = Vector2(92, LANE_HEIGHT)
 		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		caption.add_theme_color_override("font_color", Color(0.7, 0.76, 0.86))
+		caption.add_theme_color_override("font_color", GameStyle.dim_color())
 		caption.tooltip_text = "Where the character goes: Move, Jump, Wait" if lane_id == TurnPlan.MOVE_LANE \
 			else "What it does meanwhile: attacks, Shield, Look, Bagworm, Spider, Wait"
 		caption.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -178,9 +187,15 @@ func _build_layout() -> void:
 		row.add_child(left)
 		_left_labels.append(left)
 
+	if GameStyle.pixel():
+		# Room for the cards' corner chips and hover lift under the lanes.
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0, 6)
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vbox.add_child(gap)
 	_hand_row = HBoxContainer.new()
 	_hand_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_hand_row.add_theme_constant_override("separation", 6)
+	_hand_row.add_theme_constant_override("separation", 10 if GameStyle.pixel() else 6)
 	vbox.add_child(_hand_row)
 
 
@@ -191,14 +206,6 @@ func _small_button(text: String, tip: String) -> Button:
 	b.custom_minimum_size = Vector2(44, 40)
 	b.focus_mode = Control.FOCUS_NONE
 	return b
-
-
-func _style_panel(p: PanelContainer, color: Color) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = color
-	sb.set_corner_radius_all(6)
-	sb.set_content_margin_all(8)
-	p.add_theme_stylebox_override("panel", sb)
 
 
 # --- Refresh ----------------------------------------------------------------
@@ -222,7 +229,7 @@ func _refresh_unit_tabs() -> void:
 		var warn := not bailed and not _problem_of(i).is_empty()
 		b.text = "%s%s   %s" % ["! " if warn else "", _units[i].unit_name, hp_text]
 		if warn:
-			b.add_theme_color_override("font_color", WARN_COLOR)
+			b.add_theme_color_override("font_color", GameStyle.warn_color())
 		b.custom_minimum_size = Vector2(170, 40)
 		b.toggle_mode = true
 		b.button_pressed = (i == _current_unit)
@@ -269,7 +276,7 @@ func _refresh_lanes() -> void:
 		var used := 0.0 if sched.is_empty() else float(sched.back()["end"])
 		var left: Label = _left_labels[lane_id]
 		left.text = "%.1f s left" % maxf(0.0, TurnPlan.TURN_SECONDS - used)
-		left.add_theme_color_override("font_color", ERROR_COLOR if used > TurnPlan.TURN_SECONDS + TurnPlan.TIME_EPSILON else Color(0.7, 0.76, 0.86))
+		left.add_theme_color_override("font_color", GameStyle.error_color() if used > TurnPlan.TURN_SECONDS + TurnPlan.TIME_EPSILON else GameStyle.dim_color())
 	var sel := get_selected_action()
 	_hold_box.visible = sel != null and sel.uses_hold() and not _locked
 	if sel != null and sel.uses_hold():
@@ -284,6 +291,7 @@ func _refresh_lanes() -> void:
 		_submit_button.tooltip_text = "%s: %s" % [_units[int(problem["unit"])].unit_name, problem["text"]]
 	_refresh_unit_tabs()
 	_refresh_guide(error)
+	_refresh_hand_state()
 
 
 func _refresh_hand() -> void:
@@ -291,12 +299,66 @@ func _refresh_hand() -> void:
 		c.queue_free()
 	if _plan == null:
 		return
+	var k := 0
 	for card in _plan.get_available_actions(_current_unit):
 		if card.card_name == "Wait":
 			continue   # each lane has its own + Wait button
-		var ac := ActionCard.new(card, _units[_current_unit])
-		ac.tapped.connect(_on_card_tapped)
-		_hand_row.add_child(ac)
+		if GameStyle.pixel():
+			_hand_row.add_child(_pixel_card(card, k))
+		else:
+			var ac := ActionCard.new(card, _units[_current_unit])
+			ac.tapped.connect(_on_card_tapped)
+			_hand_row.add_child(ac)
+		k += 1
+	_refresh_hand_state()
+
+
+## A hand card in the pixel look: tap plays it, and it flies into its lane.
+func _pixel_card(card: TriggerCard, k: int) -> PixelCard:
+	var data := _units[_current_unit]
+	var pc := PixelCard.new()
+	pc.card = card
+	pc.slot = k
+	pc.tempo = data.tempo
+	pc.tap_enabled = true
+	pc.custom_minimum_size = PIXEL_CARD_SIZE
+	pc.tooltip_text = card.describe()
+	pc.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	if TurnPlan.is_move_card(card) and not card.jump:
+		pc.chip_text = "%.1fM/S" % TurnPlan.speed(data)
+	pc.tapped.connect(func(c: TriggerCard) -> void: _on_pixel_card_tapped(pc, c))
+	return pc
+
+
+## Greys out cards the character can't pay for and dims the hand when locked.
+func _refresh_hand_state() -> void:
+	if _hand_row == null or _plan == null:
+		return
+	var us: UnitState = _states[_current_unit] if _current_unit < _states.size() else null
+	for c in _hand_row.get_children():
+		if c is PixelCard:
+			var pc := c as PixelCard
+			pc.affordable = us == null or _plan.can_afford(us, _current_unit, pc.card)
+			pc.tap_enabled = not _locked
+		(c as Control).modulate.a = 0.45 if _locked else 1.0
+
+
+func _on_pixel_card_tapped(pc: PixelCard, card: TriggerCard) -> void:
+	var lane_id := TurnPlan.lane_for(card)
+	var before := _plan.lane(_current_unit, lane_id).size()
+	_on_card_tapped(card)
+	if _plan.lane(_current_unit, lane_id).size() <= before:
+		return
+	var sched: Array = _move_schedule() if lane_id == TurnPlan.MOVE_LANE else _plan.act_schedule(_current_unit)
+	var start := float(sched.back()["start"]) if not sched.is_empty() else 0.0
+	var track: Control = _tracks[lane_id]
+	var r := track.get_global_rect()
+	var to := Vector2(r.position.x + r.size.x * clampf(start / TurnPlan.TURN_SECONDS, 0.0, 1.0) + 17.0, r.get_center().y)
+	PixelCard.fly(pc, self, to)
+	var tw := track.create_tween()
+	track.modulate = Color(1.6, 1.6, 1.0)
+	tw.tween_interval(0.18)
+	tw.tween_property(track, "modulate", Color.WHITE, 0.3)
 
 
 func _move_schedule() -> Array:
@@ -317,14 +379,14 @@ func _refresh_guide(error: String = "") -> void:
 		return
 	var who := _units[_current_unit].unit_name
 	var text := ""
-	var color := Color(0.85, 0.9, 1.0)
+	var color := DosStyle.TEXT if GameStyle.pixel() else Color(0.85, 0.9, 1.0)
 	var sel := get_selected_action()
 	if _locked:
 		text = "Plan locked in. Watch the turn play out."
 	elif sel == null:
 		text = "%s: tap an action below. It goes on the end of its lane; you have %.0f seconds." % [who, TurnPlan.TURN_SECONDS]
 	elif sel.needs_target():
-		color = WARN_COLOR
+		color = GameStyle.warn_color()
 		match sel.card.card_name:
 			"Move":
 				text = "Tap the street or a roof to send %s there (tap a building again for lower floors)." % who
@@ -337,7 +399,7 @@ func _refresh_guide(error: String = "") -> void:
 			_:
 				text = "Tap an enemy to target with %s." % sel.card.card_name
 	elif sel.is_attack():
-		color = READY_COLOR
+		color = GameStyle.ready_color()
 		if sel.card.demolish and sel.has_point and sel.target_unit < 0:
 			text = "%s aimed at a building: it comes down. Tap it again for auto, or tap an enemy." % sel.card.card_name
 		elif sel.target_unit >= 0:
@@ -346,17 +408,17 @@ func _refresh_guide(error: String = "") -> void:
 			text = "%s on auto: hits the nearest enemy in reach. Tap an enemy to lock on%s." % [sel.card.card_name,
 				", or a building to bring it down" if sel.card.demolish else ""]
 	else:
-		color = READY_COLOR
+		color = GameStyle.ready_color()
 		text = "%s set. Add more, pick another character, or Submit Turn." % sel.card.card_name
 	if error != "" and not _locked and (sel == null or not sel.needs_target()):
 		text = "%s: %s" % [who, error]
-		color = ERROR_COLOR
+		color = GameStyle.error_color()
 	elif not _locked and (sel == null or not sel.needs_target()):
 		# Another character's plan is what holds up Submit: say so.
 		var problem := squad_problem()
 		if not problem.is_empty() and int(problem["unit"]) != _current_unit:
 			text = "%s needs attention: %s (tap the tab marked !)." % [_units[int(problem["unit"])].unit_name, problem["text"]]
-			color = WARN_COLOR
+			color = GameStyle.warn_color()
 	_guide.text = text
 	_guide.add_theme_color_override("font_color", color)
 
@@ -422,7 +484,7 @@ func plan_edited() -> void:
 ## A short message in the guide line (e.g. why a tap was refused).
 func flash(text: String) -> void:
 	_guide.text = text
-	_guide.add_theme_color_override("font_color", ERROR_COLOR)
+	_guide.add_theme_color_override("font_color", GameStyle.error_color())
 	_flash_until = Time.get_ticks_msec() + 2500
 
 
@@ -449,7 +511,8 @@ func get_hand_card_rect(card_name: String) -> Rect2:
 	if _hand_row == null:
 		return Rect2()
 	for c in _hand_row.get_children():
-		if c is ActionCard and (c as ActionCard).card != null and (c as ActionCard).card.card_name == card_name:
+		var hc: TriggerCard = c.get("card")
+		if hc != null and hc.card_name == card_name and not (c as Node).is_queued_for_deletion():
 			return (c as Control).get_global_rect()
 	return Rect2()
 
@@ -621,6 +684,14 @@ func _missing_targets() -> int:
 ## Seconds ruler over the lanes.
 class Ruler extends Control:
 	func _draw() -> void:
+		if GameStyle.pixel():
+			for s in int(TurnPlan.TURN_SECONDS) + 1:
+				var x := roundf(size.x * s / TurnPlan.TURN_SECONDS)
+				draw_rect(Rect2(x - 1, size.y - 4, 2, 4), DosStyle.DIM)
+				var label := "%dS" % s
+				var w := DosStyle.text_width(label)
+				DosStyle.draw_text(self, Vector2(clampf(x - w * 0.5, 0.0, size.x - w), size.y - 6), label, 1, DosStyle.DIM)
+			return
 		var font := get_theme_default_font()
 		for s in int(TurnPlan.TURN_SECONDS) + 1:
 			var x := size.x * s / TurnPlan.TURN_SECONDS
@@ -634,6 +705,13 @@ class Ruler extends Control:
 ## A lane's background with second marks.
 class Track extends Control:
 	func _draw() -> void:
+		if GameStyle.pixel():
+			DosStyle.draw_box(self, Rect2(Vector2.ZERO, size), Color(DosStyle.INK, 0.55), Color(DosStyle.LINE, 0.5))
+			for s in range(1, int(TurnPlan.TURN_SECONDS)):
+				var x := roundf(size.x * s / TurnPlan.TURN_SECONDS)
+				for y in range(4, int(size.y) - 4, 6):
+					draw_rect(Rect2(x - 1, y, 2, 3), Color(DosStyle.c(DosStyle.DGRAY), 0.9))
+			return
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.09, 0.12, 0.18, 0.95))
 		for s in range(1, int(TurnPlan.TURN_SECONDS)):
 			var x := size.x * s / TurnPlan.TURN_SECONDS
@@ -655,16 +733,16 @@ class Block extends Button:
 			label = "Jump"
 		text = "%s · aim" % label if needs_aim else "%s %.1fs" % [label, seconds]
 		tooltip_text = a.card.describe() + "\nRight-click or double-tap to remove."
-		var accent: Color = ActionCard.TYPE_COLORS.get(a.card.card_type, Color(0.4, 0.6, 0.9))
-		if a.card.jump:
-			accent = ActionCard.TYPE_COLORS[TriggerCard.CardType.MOVE]
-		if a.card.card_name == "Wait":
-			accent = Color(0.5, 0.55, 0.65)
+		var accent := GameStyle.card_color(a.card)
+		var pixel := GameStyle.pixel()
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = accent.darkened(0.55)
-		sb.border_color = Color(1.0, 0.4, 0.35) if bad else (Color(1.0, 0.8, 0.4) if needs_aim else (Color.WHITE if is_selected else accent))
+		sb.bg_color = accent.darkened(0.35 if pixel else 0.55)
+		sb.border_color = GameStyle.error_color() if bad else (GameStyle.warn_color() if needs_aim else (Color.WHITE if is_selected else accent))
 		sb.set_border_width_all(3 if is_selected else 2)
-		sb.set_corner_radius_all(5)
+		if pixel:
+			sb.anti_aliasing = false
+		else:
+			sb.set_corner_radius_all(5)
 		sb.content_margin_left = 6
 		sb.content_margin_right = 6
 		for state in ["normal", "hover", "pressed", "disabled"]:

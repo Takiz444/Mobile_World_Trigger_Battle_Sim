@@ -1,8 +1,9 @@
 class_name DosStyle
 extends RefCounted
-## The game's pixel-art style guide, in code: one owner for the look of the
-## arena (cards, HUD, combat effects, popups). Everything below is original
-## art authored here; nothing is imported.
+## The game's pixel-art style guide, in code: the palette, font and card art
+## of the pixel look (GameStyle.PIXEL) on every screen that applies it
+## (cards, HUD, combat effects, popups). Everything below is original art
+## authored here; nothing is imported.
 ##
 ##   Palette  the 16 colors of a DOS (EGA / VGA text mode) screen, and the
 ##            roles they play (team, Trion, damage, block, panel ...).
@@ -249,6 +250,8 @@ const GLYPHS := {
 	"▶": [16, 24, 28, 30, 28, 24, 16], "✕": [0, 17, 10, 4, 10, 17, 0], "×": [0, 17, 10, 4, 10, 17, 0],
 	"·": [0, 0, 0, 4, 0, 0, 0], "→": [0, 4, 2, 31, 2, 4, 0], "✓": [0, 1, 1, 2, 20, 8, 0],
 	"…": [0, 0, 0, 0, 0, 0, 21], "↺": [14, 17, 1, 5, 18, 28, 16],
+	"—": [0, 0, 0, 31, 0, 0, 0], "−": [0, 0, 0, 14, 0, 0, 0], "&": [12, 18, 20, 8, 21, 18, 13],
+	"©": [14, 17, 23, 25, 23, 17, 14], "@": [14, 17, 23, 21, 23, 16, 14],
 }
 
 static var _font: FontFile

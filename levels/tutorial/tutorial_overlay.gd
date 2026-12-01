@@ -59,7 +59,7 @@ func clear_targets() -> void:
 func _draw() -> void:
 	var pulse := 0.5 + 0.5 * sin(_t * 5.0)
 	var bounce := sin(_t * 6.0) * 4.5
-	var font := ThemeDB.fallback_font
+	var font: Font = DosStyle.font() if GameStyle.pixel() else ThemeDB.fallback_font
 
 	# Secondary target (e.g. drop destination slot)
 	if secondary_rect.size.x > 1.0 and secondary_rect.size.y > 1.0:
@@ -132,7 +132,7 @@ func _draw_side_callout(
 	fg: Color,
 	pointer_color: Color
 ) -> void:
-	var font_size := 13
+	var font_size := GameStyle.font_size(13) if GameStyle.pixel() else 13
 	var badge_size := _measure_badge(font, text, font_size)
 	var center := Vector2.ZERO
 	match side:
@@ -211,7 +211,7 @@ func _draw_guide_arrow(from_pt: Vector2, to_pt: Vector2, color: Color) -> void:
 	while d < dist - 14.0:
 		var a := from_pt + u * d
 		var b := from_pt + u * minf(d + dash_len, dist - 14.0)
-		draw_line(a, b, color, 3.0, true)
+		draw_line(a, b, color, 3.0, not GameStyle.pixel())
 		d += step
 	var head := PackedVector2Array([
 		to_pt,
@@ -238,7 +238,11 @@ func _draw_badge(font: Font, center: Vector2, text: String, bg: Color, fg: Color
 	sb.bg_color = bg
 	sb.border_color = Color(0.04, 0.06, 0.1, 0.90)
 	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(5)
+	if GameStyle.pixel():
+		sb.anti_aliasing = false
+		rect = Rect2(rect.position.round(), rect.size.round())
+	else:
+		sb.set_corner_radius_all(5)
 	draw_style_box(sb, rect)
 
 	var baseline := Vector2(pos.x + pad.x, pos.y + pad.y + font.get_ascent(font_size) - 1.0)
