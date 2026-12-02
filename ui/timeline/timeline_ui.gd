@@ -2,9 +2,11 @@ class_name TimelineUI
 extends Control
 ## The planning HUD.
 ##
-## Top bar: one tab per character (name + HP); tap one, or tap the character
-## on the board, to command it. Bottom panel: what to do next, then the
-## character's turn as two time lanes on a 6-second ruler:
+## Bottom panel: what to do next, then the character's turn as two time
+## lanes on a 6-second ruler, the hand of cards, and under it (in thumb reach)
+## the squad strip: one tab per character (headshot, name, HP). Tap a tab, or
+## the character on the board, to command it; swipe the strip left / right
+## (or press Q / E) for the next or previous character. The lanes:
 ##   Movement   Move / Jump / Wait blocks
 ##   Actions    attacks, Shield, Look, Bagworm, Spider, Wait blocks
 ## Each block is as wide as the time the action takes (Stamina makes blocks
@@ -22,9 +24,16 @@ signal plan_submitted
 signal selection_changed
 
 ## HUD footprint, shared with the combat log and camera framing (panel_height()).
-const TOP_BAR_HEIGHT := 52.0
+## Nothing runs across the top of the screen any more (the character tabs
+## moved into the bottom panel's squad strip): HUD pieces just keep this
+## margin from the top edge.
+const TOP_BAR_HEIGHT := 0.0
 const PANEL_HEIGHT_CLASSIC := 252.0
 const PANEL_HEIGHT_PIXEL := 284.0
+## The squad strip under the hand (character tabs, swipe to switch).
+const UNIT_STRIP_HEIGHT := 54.0
+## Finger / mouse travel (px) along the strip that counts as a swipe.
+const SWIPE_MIN_PX := 48.0
 ## Lane width in pixels for the whole turn.
 const LANE_WIDTH := 720.0
 const LANE_HEIGHT := 40.0
@@ -43,6 +52,10 @@ var _ms: MatchState
 var _states: Array = []   # own UnitStates (start of turn)
 
 var _unit_tabs: HBoxContainer
+var _unit_strip: Control
+var _body: Control          # ruler, lanes and hand (slides on a swipe)
+var _swipe_from := Vector2.INF
+var _swipe_index := -1
 var _guide: Label
 var _hold_box: HBoxContainer
 var _hold_label: Label
@@ -59,7 +72,7 @@ const SUBMIT_CONFIRM_MS := 4000
 
 ## Height of the bottom planning panel in the current look.
 static func panel_height() -> float:
-	return PANEL_HEIGHT_PIXEL if GameStyle.pixel() else PANEL_HEIGHT_CLASSIC
+	return (PANEL_HEIGHT_PIXEL if GameStyle.pixel() else PANEL_HEIGHT_CLASSIC) + UNIT_STRIP_HEIGHT
 
 
 func _ready() -> void:
@@ -96,16 +109,6 @@ func bind(ms: MatchState, states: Array) -> void:
 # --- Layout -----------------------------------------------------------------
 
 func _build_layout() -> void:
-	var top_bar := PanelContainer.new()
-	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_bar.offset_bottom = TOP_BAR_HEIGHT
-	top_bar.add_theme_stylebox_override("panel", GameStyle.panel_box(Color(0.07, 0.09, 0.14, 0.9), Vector4i(0, 0, 0, 3)))
-	add_child(top_bar)
-	_unit_tabs = HBoxContainer.new()
-	_unit_tabs.alignment = BoxContainer.ALIGNMENT_CENTER
-	_unit_tabs.add_theme_constant_override("separation", 8)
-	top_bar.add_child(_unit_tabs)
-
 	var bottom := PanelContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.offset_top = -panel_height()
@@ -146,11 +149,16 @@ func _build_layout() -> void:
 	UiTheme.add_press_feedback(_submit_button)
 	head.add_child(_submit_button)
 
+	# Ruler, lanes and hand: the part that slides when the character changes.
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 6)
+	vbox.add_child(body)
+	_body = body
 	# Time ruler + two lanes.
 	var lanes := VBoxContainer.new()
 	lanes.add_theme_constant_override("separation", 3)
 	lanes.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	vbox.add_child(lanes)
+	body.add_child(lanes)
 	var ruler_row := HBoxContainer.new()
 	ruler_row.add_theme_constant_override("separation", 8)
 	lanes.add_child(ruler_row)
@@ -192,11 +200,36 @@ func _build_layout() -> void:
 		var gap := Control.new()
 		gap.custom_minimum_size = Vector2(0, 6)
 		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vbox.add_child(gap)
+		body.add_child(gap)
 	_hand_row = HBoxContainer.new()
 	_hand_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_hand_row.add_theme_constant_override("separation", 10 if GameStyle.pixel() else 6)
-	vbox.add_child(_hand_row)
+	body.add_child(_hand_row)
+
+	# Squad strip along the bottom edge: < tabs >, swipeable.
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_child(spacer)
+	var strip := HBoxContainer.new()
+	strip.custom_minimum_size = Vector2(0, UNIT_STRIP_HEIGHT - 6.0)
+	strip.alignment = BoxContainer.ALIGNMENT_CENTER
+	strip.add_theme_constant_override("separation", 10)
+	strip.mouse_filter = Control.MOUSE_FILTER_PASS
+	strip.tooltip_text = "Swipe for the next character"
+	vbox.add_child(strip)
+	_unit_strip = strip
+	var prev := _small_button("<", "Previous character (Q)")
+	prev.pressed.connect(func() -> void: cycle_unit(-1))
+	strip.add_child(prev)
+	_unit_tabs = HBoxContainer.new()
+	_unit_tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	_unit_tabs.add_theme_constant_override("separation", 8)
+	_unit_tabs.mouse_filter = Control.MOUSE_FILTER_PASS
+	strip.add_child(_unit_tabs)
+	var next := _small_button(">", "Next character (E)")
+	next.pressed.connect(func() -> void: cycle_unit(1))
+	strip.add_child(next)
 
 
 func _small_button(text: String, tip: String) -> Button:
@@ -227,10 +260,28 @@ func _refresh_unit_tabs() -> void:
 		var bailed := bool(st.get("bailed", false))
 		var hp_text := "OUT" if bailed else "%d HP" % int(st.get("hp", _units[i].base_trion_hp))
 		var warn := not bailed and not _problem_of(i).is_empty()
+		# Room on the left for the headshot (drawn over the button).
 		b.text = "%s%s   %s" % ["! " if warn else "", _units[i].unit_name, hp_text]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_constant_override("h_separation", 0)
+		var face := UiKit.unit_badge(_units[i], 34.0, i)
+		face.position = Vector2(4, 4)
+		face.modulate.a = 0.35 if bailed else 1.0
+		b.add_child(face)
+		var pad := StyleBoxEmpty.new()
+		pad.content_margin_left = 44
+		pad.content_margin_right = 10
+		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+			var sb: StyleBox = b.get_theme_stylebox(state)
+			if sb != null:
+				var c := sb.duplicate() as StyleBox
+				c.content_margin_left = 44
+				b.add_theme_stylebox_override(state, c)
+			else:
+				b.add_theme_stylebox_override(state, pad)
 		if warn:
 			b.add_theme_color_override("font_color", GameStyle.warn_color())
-		b.custom_minimum_size = Vector2(170, 40)
+		b.custom_minimum_size = Vector2(196, 42)
 		b.toggle_mode = true
 		b.button_pressed = (i == _current_unit)
 		b.disabled = bailed
@@ -239,7 +290,8 @@ func _refresh_unit_tabs() -> void:
 		elif warn:
 			b.tooltip_text = "%s: %s" % [_units[i].unit_name, _problem_of(i)["text"]]
 		else:
-			b.tooltip_text = "Command %s (or tap them on the board)" % _units[i].unit_name
+			b.tooltip_text = "Command %s (or tap them on the board; swipe for the next)" % _units[i].unit_name
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
 		b.pressed.connect(select_unit.bind(i))
 		_unit_tabs.add_child(b)
 
@@ -432,13 +484,91 @@ func select_unit(i: int) -> void:
 		_refresh_unit_tabs()
 		return
 	if i != _current_unit:
+		var step := signi(i - _current_unit)
 		_current_unit = i
 		_clear_selection()
 		_refresh_all()
+		_slide_in(step)
 	else:
 		_refresh_unit_tabs()
 	unit_selected.emit(i)
 	selection_changed.emit()
+
+
+## The next (`step` 1) or previous (-1) character still in the fight,
+## wrapping around the squad (the squad strip's swipe and arrows).
+func cycle_unit(step: int) -> void:
+	if _units.is_empty() or step == 0:
+		return
+	var n := _units.size()
+	for k in range(1, n + 1):
+		var j := posmod(_current_unit + step * k, n)
+		if j < _status.size() and bool(_status[j].get("bailed", false)):
+			continue
+		if j != _current_unit:
+			select_unit(j)
+		return
+
+
+## Global rect of the squad strip (tabs + arrows) along the bottom edge.
+func get_unit_strip_rect() -> Rect2:
+	return _unit_strip.get_global_rect() if _unit_strip != null else Rect2()
+
+
+## The lanes and hand slide in from the side the new character came from.
+func _slide_in(step: int) -> void:
+	if _body == null or not _body.is_inside_tree() or step == 0:
+		return
+	# The VBox owns the body's position, so the slide is set every frame from
+	# the tween (a re-sort mid-slide is simply overwritten by the next step).
+	var from := 42.0 * step
+	var home := _body.position.x
+	_body.modulate.a = 0.0
+	var tw := _body.create_tween().set_parallel(true)
+	tw.tween_property(_body, "modulate:a", 1.0, 0.18)
+	tw.tween_method(func(x: float) -> void: _body.position.x = home + x, from, 0.0, 0.22) 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if _unit_tabs != null and _current_unit < _unit_tabs.get_child_count():
+		UiKit.pop(_unit_tabs.get_child(_current_unit) as Control, 1.06)
+
+
+## Swipes on the squad strip (mouse or touch) switch characters; Q / E too.
+## Watched in _input (not consumed) so the tabs and arrows still get taps.
+func _input(event: InputEvent) -> void:
+	if _locked or _unit_strip == null or not is_visible_in_tree():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var focus := get_viewport().gui_get_focus_owner()
+		if focus is LineEdit or focus is TextEdit:
+			return
+		if event.keycode == KEY_Q:
+			cycle_unit(-1)
+		elif event.keycode == KEY_E:
+			cycle_unit(1)
+		return
+	var pressed := false
+	var released := false
+	var pos := Vector2.ZERO
+	if event is InputEventScreenTouch:
+		pressed = event.pressed
+		released = not event.pressed
+		pos = event.position
+		_swipe_index = event.index if pressed else _swipe_index
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		pressed = event.pressed
+		released = not event.pressed
+		pos = event.position
+	else:
+		return
+	if pressed:
+		_swipe_from = pos if get_unit_strip_rect().grow(8.0).has_point(pos) else Vector2.INF
+		return
+	if released and _swipe_from != Vector2.INF:
+		var d := pos - _swipe_from
+		_swipe_from = Vector2.INF
+		if absf(d.x) >= SWIPE_MIN_PX and absf(d.x) > absf(d.y) * 1.5:
+			# Swipe left = the next character comes in from the right.
+			cycle_unit(1 if d.x < 0.0 else -1)
+			get_viewport().set_input_as_handled()
 
 
 func set_unit_status(i: int, hp: int, max_hp: int, bailed: bool) -> void:

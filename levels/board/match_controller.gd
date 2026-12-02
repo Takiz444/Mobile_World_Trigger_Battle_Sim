@@ -14,6 +14,12 @@ extends Node
 ##
 ## `_ms` is always our team's view: our characters exactly, enemies where we
 ## see them, radar ghosts for the rest (unseen enemies are parked OFFBOARD).
+##
+## Tapping one of your characters on the board commands it and takes the
+## camera into its eyes (BoardCamera first person): plan from there (taps
+## still aim and place moves), watch the replay through its eyes, and leave
+## with Map view or Esc. Picking a character from the squad strip keeps the
+## current view (in first person it switches whose eyes you look through).
 
 const POLL_INTERVAL := 1.0
 const MATCH_SEED := 12345
@@ -92,6 +98,10 @@ var _markers: SquadMarkers
 var _place: PlaceBanner
 var _tutorial_mode := false
 var _tutorial: TutorialDirector
+## First person: the HUD's way back to the overview, and its hint.
+var _fp_bar: Control
+var _fp_label: Label
+var _cutaway_radius := TokyoCity.CUTAWAY_RADIUS
 
 
 func setup(board: CityBoard, timeline: TimelineUI, event_log: EventLogUI, ui_layer: CanvasLayer, camera: BoardCamera = null) -> void:
@@ -133,6 +143,9 @@ func setup(board: CityBoard, timeline: TimelineUI, event_log: EventLogUI, ui_lay
 	ui_layer.move_child(_place, 2)       # over the board, under the HUD panels
 	_build_overlay(ui_layer)
 	_build_surrender_button(ui_layer)
+	_build_first_person_bar(ui_layer)
+	if _camera != null:
+		_camera.view_changed.connect(_on_view_changed)
 
 	_board.point_selected.connect(_on_point_selected)
 	_board.point_hovered.connect(_on_point_hovered)
@@ -455,13 +468,15 @@ func _on_point_selected(p: Vector2, level: int, building: int) -> void:
 		if a != null and a.is_attack():
 			_timeline.flash(_auto_hint(a))
 		return
-	# Tapping one of your characters commands it (unless placing a point).
+	# Tapping one of your characters commands it (unless placing a point)
+	# and looks through its eyes.
 	var own := _own_near(p)
 	if own != -1 and (a == null or not (a.needs_target() and _wants_point(a))):
 		if own != _timeline.get_current_unit():
 			_timeline.select_unit(own)
 		else:
 			_focus_unit(own)
+		_enter_first_person(own)
 		return
 	if a == null or not _wants_point(a):
 		if a != null and a.is_attack():
@@ -671,7 +686,10 @@ func _focus_unit(i: int) -> void:
 		return
 	var u := _player_states[i]
 	if _camera != null:
-		_camera.focus_on(_board.world_at(u.pos, u.level), minf(_camera.size, FOCUS_SIZE))
+		if _camera.first_person:
+			_enter_first_person(i)
+		else:
+			_camera.focus_on(_board.world_at(u.pos, u.level), minf(_camera.size, FOCUS_SIZE))
 	_update_targeting()
 
 
@@ -749,7 +767,12 @@ func _update_targeting() -> void:
 			own_rect = _ms.building_rects()[ri]
 	_units_view.show_vision(u, pos, lvl, facing, own_rect)
 	_update_squad_vision(idx)
-	_spotlight.focus_shape(_units_view.vision_center(), _units_view.vision_outline())
+	# The spotlight darkens the overview outside the vision cone; in first
+	# person the view already is the character's sight.
+	if _camera != null and _camera.first_person:
+		_spotlight.clear()
+	else:
+		_spotlight.focus_shape(_units_view.vision_center(), _units_view.vision_outline())
 	_update_prediction(a, u, pos, lvl)
 
 
@@ -1219,6 +1242,8 @@ func _show_match_over(winner: int) -> void:
 	if _over_shown:
 		return
 	_over_shown = true
+	if _camera != null and _camera.first_person:
+		_camera.exit_first_person()
 	_spotlight.clear()
 	_markers.visible = false
 	_units_view.hide_squad_vision()
@@ -1410,6 +1435,75 @@ func _build_clock_label() -> void:
 func _fit_clock_label() -> void:
 	_clock_label.position = Vector2(0, 84)
 	_clock_label.size = Vector2(get_viewport().get_visible_rect().size.x, 28)
+
+
+# --- First person -------------------------------------------------------------
+
+## Zooms onto our character `i` and looks through its eyes (not in the
+## tutorial, whose steps are framed for the overview).
+func _enter_first_person(i: int) -> void:
+	if _camera == null or _tutorial_mode or _over_shown or i < 0 or i >= _player_states.size():
+		return
+	var u := _player_states[i]
+	if u.is_bailed:
+		return
+	var switching := _camera.first_person
+	_camera.enter_first_person(func() -> Dictionary: return _units_view.eye_of(u))
+	if switching:
+		_units_view.set_viewer(u)
+		_fp_label.text = "Looking through %s's eyes" % u.unit_data.unit_name
+
+
+func _on_view_changed(first_person: bool) -> void:
+	_fp_bar.visible = first_person
+	if first_person:
+		var i := _timeline.get_current_unit()
+		var u := _player_states[i] if i >= 0 and i < _player_states.size() else null
+		_units_view.set_viewer(u)
+		_fp_label.text = "Looking through %s's eyes" % (u.unit_data.unit_name if u != null else "")
+		_cutaway_radius = _board.cutaway_radius
+		_board.cutaway_radius = 0.0
+		_markers.visible = false
+	else:
+		_units_view.set_viewer(null)
+		_board.cutaway_radius = _cutaway_radius
+		_markers.visible = not _over_shown
+	_update_targeting()
+
+
+## Top-centre while in first person: whose eyes, how to look, Map view.
+func _build_first_person_bar(ui_layer: CanvasLayer) -> void:
+	var bar := HBoxContainer.new()
+	bar.name = "FirstPersonBar"
+	bar.add_theme_constant_override("separation", 10)
+	# Top-left under Surrender (the event log owns the top-right).
+	bar.position = Vector2(12, TimelineUI.TOP_BAR_HEIGHT + 52.0)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.visible = false
+	ui_layer.add_child(bar)
+	_fp_bar = bar
+	var back := Button.new()
+	back.text = "Map view"
+	back.tooltip_text = "Back to the overview (Esc)"
+	back.custom_minimum_size = Vector2(140, 40)
+	back.focus_mode = Control.FOCUS_NONE
+	back.pressed.connect(func() -> void:
+		if _camera != null:
+			_camera.exit_first_person())
+	UiTheme.add_press_feedback(back)
+	bar.add_child(back)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(words)
+	_fp_label = Label.new()
+	_fp_label.add_theme_font_size_override("font_size", 16)
+	words.add_child(_fp_label)
+	var hint := Label.new()
+	hint.text = "Drag to look · pinch to zoom"
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", GameStyle.dim_color())
+	words.add_child(hint)
 
 
 # --- Surrender --------------------------------------------------------------

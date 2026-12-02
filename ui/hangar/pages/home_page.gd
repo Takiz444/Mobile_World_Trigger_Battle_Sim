@@ -251,7 +251,7 @@ func _unit_row(i: int) -> Control:
 	var row := UiKit.hbox(14)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(row)
-	row.add_child(UiKit.unit_badge(u, 48))
+	row.add_child(UiKit.unit_badge(u, 48, i))
 	var mid := UiKit.vbox(6)
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL

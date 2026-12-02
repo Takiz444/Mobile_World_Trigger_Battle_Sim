@@ -112,6 +112,64 @@ static func for_unit(u: UnitData, variant: int, focus := Vector2i(-1, -1)) -> Di
 	return compose(u.main_trigger_slots, u.sub_trigger_slots, UiTheme.unit_color(u), variant, focus)
 
 
+## Head-and-shoulders crop of the character (HEADSHOT px square, centred on
+## the face), masked to a circle so it sits inside a round badge.
+const HEADSHOT := 26
+## Canvas pixel of the headshot's top-left (the face sits a little high, so
+## the collar and shoulder stripes show under the chin).
+const HEADSHOT_AT := Vector2i(11, 0)
+static var _headshots := {}
+
+
+## The squad position (hair) of `u`: its index in the player's squad (by
+## identity, then by name), else a stable pick from its name, so the same
+## character always gets the same face on every screen.
+static func variant_of(u: UnitData) -> int:
+	var squad := SquadStore.get_squad()
+	for i in squad.size():
+		if squad[i] == u:
+			return i
+	for i in squad.size():
+		if squad[i].unit_name == u.unit_name:
+			return i
+	return posmod(hash(u.unit_name), HAIR.size())
+
+
+## Unit `u`'s headshot texture (the profile picture on every badge), drawn in
+## its loadout and colour like the full character. Cached by look.
+static func headshot(u: UnitData, variant: int = -1) -> ImageTexture:
+	var v := variant if variant >= 0 else variant_of(u)
+	var look := for_unit(u, v)
+	var key := str(look["key"])
+	if _headshots.has(key):
+		return _headshots[key]
+	var src: Image = look["image"]
+	var img := Image.create(HEADSHOT, HEADSHOT, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	img.blit_rect(src, Rect2i(HEADSHOT_AT, Vector2i(HEADSHOT, HEADSHOT)), Vector2i.ZERO)
+	# Orbiting Trion cubes are drawn live by AgentView; a badge gets one
+	# still cube per shooter trigger over the shoulder instead.
+	var cubes: Array = look.get("cubes", [])
+	for k in mini(cubes.size(), 2):
+		var c: Dictionary = cubes[k]
+		var at := Vector2i(3 + k * 17, 17)
+		for y in 3:
+			for x in 3:
+				img.set_pixel(at.x + x, at.y + y, c["core"] if y < 2 else c["edge"])
+	# Circle mask: the badge ring frames it.
+	var r := HEADSHOT * 0.5
+	for y in HEADSHOT:
+		for x in HEADSHOT:
+			var d := Vector2(x + 0.5 - r, y + 0.5 - r).length()
+			if d > r:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+	var tex := ImageTexture.create_from_image(img)
+	if _headshots.size() > 64:
+		_headshots.clear()
+	_headshots[key] = tex
+	return tex
+
+
 ## Draws a character. Returns:
 ##   image   W x H RGBA, palette colours and transparency only
 ##   hands   [main slot index, sub slot index] held (-1 empty)

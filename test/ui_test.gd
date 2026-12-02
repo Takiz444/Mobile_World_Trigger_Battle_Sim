@@ -164,11 +164,95 @@ func _run() -> void:
 	if lo._agent.held()[1] == TriggerLibrary.get_card("Kogetsu"):
 		ok = false
 		print("a main-only trigger must not be tried on in a sub slot")
+	# Headshots: every badge of a character shows its face, the same face on
+	# every screen (cached by look), and it changes with the loadout.
+	var face := PixelAgent.headshot(h.units[0], 0)
+	if face == null or face.get_width() != PixelAgent.HEADSHOT or PixelAgent.headshot(h.units[0], 0) != face:
+		ok = false
+		print("headshot should be a cached %d px texture" % PixelAgent.HEADSHOT)
+	var badge := UiKit.unit_badge(h.units[0], 44, 0)
+	if badge.face != face:
+		ok = false
+		print("a unit badge should show the character's headshot")
+	badge.free()
+	# Queue: the battlefield preview and the opponent's types (colors only).
+	h._queue.open("live", h.units)
+	await process_frame
+	var enemy: Array = []
+	for i in 3:
+		var e := UnitData.new()
+		e.ensure_slot_arrays()
+		e.set_slot(TriggerLibrary.get_card("Kogetsu"), false, 0)
+		enemy.append(e)
+	h._queue.show_battlefield(TokyoMap.random_section(3), enemy)
+	await process_frame
+	if not h._queue._battlefield_known or h._queue._enemy_box.get_child_count() != 3:
+		ok = false
+		print("matched queue should show the battlefield and three enemy types")
+	else:
+		var b := (h._queue._enemy_box.get_child(0) as Node).get_child(0) as UiKit.UnitBadge
+		if not b.color.is_equal_approx(UiTheme.CAT_ATTACKER) or b.face != null:
+			ok = false
+			print("an Attacker enemy should show an Attacker-colored ring and no face")
+	h._queue.close()
 	h.go("home")
 	await process_frame
 	h.status("hello", false)
 	for _i in 10:
 		await process_frame
 	h.queue_free()
+	await process_frame
+	ok = await _timeline_checks() and ok
 	print("UI TEST ", "PASS" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
+
+
+## The battle HUD's squad strip: arrows / Q-E / swipes cycle characters,
+## skipping bailed ones; the strip sits along the bottom edge.
+func _timeline_checks() -> bool:
+	var ok := true
+	var tl := TimelineUI.new()
+	get_tree().root.add_child(tl)
+	await get_tree().process_frame
+	tl.setup(TriggerLibrary.sample_units())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	tl.cycle_unit(1)
+	if tl.get_current_unit() != 1:
+		ok = false
+		print("cycle_unit(1) should select the next character")
+	tl.set_unit_status(2, 0, 135, true)
+	tl.cycle_unit(1)
+	if tl.get_current_unit() != 0:
+		ok = false
+		print("cycling should skip a bailed character and wrap (got %d)" % tl.get_current_unit())
+	var strip := tl.get_unit_strip_rect()
+	var vs := tl.get_viewport().get_visible_rect().size
+	if strip.size.y <= 0.0 or strip.end.y < vs.y - TimelineUI.UNIT_STRIP_HEIGHT:
+		ok = false
+		print("the squad strip should run along the bottom edge (%s in %s)" % [strip, vs])
+	# A swipe left along the strip: the next character.
+	var y := strip.get_center().y
+	for e in [_press(Vector2(strip.get_center().x + 60.0, y), true), _press(Vector2(strip.get_center().x - 40.0, y), false)]:
+		tl._input(e)
+	if tl.get_current_unit() != 1:
+		ok = false
+		print("a left swipe on the strip should select the next character (got %d)" % tl.get_current_unit())
+	# A swipe that starts above the strip is not a character switch.
+	for e in [_press(Vector2(strip.get_center().x + 60.0, strip.position.y - 120.0), true),
+			_press(Vector2(strip.get_center().x - 40.0, strip.position.y - 120.0), false)]:
+		tl._input(e)
+	if tl.get_current_unit() != 1:
+		ok = false
+		print("a drag off the strip must not switch characters")
+	tl.queue_free()
+	await get_tree().process_frame
+	return ok
+
+
+func _press(at: Vector2, down: bool) -> InputEventMouseButton:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = at
+	return e

@@ -15,6 +15,7 @@ var _timeline: TimelineUI
 var _event_log: EventLogUI
 var _controller: MatchController
 var _layer: CanvasLayer
+var _camera: BoardCamera
 var _failed := false
 
 
@@ -34,9 +35,11 @@ func _run() -> void:
 	_timeline.setup(SquadStore.get_squad())
 	_event_log = EventLogUI.new()
 	_layer.add_child(_event_log)
+	_camera = BoardCamera.new()
+	add_child(_camera)
 	_controller = MatchController.new()
 	add_child(_controller)
-	_controller.setup(_board, _timeline, _event_log, _layer)
+	_controller.setup(_board, _timeline, _event_log, _layer, _camera)
 
 	_check(_controller._ms.all_units().size() == 2 * PlanCodec.SQUAD_SIZE, "both squads placed on the board")
 	_check(not _controller._overlay.visible, "overlay hidden at match start")
@@ -48,6 +51,7 @@ func _run() -> void:
 	_check(hidden_ok, "enemies we can't see aren't anywhere on our board")
 	await _check_physics_matches_rules()
 	_check_planning_ui()
+	await _check_first_person()
 
 	for turn in range(3):
 		if _controller._overlay.visible:
@@ -336,6 +340,34 @@ func _check_physics_matches_rules() -> void:
 
 func _ray_clear(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> bool:
 	return space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, CityBuildings.COLLISION_LAYER)).is_empty()
+
+
+## Tapping a character takes the camera into its eyes and Esc brings the
+## overview back as it was.
+func _check_first_person() -> void:
+	var yaw := _camera.yaw
+	var size := _camera.size
+	_controller._enter_first_person(0)
+	await get_tree().create_timer(BoardCamera.FP_ZOOM_SEC + BoardCamera.FP_DROP_SEC + 0.3).timeout
+	var u: UnitState = _controller._player_states[0]
+	var eye: Dictionary = _controller._units_view.eye_of(u)
+	_check(_camera.first_person and _camera.projection == Camera3D.PROJECTION_PERSPECTIVE,
+		"first person: a perspective camera")
+	_check(not eye.is_empty() and _camera.global_position.distance_to(eye["pos"]) < 0.15,
+		"first person: the camera is at the character's eyes")
+	_check(_controller._units_view.viewer() == u and not (_controller._units_view._poses[u] as Node3D).visible,
+		"first person: the character's own body is hidden")
+	_check(_controller._fp_bar.visible, "first person: Map view is offered")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	_camera._unhandled_input(esc)
+	await get_tree().create_timer(BoardCamera.FP_DROP_SEC + 0.2).timeout
+	_check(not _camera.first_person and _camera.projection == Camera3D.PROJECTION_ORTHOGONAL
+		and is_equal_approx(_camera.yaw, yaw) and absf(_camera.size - size) < 0.01,
+		"Esc: back to the same overview")
+	_check(_controller._units_view.viewer() == null and not _controller._fp_bar.visible,
+		"Esc: the character is drawn again, Map view hidden")
 
 
 func _check(cond: bool, label: String) -> void:

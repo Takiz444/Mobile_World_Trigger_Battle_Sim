@@ -95,7 +95,7 @@ func _preset_card(index: int, p: Dictionary) -> Control:
 		var col := UiTheme.unit_color(u)
 		var row := UiKit.hbox(10)
 		box.add_child(row)
-		row.add_child(UiKit.unit_badge(u, 32))
+		row.add_child(UiKit.unit_badge(u, 32, units.find(u)))
 		var n := UiKit.vbox(-2)
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(n)

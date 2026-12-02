@@ -9,6 +9,18 @@ extends Node3D
 ## Fog of war: each unit's `fog` state decides how it is drawn — exact
 ## (SIGHT), as a pulsing radar ping at `ping_pos` (RADAR), or not at all
 ## (HIDDEN). Provides tween helpers for the replay controller.
+##
+## Each figure is jointed (Rig): legs and arms swing on hip and shoulder
+## pivots, the head turns. Walking is driven by how fast the figure is
+## actually moving on screen (any tween, any frame rate), so the stride
+## always matches the ground covered; attacks raise and swing the weapon arm,
+## hits snap the head back. The suit's glowing trim is the unit's type color
+## (UiTheme.unit_color), so a squad of three Attackers reads as three
+## Attacker-red trims, friend or foe; the body and the ring at the feet stay
+## in the team color.
+##
+## First person (set_viewer / eye_of): the character the camera looks
+## through has its body, HP bar and tag hidden so they never block the view.
 
 
 var _hex_size: float = 1.0
@@ -49,6 +61,47 @@ var unit_scale := 1.0
 ## Per-unit emphasis (set_focus_unit): the figure eases toward this factor.
 var _emphasis: Dictionary = {}       # UnitState -> target factor
 var _emphasis_now: Dictionary = {}   # UnitState -> current factor
+var _rigs: Dictionary = {}           # UnitState -> Rig (limb pivots and their state)
+## The character the first-person camera looks through (hidden), or null.
+var _viewer: UnitState = null
+
+## Metres covered by one full walk cycle (two steps).
+const STRIDE_M := 1.1
+## Ground speed (m/s) at which the walk reaches its full swing.
+const FULL_STRIDE_SPEED := 1.8
+## Weapon-arm angles (rotation about the shoulder's x axis; negative swings
+## forward): raised over the head for a melee wind-up, the follow-through
+## past the hip, and held level to aim a shot.
+const ARM_RAISED := -2.5
+const ARM_FOLLOW := 0.45
+const ARM_AIM := -1.45
+
+
+## A figure's joints and their animation state.
+class Rig:
+	var legs: Array[Node3D] = []
+	## [weapon arm (+x side), off arm (-x side)].
+	var arms: Array[Node3D] = []
+	var head: Node3D
+	## The rifle (held at the chest; raised to the eye while aiming), or null.
+	var gun: Node3D
+	var gun_rest := Vector3.ZERO
+	## Two-handed weapon: the off arm follows the weapon arm when aiming.
+	var two_hands := false
+	var phase := 0.0
+	var stride := 0.0
+	var last := Vector3.INF
+	## 0..1: how far the weapon arm follows `act_angle` instead of the walk.
+	var act := 0.0
+	var act_angle := 0.0
+	## 1 on a hit, easing back to 0 (the head snaps back).
+	var flinch := 0.0
+	var tween: Tween
+
+	func kill() -> void:
+		if tween != null and tween.is_valid():
+			tween.kill()
+		tween = null
 
 const TEAM_COLORS: Array[Color] = DosStyle.TEAM
 const SELECT_COLOR := DosStyle.ACTIVE
@@ -108,6 +161,8 @@ func setup(units: Array[UnitState], hex_size: float) -> void:
 	_hp_shown.clear()
 	_emphasis.clear()
 	_emphasis_now.clear()
+	_rigs.clear()
+	_viewer = null
 	_selected = null
 	fx = BoardFx.new()
 	fx.name = "Fx"
@@ -125,12 +180,18 @@ func _process(delta: float) -> void:
 	var i := 0
 	for u in _figures:
 		var fig: Node3D = _figures[u]
+		if not is_instance_valid(fig):
+			continue
 		var e := lerpf(float(_emphasis_now.get(u, 1.0)), float(_emphasis.get(u, 1.0)), clampf(delta * 12.0, 0.0, 1.0))
 		_emphasis_now[u] = e
+		var rig: Rig = _rigs.get(u)
+		var stride := _animate_rig(u, rig, delta, i) if rig != null else 0.0
 		if fig.is_visible_in_tree():
 			var t := _time * 2.1 + i * 1.7
 			var s := 1.15 * unit_scale * e
-			fig.position.y = 0.012 + sin(t) * 0.012
+			# Breathing at rest; a bounce on every step while walking.
+			var step_bob := absf(sin(rig.phase)) * 0.045 * stride if rig != null else 0.0
+			fig.position.y = 0.012 + sin(t) * 0.012 * (1.0 - stride) + step_bob
 			fig.scale = Vector3(s, s * (1.0 + sin(t + 0.6) * 0.012), s)
 		i += 1
 	if _selected != null and _rings.has(_selected):
@@ -138,6 +199,121 @@ func _process(delta: float) -> void:
 		var k := (1.0 + 0.07 * sin(_time * 4.0)) * unit_scale * float(_emphasis_now.get(_selected, 1.0))
 		ring.scale = Vector3(k, 1.0, k)
 		ring.rotation.y = _time * 0.6
+
+
+## One frame of a figure's limbs: the walk from its real ground speed, idle
+## sway, the weapon arm's attack pose, the head. Returns the walk amount 0..1.
+func _animate_rig(u: UnitState, rig: Rig, delta: float, i: int) -> float:
+	var root: Node3D = _markers.get(u)
+	if root == null or not is_instance_valid(root) or not root.is_inside_tree():
+		return 0.0
+	var p := root.global_position
+	var speed := 0.0
+	if rig.last != Vector3.INF and delta > 0.0:
+		var d := Vector2(p.x - rig.last.x, p.z - rig.last.z).length()
+		# A teleport (refresh, fog reveal) is not a walk.
+		speed = d / delta if d < 2.0 else 0.0
+	rig.last = p
+	rig.stride = lerpf(rig.stride, clampf(speed / FULL_STRIDE_SPEED, 0.0, 1.0), clampf(delta * 10.0, 0.0, 1.0))
+	if rig.stride < 0.01:
+		rig.stride = 0.0
+	rig.phase = fmod(rig.phase + speed * delta * TAU / STRIDE_M, TAU)
+	rig.flinch = move_toward(rig.flinch, 0.0, delta * 3.5)
+	var sw := sin(rig.phase) * rig.stride
+	var idle := sin(_time * 1.6 + i * 2.3) * 0.06 * (1.0 - rig.stride)
+	if rig.legs.size() == 2:
+		rig.legs[0].rotation.x = sw * 0.75
+		rig.legs[1].rotation.x = -sw * 0.75
+		# The back leg bends a touch at the knee-less hip: lift it slightly.
+		rig.legs[0].position.y = rig.legs[0].get_meta(&"y0", 0.6) + maxf(0.0, -sw) * 0.04
+		rig.legs[1].position.y = rig.legs[1].get_meta(&"y0", 0.6) + maxf(0.0, sw) * 0.04
+	if rig.arms.size() == 2:
+		var walk_arm := -sw * 0.6 + idle
+		rig.arms[0].rotation.x = lerpf(walk_arm, rig.act_angle, rig.act)
+		var off := sw * 0.6 - idle
+		rig.arms[1].rotation.x = lerpf(off, rig.act_angle * 0.92, rig.act) if rig.two_hands else off
+		# Arms swing out a little when raised, so they clear the body.
+		rig.arms[0].rotation.z = 0.12 + 0.25 * rig.act
+	if rig.head != null:
+		rig.head.rotation.x = -rig.flinch * 0.55
+		rig.head.rotation.y = sin(_time * 0.7 + i) * 0.18 * (1.0 - rig.stride) * (1.0 - rig.act)
+	if rig.gun != null:
+		rig.gun.position = rig.gun_rest + Vector3(0.0, 0.2, 0.08) * rig.act
+	return rig.stride
+
+
+## Eases the weapon arm toward `angle` (act 0 -> `weight`) over `time`.
+func _arm_to(u: UnitState, angle: float, weight: float, time: float) -> Tween:
+	var rig: Rig = _rigs.get(u)
+	var root: Node3D = _markers.get(u)
+	if rig == null or root == null:
+		return null
+	rig.kill()
+	var from_angle := rig.act_angle if rig.act > 0.01 else angle
+	var from_act := rig.act
+	var tw := root.create_tween()
+	tw.tween_method(func(k: float) -> void:
+		rig.act_angle = lerpf(from_angle, angle, k)
+		rig.act = lerpf(from_act, weight, k), 0.0, 1.0, maxf(0.01, time)) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	rig.tween = tw
+	return tw
+
+
+## Drops the weapon arm back to the walk (after an attack, on refresh).
+func _arm_rest(u: UnitState, time: float = 0.0) -> void:
+	var rig: Rig = _rigs.get(u)
+	if rig == null:
+		return
+	if time <= 0.0:
+		rig.kill()
+		rig.act = 0.0
+		return
+	_arm_to(u, rig.act_angle, 0.0, time)
+
+
+# --- First person -------------------------------------------------------------
+
+## Hides `u`'s body, HP bar and tag (the first-person camera is in its head);
+## null shows everyone again.
+func set_viewer(u: UnitState) -> void:
+	if _viewer != null and _viewer != u:
+		_show_body(_viewer, true)
+	_viewer = u
+	if u != null:
+		_show_body(u, false)
+
+
+func viewer() -> UnitState:
+	return _viewer
+
+
+func _show_body(u: UnitState, show: bool) -> void:
+	for n in [_poses.get(u), _hp_bars.get(u)]:
+		if n != null and is_instance_valid(n):
+			(n as Node3D).visible = show
+	# The 3D text labels only show in the classic look (pixel_tags draws 2D).
+	for n in [_name_labels.get(u), _hp_labels.get(u)]:
+		if n != null and is_instance_valid(n):
+			(n as Node3D).visible = show and not pixel_tags
+
+
+## Where `u`'s eyes are right now (mid-step, mid-hop and mid-lunge included)
+## and which way the figure faces: {pos: Vector3, yaw: float (the figure's
+## local +Z is forward)}. {} when it can't be looked through (bailed out,
+## not drawn).
+func eye_of(u: UnitState) -> Dictionary:
+	if u == null or u.is_bailed or not _markers.has(u):
+		return {}
+	var root: Node3D = _markers[u]
+	var fig: Node3D = _figures.get(u)
+	var pose: Node3D = _poses.get(u)
+	if not is_instance_valid(root) or not root.is_inside_tree() or fig == null:
+		return {}
+	var yaw := fig.rotation.y
+	var fwd := Vector3(sin(yaw), 0.0, cos(yaw))
+	var lift := pose.position if pose != null else Vector3.ZERO
+	return { "pos": root.global_position + lift + Vector3(0.0, 1.5 * unit_scale, 0.0) + fwd * 0.2, "yaw": yaw }
 
 
 ## Updates HP labels, fog visibility, and stealth alpha without moving markers.
@@ -178,6 +354,7 @@ func refresh() -> void:
 		_kill_tween(_face_tweens, u)
 		_kill_tween(_pose_tweens, u)
 		_reset_pose(u)
+		_arm_rest(u)
 		var root: Node3D = _markers[u]
 		root.scale = Vector3.ONE
 		root.position = _world_pos(u)
@@ -349,6 +526,12 @@ func play_attack(u: UnitState, toward: Vector3, melee: bool) -> void:
 		return
 	dir = dir.normalized()
 	_kill_tween(_pose_tweens, u)
+	# The weapon arm: a melee chop down through the target, or a level shot
+	# with a kick of recoil; then back to the walk.
+	var arm := _arm_to(u, ARM_FOLLOW if melee else ARM_AIM - 0.35, 1.0, HIT_FRAME * (1.5 if melee else 1.0))
+	if arm != null:
+		arm.tween_interval(HIT_FRAME * 3.0)
+		arm.tween_callback(_arm_rest.bind(u, 0.3))
 	# Release from the wind-up pose (play_windup): a snap, a held frame, return.
 	var tw := pose.create_tween()
 	if melee:
@@ -387,6 +570,8 @@ func play_windup(u: UnitState, toward: Vector3, melee: bool, time: float) -> voi
 	dir = dir.normalized()
 	_kill_tween(_pose_tweens, u)
 	_reset_pose(u)
+	# Weapon raised over the head (melee) or levelled at the target (shots).
+	_arm_to(u, ARM_RAISED if melee else ARM_AIM, 1.0, time * 0.6)
 	var back := -dir * (0.18 if melee else 0.08)
 	var squash := Vector3(1.14, 0.84, 1.14) if melee else Vector3(1.06, 0.94, 1.06)
 	var tw := pose.create_tween()
@@ -416,6 +601,10 @@ func flash_hit(u: UnitState, from_dir: Vector3 = Vector3.ZERO, heavy: bool = fal
 				mat.albedo_color = Color(col, mat.albedo_color.a))
 		tw.tween_interval(HIT_FRAME)
 	tw.tween_callback(_apply_body_style.bind(u))
+	var rig: Rig = _rigs.get(u)
+	if rig != null:
+		rig.flinch = 1.0 if heavy else 0.7
+		_arm_rest(u, 0.15)
 
 	var pose: Node3D = _poses.get(u)
 	if pose == null:
@@ -943,36 +1132,63 @@ func _dashed_ring_mesh(inner: float, outer: float, dashes: int) -> ArrayMesh:
 
 ## A low-poly agent in a combat suit, styled like the city: matte
 ## team-colored jacket, dark trousers and boots, skin-tone head with hair,
-## glowing team-colored trim, and a role weapon from the loadout (glowing
-## blade for attackers, long rifle for snipers, floating energy cube for
-## shooters). A chevron on the ground shows which way the unit faces. Local +Z is "forward"; the node rotates to the unit's facing.
+## glowing trim in the unit's type color, and a role weapon from the loadout
+## (glowing blade for attackers, long rifle for snipers, floating energy cube
+## for shooters). Jointed: legs hang from hip pivots, arms from shoulder
+## pivots, the head from a neck pivot (Rig), so the figure can walk, swing
+## and aim. A chevron on the ground shows which way the unit faces. Local +Z
+## is "forward"; the node rotates to the unit's facing.
 func _build_figure(u: UnitState, team_color: Color) -> Node3D:
 	var fig := Node3D.new()
 	fig.name = "Figure"
+	var rig := Rig.new()
 	var xray := _make_xray(team_color)
 	var suit := _part_material(u, team_color.lerp(Color(0.85, 0.88, 0.92), 0.15), xray)
 	var dark := _part_material(u, Color(0.16, 0.18, 0.22), xray)
 	var boots := _part_material(u, Color(0.08, 0.08, 0.1), xray)
 	var skin := _part_material(u, Color(0.93, 0.79, 0.67), xray)
 	var hair := _part_material(u, Color(0.12, 0.1, 0.1) if u.team == 0 else Color(0.32, 0.2, 0.14), xray)
-	var glow := _make_emissive(team_color.lightened(0.35), 2.2)
+	var glow := _make_emissive(type_color(u).lightened(0.2), 2.2)
 
 	for side in [-1.0, 1.0]:
-		fig.add_child(_part(BoxMesh.new(), Vector3(0.12, 0.09, 0.2), Vector3(0.1 * side, 0.045, 0.03), boots))
-		fig.add_child(_capsule(0.065, 0.5, Vector3(0.1 * side, 0.34, 0), dark))
-		fig.add_child(_capsule(0.055, 0.46, Vector3(0.24 * side, 0.84, 0.01), suit, Vector3(0, 0, -0.12 * side)))
-		fig.add_child(_part(SphereMesh.new(), Vector3(0.1, 0.1, 0.1), Vector3(0.27 * side, 0.58, 0.03), skin))
-		# Shoulder trim (Trion suit seams).
+		# Leg: hip pivot, trouser leg and boot hanging from it.
+		var hip := Node3D.new()
+		hip.name = "Hip%s" % ("R" if side > 0.0 else "L")
+		hip.position = Vector3(0.1 * side, 0.6, 0.0)
+		hip.set_meta(&"y0", 0.6)
+		hip.add_child(_capsule(0.065, 0.5, Vector3(0, -0.26, 0), dark))
+		hip.add_child(_part(BoxMesh.new(), Vector3(0.12, 0.09, 0.2), Vector3(0, -0.555, 0.03), boots))
+		fig.add_child(hip)
+		rig.legs.append(hip)
+	for side in [1.0, -1.0]:
+		# Arm: shoulder pivot, sleeve and hand hanging from it (weapon arm first).
+		var shoulder := Node3D.new()
+		shoulder.name = "Shoulder%s" % ("R" if side > 0.0 else "L")
+		shoulder.position = Vector3(0.24 * side, 1.06, 0.01)
+		shoulder.rotation.z = 0.12 * side
+		shoulder.add_child(_capsule(0.055, 0.46, Vector3(0, -0.22, 0), suit))
+		shoulder.add_child(_part(SphereMesh.new(), Vector3(0.1, 0.1, 0.1), Vector3(0.0, -0.48, 0.02), skin))
+		fig.add_child(shoulder)
+		rig.arms.append(shoulder)
+		# Shoulder trim (Trion suit seams), in the type color.
 		fig.add_child(_part(BoxMesh.new(), Vector3(0.12, 0.04, 0.2), Vector3(0.19 * side, 1.07, 0), glow))
+	rig.arms[1].rotation.z = -0.12
 	fig.add_child(_part(BoxMesh.new(), Vector3(0.3, 0.14, 0.18), Vector3(0, 0.62, 0), dark))
 	var torso := _capsule(0.17, 0.56, Vector3(0, 0.88, 0), suit)
 	torso.scale = Vector3(1.0, 1.0, 0.72)
 	fig.add_child(torso)
 	fig.add_child(_part(BoxMesh.new(), Vector3(0.36, 0.06, 0.24), Vector3(0, 0.66, 0), boots))  # belt
 	fig.add_child(_part(BoxMesh.new(), Vector3(0.1, 0.1, 0.03), Vector3(0, 0.96, 0.125), glow))  # emblem
-	fig.add_child(_part(SphereMesh.new(), Vector3(0.25, 0.27, 0.25), Vector3(0, 1.27, 0), skin))
-	var hair_cap := _part(SphereMesh.new(), Vector3(0.27, 0.2, 0.28), Vector3(0, 1.34, -0.02), hair)
-	fig.add_child(hair_cap)
+	# Head on a neck pivot (it turns while idle and snaps back on a hit).
+	var neck := Node3D.new()
+	neck.name = "Neck"
+	neck.position = Vector3(0, 1.14, 0)
+	neck.add_child(_part(SphereMesh.new(), Vector3(0.25, 0.27, 0.25), Vector3(0, 0.13, 0), skin))
+	neck.add_child(_part(SphereMesh.new(), Vector3(0.27, 0.2, 0.28), Vector3(0, 0.2, -0.02), hair))
+	# A visor glint in the type color, so the face reads from any side.
+	neck.add_child(_part(BoxMesh.new(), Vector3(0.16, 0.025, 0.02), Vector3(0, 0.15, 0.12), glow))
+	fig.add_child(neck)
+	rig.head = neck
 
 	# Facing chevron on the ground in front of the feet.
 	var chevron := MeshInstance3D.new()
@@ -983,39 +1199,62 @@ func _build_figure(u: UnitState, team_color: Color) -> Node3D:
 	chevron.position = Vector3(0, 0.02, 0.42)
 	fig.add_child(chevron)
 
-	_add_weapon(fig, u, team_color)
+	_add_weapon(fig, u, team_color, rig)
 	_body_materials[u] = [suit, dark, boots, skin, hair]
+	_rigs[u] = rig
 	return fig
 
 
-## Role weapon from the loadout: melee blade, sniper rifle, or Trion cube.
-func _add_weapon(fig: Node3D, u: UnitState, team_color: Color) -> void:
+## The unit's type color (its most-held trigger category, UiTheme), the same
+## color its badge has in every menu. Team color when nothing is equipped.
+static func type_color(u: UnitState) -> Color:
+	if u == null or u.unit_data == null:
+		return Color.WHITE
+	var cats := UiTheme.unit_categories(u.unit_data)
+	return UiTheme.unit_color(u.unit_data) if not cats.is_empty() else team_color(u.team)
+
+
+## Role weapon from the loadout (main and sub triggers): sniper rifle held at
+## the chest, a blade in the weapon hand, and/or a Trion cube over the off
+## shoulder. Categories follow UiTheme.category_of (the menus' rule).
+func _add_weapon(fig: Node3D, u: UnitState, team_color: Color, rig: Rig) -> void:
 	var melee := false
 	var sniper := false
 	var shooter := false
-	for c in u.unit_data.main_trigger_slots:
-		var card: TriggerCard = c
-		if card == null:
-			continue
-		if card.card_type == TriggerCard.CardType.MELEE:
-			melee = true
-		elif card.card_type == TriggerCard.CardType.RANGED:
-			if card.attack_range >= 9:
+	var cards: Array = []
+	if u.unit_data != null:
+		cards = u.unit_data.main_trigger_slots + u.unit_data.sub_trigger_slots
+	for c in cards:
+		match UiTheme.category_of(c as TriggerCard):
+			"attacker":
+				melee = true
+			"sniper":
 				sniper = true
-			else:
+			"shooter":
 				shooter = true
 	var metal := _make_material(Color(0.28, 0.3, 0.34))
 	metal.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	var hand: Node3D = rig.arms[0]
 	if sniper:
-		var rifle := _part(BoxMesh.new(), Vector3(0.06, 0.08, 0.95), Vector3(0.22, 0.8, 0.28), metal)
+		# Held across the chest in both hands; raised to the eye to aim.
+		var gun := Node3D.new()
+		gun.name = "Rifle"
+		gun.position = Vector3(0.12, 0.8, 0.28)
+		var rifle := _part(BoxMesh.new(), Vector3(0.06, 0.08, 0.95), Vector3.ZERO, metal)
 		rifle.rotation.x = -0.12
-		fig.add_child(rifle)
-		fig.add_child(_part(CylinderMesh.new(), Vector3(0.05, 0.16, 0.05), Vector3(0.22, 0.88, 0.2), metal, Vector3(PI / 2, 0, 0)))
+		gun.add_child(rifle)
+		gun.add_child(_part(CylinderMesh.new(), Vector3(0.05, 0.16, 0.05), Vector3(0, 0.08, -0.08), metal, Vector3(PI / 2, 0, 0)))
+		gun.add_child(_part(BoxMesh.new(), Vector3(0.065, 0.02, 0.1), Vector3(0, 0.03, 0.38), _make_emissive(type_color(u), 2.0)))
+		fig.add_child(gun)
+		rig.gun = gun
+		rig.gun_rest = gun.position
+		rig.two_hands = true
 	elif melee:
-		var blade := _part(BoxMesh.new(), Vector3(0.035, 0.012, 0.72), Vector3(0.28, 0.6, 0.36), _make_emissive(Color(0.9, 0.97, 1.0), 2.0))
+		# In the weapon hand, so it rises over the head and chops down.
+		var blade := _part(BoxMesh.new(), Vector3(0.035, 0.012, 0.72), Vector3(0.0, -0.46, 0.36), _make_emissive(Color(0.9, 0.97, 1.0), 2.0))
 		blade.rotation.x = 0.45
-		fig.add_child(blade)
-		fig.add_child(_part(BoxMesh.new(), Vector3(0.05, 0.05, 0.16), Vector3(0.28, 0.58, 0.04), metal))
+		hand.add_child(blade)
+		hand.add_child(_part(BoxMesh.new(), Vector3(0.05, 0.05, 0.16), Vector3(0.0, -0.48, 0.04), metal))
 	if shooter and not sniper:
 		var cube := _part(BoxMesh.new(), Vector3(0.15, 0.15, 0.15), Vector3(-0.34, 1.05, 0.2), _make_emissive(team_color.lightened(0.5), 2.4))
 		fig.add_child(cube)
@@ -1228,7 +1467,7 @@ func _draw_tags(ci: Control) -> void:
 	for u in _markers:
 		var root: Node3D = _markers[u]
 		var unit: UnitState = u
-		if not root.is_visible_in_tree() or unit.is_bailed:
+		if not root.is_visible_in_tree() or unit.is_bailed or unit == _viewer:
 			continue
 		var head := head_pos(unit) + Vector3(0, 0.75 * unit_scale, 0)
 		if cam.is_position_behind(head):
