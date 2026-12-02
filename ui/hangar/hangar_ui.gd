@@ -132,6 +132,7 @@ func _build_sidebar() -> Control:
 	mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	mark.custom_minimum_size = Vector2(52, 52)
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mark.material = DosStyle.logo_material(GameStyle.pixel())
 	brand.add_child(mark)
 	var logo := UiKit.vbox(-12)
 	logo.size_flags_vertical = Control.SIZE_SHRINK_CENTER

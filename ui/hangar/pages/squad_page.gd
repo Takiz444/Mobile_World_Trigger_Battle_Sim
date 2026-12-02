@@ -1,8 +1,9 @@
 class_name SquadPage
 extends BasePage
-## Squad: pick a character on the left; on the right, its talents (from the
-## squad's shared pool), where its Trion goes, and its 8 trigger slots (tap
-## one to fill it on the Loadout page).
+## Squad: pick a character on the left and see them below the list, dressed
+## in their loadout (AgentView); on the right, its talents (from the squad's
+## shared pool), where its Trion goes, and its 8 trigger slots (tap one to
+## fill it on the Loadout page; hover one and that hand switches to it).
 
 var _pool_chip_box: HBoxContainer
 var _list: VBoxContainer
@@ -21,6 +22,12 @@ var _trion_free: Label
 var _slots_card: PanelContainer
 var _slots_row: HBoxContainer
 var _status: Label
+var _stage_card: PanelContainer
+var _agent: AgentView
+var _hand_caps: Array[Label] = []
+var _hand_names: Array[Label] = []
+## The slot the pointer is over (x: 0 main / 1 sub, y: slot); x < 0: none.
+var _hover_focus := Vector2i(-1, -1)
 
 
 func build() -> void:
@@ -57,6 +64,7 @@ func build() -> void:
 	body.add_child(left)
 	_list = UiKit.vbox(10)
 	left.add_child(_list)
+	_build_stage(left)
 	var note := UiKit.wrap_label("Talent points are shared by the whole squad: a point spent on one character can't go to another.", 13, UiTheme.TEXT_FAINT)
 	left.add_child(note)
 
@@ -144,6 +152,36 @@ func build() -> void:
 	sbox.add_child(_slots_row)
 
 
+## The selected character on a Trion stage, with what each hand holds.
+func _build_stage(parent: Control) -> void:
+	_stage_card = UiKit.card()
+	_stage_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parent.add_child(_stage_card)
+	var box := UiKit.vbox(6)
+	_stage_card.add_child(box)
+	_agent = AgentView.new()
+	_agent.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_agent.tooltip_text = "Main triggers go in the right hand, Sub triggers in the left. Hover a slot to switch hands."
+	box.add_child(_agent)
+	var hands := UiKit.hbox(8)
+	box.add_child(hands)
+	for side in 2:
+		var col := UiKit.vbox(2)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hands.add_child(col)
+		var cap := UiTheme.caption("Sub · left hand" if side == 1 else "Main · right hand", UiTheme.TEXT_FAINT, 12)
+		var n := UiKit.bold("", 14)
+		n.clip_text = true
+		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if side == 1:
+			cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		col.add_child(cap)
+		col.add_child(n)
+		_hand_caps.append(cap)
+		_hand_names.append(n)
+
+
 func _build_talents(card: PanelContainer) -> void:
 	var box := UiKit.vbox(10)
 	card.add_child(box)
@@ -225,6 +263,7 @@ func _build_trion(card: PanelContainer) -> void:
 
 
 func open(opts: Dictionary) -> void:
+	_hover_focus = Vector2i(-1, -1)
 	super.open(opts)
 
 
@@ -248,17 +287,18 @@ func refresh() -> void:
 	if not _banner_name.has_focus():
 		_banner_name.text = u.unit_name
 	_banner_name.placeholder_text = TriggerLibrary.default_unit_name(hub.current_unit)
-	_banner_sub.text = "%s type  ·  %d / %d Trion  ·  %d HP  ·  %d%% speed  ·  %d ATK" % [
+	_banner_sub.text = "%s type · %d / %d Trion · %d HP · %d%% speed · %d ATK" % [
 		UiTheme.unit_type_name(u), u.get_total_trion_cost(), u.max_trion_capacity,
 		u.base_trion_hp, roundi(u.tempo * 100.0), u.attack_rating]
 	_refresh_talents(u, col)
 	_refresh_trion(u)
 	_refresh_slots(u)
+	_refresh_agent()
 
 
 func stagger_nodes() -> Array:
 	var out: Array = _list.get_children()
-	out.append_array([_banner, _talent_card, _trion_card, _slots_card])
+	out.append_array([_stage_card, _banner, _talent_card, _trion_card, _slots_card])
 	return out
 
 
@@ -271,6 +311,7 @@ func _unit_card(i: int) -> Control:
 	card.pressed.connect(func() -> void:
 		if i != hub.current_unit:
 			hub.select_unit(i)
+			_hover_focus = Vector2i(-1, -1)
 			refresh())
 	var row := UiKit.hbox(12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -360,6 +401,11 @@ func _slot_tile(u: UnitData, is_sub: bool, i: int) -> Control:
 	tile.custom_minimum_size = Vector2(62, 92)
 	tile.tooltip_text = card.describe() if card != null else "Empty %s slot: tap to fill it" % ("sub" if is_sub else "main")
 	tile.pressed.connect(func() -> void: hub.go("loadout", { "slot": [is_sub, i] }))
+	var focus := Vector2i(1 if is_sub else 0, i)
+	tile.mouse_entered.connect(func() -> void: _set_focus(focus))
+	tile.mouse_exited.connect(func() -> void:
+		if _hover_focus == focus:
+			_set_focus(Vector2i(-1, -1)))
 	var b := UiKit.vbox(2)
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -387,6 +433,28 @@ func _slot_tile(u: UnitData, is_sub: bool, i: int) -> Control:
 		e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.add_child(e)
 	return tile
+
+
+## Shows the selected character, holding the hovered slot's trigger.
+func _refresh_agent() -> void:
+	var u := hub.units[hub.current_unit]
+	_agent.set_unit(u, hub.current_unit, _hover_focus)
+	var held := _agent.held()
+	for side in 2:
+		var card := held[side] as TriggerCard
+		var name_label := _hand_names[side]
+		name_label.text = card.card_name if card != null else "Empty hand"
+		name_label.add_theme_color_override("font_color",
+			UiTheme.category_color(UiTheme.category_of(card)) if card != null else UiTheme.TEXT_FAINT)
+		_hand_caps[side].add_theme_color_override("font_color",
+			UiTheme.ACCENT if _hover_focus.x == side else UiTheme.TEXT_FAINT)
+
+
+func _set_focus(focus: Vector2i) -> void:
+	if focus == _hover_focus:
+		return
+	_hover_focus = focus
+	_refresh_agent()
 
 
 func _on_talent(stat: String, delta: int) -> void:

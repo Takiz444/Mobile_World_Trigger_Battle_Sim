@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://test/map_testbench.gd" id="1_mtb"]
+
+[node name="MapTestbench" type="Node"]
+script = ExtResource("1_mtb")

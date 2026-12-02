@@ -224,7 +224,9 @@ const FRAME_SECONDS := 0.25
 ## The first frame (t = 0) is the starting view. `salt_for(frame)` gives the
 ## radar salt of a frame. Shared with the client's local matches, which run
 ## the same pipeline on a hidden copy of the match (the server calls this too).
-static func record_turn(ms: MatchState, plan0: TurnPlan, plan1: TurnPlan, salt_for: Callable) -> Array:
+## `tally` (optional, BattleTally.empty) collects per-character totals from
+## the unfiltered events; it never goes into the frames.
+static func record_turn(ms: MatchState, plan0: TurnPlan, plan1: TurnPlan, salt_for: Callable, tally: Array = []) -> Array:
 	var engine := TurnEngine.new()
 	engine.begin(ms, plan0, plan1)
 	var frames: Array = [[], []]
@@ -234,7 +236,10 @@ static func record_turn(ms: MatchState, plan0: TurnPlan, plan1: TurnPlan, salt_f
 	var per_frame := int(round(FRAME_SECONDS / TurnEngine.STEP))
 	var steps := 0
 	while not engine.done():
-		pending.append_array(engine.step())
+		var step_events := engine.step()
+		if not tally.is_empty():
+			BattleTally.add_step(tally, ms, step_events)
+		pending.append_array(step_events)
 		steps += 1
 		if steps % per_frame == 0 or engine.done():
 			frame += 1

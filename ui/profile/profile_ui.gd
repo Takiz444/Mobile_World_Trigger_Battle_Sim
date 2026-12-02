@@ -1,20 +1,32 @@
 class_name ProfileUI
 extends Control
-## The player's profile (POST /account/profile): current and best rank, ladder
-## position, win rate, streaks, favorite move, skill rating, and recent
-## matches. Signed-in players can sign out here; guests are offered an
-## account (their progress moves to it).
+## The player's profile (POST /account/profile): rank and ladder position,
+## win rate and streaks, and three columns:
+##   BATTLE LOG          the last 10 matches (form strip + one row each: result,
+##                       opponent, how it ended, the match's MVP, badges won)
+##   FAVORITE CHARACTER  the most played squad member (badge, loadout, record),
+##                       the next few characters, top moves, skill rating
+##   BADGES              every Achievements badge, earned or with progress
+## Signed-in players can sign out here; guests are offered an account (their
+## progress moves to it). Colours come from UiTheme / GameStyle.
 
 const HANGAR := "res://ui/hangar/hangar.tscn"
 const WELCOME := "res://ui/welcome/welcome.tscn"
-const WIN := Color(0.45, 0.95, 0.6)
-const LOSS := Color(1.0, 0.45, 0.4)
-const DRAW := Color(0.75, 0.78, 0.85)
+## Matches in the battle log's form strip (the server sends this many).
+const LOG_SIZE := 10
+## Characters listed under the favorite.
+const OTHER_CHARACTERS := 3
+
+## Visual QA (test/profile_shot): a profile body to show instead of loading
+## one from the server.
+static var preview: Dictionary = {}
 
 var _conn: GameConnection
 var _content: VBoxContainer
 var _account_btn: Button
 var _signed_in := false
+## Shows the tapped badge's description (tooltips don't exist on touch).
+var _badge_detail: Label
 
 
 func _ready() -> void:
@@ -25,6 +37,9 @@ func _ready() -> void:
 	_conn.name = "GameConnection"
 	add_child(_conn)
 	_build_frame()
+	if not preview.is_empty():
+		_show_profile(preview)
+		return
 	_load()
 
 
@@ -156,34 +171,38 @@ func _show_profile(p: Dictionary) -> void:
 	_set_account_button()
 	var rank: Dictionary = p.get("rank", {})
 	var stats: Dictionary = p.get("stats", {})
+	var badges: Array = p.get("badges", []) if p.get("badges") is Array else []
 
-	_content.add_child(_header(p))
+	_content.add_child(_header(p, badges))
 
 	# Headline numbers.
 	var tiles := HBoxContainer.new()
 	tiles.add_theme_constant_override("separation", 10)
 	_content.add_child(tiles)
 	var played := int(stats.get("played", 0))
-	tiles.add_child(_tile("CURRENT RANK", "%d" % int(rank.get("trophies", 0)), "trophies  ·  %s" % rank.get("arena", "")))
-	tiles.add_child(_tile("MAX RANK", "%d" % int(rank.get("best_trophies", 0)), "best  ·  %s" % rank.get("best_arena", "")))
+	tiles.add_child(_tile("RANK", "%d" % int(rank.get("trophies", 0)), "%s  ·  best %d" % [
+		rank.get("arena", ""), int(rank.get("best_trophies", 0))]))
 	tiles.add_child(_tile("LADDER", "#%d" % int(rank.get("position", 0)), "of %d players  ·  season %d" % [
 		int(rank.get("players", 0)), int(p.get("season", 1))]))
 	tiles.add_child(_tile("WIN RATE", "%d%%" % roundi(float(stats.get("win_rate", 0.0)) * 100.0) if played > 0 else "–",
 		"%d W  ·  %d L  ·  %d D" % [int(stats.get("wins", 0)), int(stats.get("losses", 0)), int(stats.get("draws", 0))]))
 	tiles.add_child(_tile("MATCHES", "%d" % played, "streak %d  ·  best %d" % [
 		int(stats.get("streak", 0)), int(stats.get("best_streak", 0))]))
+	tiles.add_child(_tile("BAIL-OUTS", "%d" % int(stats.get("takedowns", 0)),
+		"forced  ·  %d damage dealt" % int(stats.get("damage", 0))))
 	var fav := str(stats.get("favorite_move", ""))
 	var top_moves: Array = stats.get("top_moves", [])
 	tiles.add_child(_tile("FAVORITE MOVE", fav if fav != "" else "–",
 		"used %d times" % int(top_moves[0].get("count", 0)) if fav != "" and not top_moves.is_empty() else "play a match to find out"))
 
-	# History (left) and moves / rating (right).
+	# Battle log | favorite character, moves, rating | badges.
 	var lower := HBoxContainer.new()
 	lower.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lower.add_theme_constant_override("separation", 12)
 	_content.add_child(lower)
-	lower.add_child(_history_panel(p.get("history", [])))
-	lower.add_child(_side_panel(rank, stats, top_moves))
+	lower.add_child(_battle_log(p.get("history", []), p.get("recent", {})))
+	lower.add_child(_character_column(rank, stats, top_moves))
+	lower.add_child(_badge_panel(badges))
 
 
 func _set_account_button() -> void:
@@ -211,9 +230,9 @@ func _open_welcome(create: bool) -> void:
 	UiTheme.change_scene(get_tree(), WELCOME)
 
 
-# --- Pieces ---------------------------------------------------------------------
+# --- Header and tiles -------------------------------------------------------------
 
-func _header(p: Dictionary) -> Control:
+func _header(p: Dictionary, badges: Array) -> Control:
 	var panel := PanelContainer.new()
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
@@ -248,6 +267,27 @@ func _header(p: Dictionary) -> Control:
 	if since > 0.0:
 		sub += "  ·  playing since %s" % _date(since)
 	names.add_child(UiTheme.label(sub, 14, UiTheme.TEXT_DIM))
+
+	# Badge count and the best tier earned, on the right.
+	var earned := 0
+	var best_tier := ""
+	for b in badges:
+		if b is Dictionary and bool(b.get("earned", false)):
+			earned += 1
+			var tier := str(Achievements.get_def(str(b.get("id", ""))).get("tier", ""))
+			if Achievements.TIERS.find(tier) > Achievements.TIERS.find(best_tier):
+				best_tier = tier
+	var medal := HBoxContainer.new()
+	medal.add_theme_constant_override("separation", 10)
+	row.add_child(medal)
+	medal.add_child(UiKit.hud_icon_rect("rank", 34,
+		GameStyle.badge_color(best_tier) if best_tier != "" else UiTheme.TEXT_FAINT))
+	var count := VBoxContainer.new()
+	count.alignment = BoxContainer.ALIGNMENT_CENTER
+	count.add_theme_constant_override("separation", 0)
+	medal.add_child(count)
+	count.add_child(UiTheme.label("BADGES", 12, UiTheme.ACCENT))
+	count.add_child(UiTheme.label("%d / %d" % [earned, badges.size()], 22))
 	return panel
 
 
@@ -269,37 +309,98 @@ func _tile(caption: String, value: String, detail: String) -> Control:
 	return panel
 
 
-func _history_panel(history: Array) -> Control:
+## A column panel: an expanding PanelContainer holding a VBox (returned
+## through `out`) with an accent title and an optional right-hand note.
+func _column(title: String, note: String, stretch: float) -> Array:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.size_flags_stretch_ratio = 2.0
+	panel.size_flags_stretch_ratio = stretch
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
-	box.add_child(UiTheme.label("MATCH HISTORY", 15, UiTheme.ACCENT))
-	if history.is_empty():
-		var empty := UiTheme.label("No matches yet. Ranked matches, and friendly rooms you play while "
-			+ "signed in, show up here.", 15, UiTheme.TEXT_DIM)
-		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(empty)
-		return panel
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	box.add_child(head)
+	head.add_child(UiTheme.label(title, 15, UiTheme.ACCENT))
+	if note != "":
+		var n := UiTheme.label(note, 13, UiTheme.TEXT_DIM)
+		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		head.add_child(n)
+	return [panel, box]
+
+
+func _scroll(child: Control) -> ScrollContainer:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
+	child.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(child)
+	return scroll
+
+
+func _wrap(text: String, size: int, color: Color) -> Label:
+	var l := UiTheme.label(text, size, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+# --- Battle log -----------------------------------------------------------------
+
+func _battle_log(history: Array, recent: Dictionary) -> Control:
+	var note := ""
+	if not history.is_empty():
+		note = "last %d  ·  %d W  %d L  %d D  ·  %d%%" % [history.size(), int(recent.get("wins", 0)),
+			int(recent.get("losses", 0)), int(recent.get("draws", 0)),
+			roundi(float(recent.get("win_rate", 0.0)) * 100.0)]
+	var parts := _column("BATTLE LOG", note, 1.6)
+	var box: VBoxContainer = parts[1]
+	if history.is_empty():
+		box.add_child(_wrap("No matches yet. Ranked matches, and friendly rooms you play while "
+			+ "signed in, show up here.", 15, UiTheme.TEXT_DIM))
+		return parts[0]
+	box.add_child(_form_strip(history))
 	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 6)
-	scroll.add_child(list)
-	for e in history:
+	for e in history.slice(0, LOG_SIZE):
 		if e is Dictionary:
 			list.add_child(_history_row(e))
-	return panel
+	box.add_child(_scroll(list))
+	return parts[0]
+
+
+## One square per recent match (newest on the left), coloured by result.
+func _form_strip(history: Array) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	for i in LOG_SIZE:
+		var cell := PanelContainer.new()
+		cell.custom_minimum_size = Vector2(22, 22)
+		var e: Variant = history[i] if i < history.size() else null
+		if e is Dictionary:
+			var result := str(e.get("result", "draw"))
+			var color := GameStyle.result_color(result)
+			cell.add_theme_stylebox_override("panel", UiTheme.box(color, Color(0, 0, 0, 0), 4, 0))
+			var l := UiTheme.label(result.left(1).to_upper(), 12, UiTheme.BG)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			cell.add_child(l)
+			var opp := str(e.get("opponent", ""))
+			cell.tooltip_text = "%s vs %s" % [result.capitalize(), opp if opp != "" else "a guest"]
+		else:
+			cell.add_theme_stylebox_override("panel", UiTheme.box(Color(0, 0, 0, 0), UiTheme.LINE, 4, 0))
+		row.add_child(cell)
+	var hint := UiTheme.label("newest first", 12, UiTheme.TEXT_FAINT)
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(hint)
+	return row
 
 
 func _history_row(e: Dictionary) -> Control:
 	var result := str(e.get("result", "draw"))
-	var color := WIN if result == "win" else (LOSS if result == "loss" else DRAW)
+	var color := GameStyle.result_color(result)
 	var row_panel := PanelContainer.new()
 	var rs := UiTheme.panel_style(Color(0.06, 0.085, 0.13, 0.9), Color(color.r, color.g, color.b, 0.35), 8)
 	rs.set_content_margin_all(8)
@@ -327,7 +428,9 @@ func _history_row(e: Dictionary) -> Control:
 	mid.add_theme_constant_override("separation", 0)
 	row.add_child(mid)
 	var opponent := str(e.get("opponent", ""))
-	mid.add_child(UiTheme.label("vs %s   ·   %s" % [opponent if opponent != "" else "a guest", _mode_name(e)], 16))
+	var head := UiTheme.label("vs %s   ·   %s" % [opponent if opponent != "" else "a guest", _mode_name(e)], 16)
+	head.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	mid.add_child(head)
 	var bits: Array[String] = [_reason_name(str(e.get("reason", "")), result)]
 	var turns := int(e.get("turns", 0))
 	if turns > 0:
@@ -335,9 +438,24 @@ func _history_row(e: Dictionary) -> Control:
 	var left: Variant = e.get("units_left")
 	if left is Array and (left as Array).size() == 2:
 		bits.append("%d v %d standing" % [int(left[0]), int(left[1])])
+	mid.add_child(_wrap("  ·  ".join(bits), 13, UiTheme.TEXT_DIM))
+	# Who carried it, and what with.
+	var feats: Array[String] = []
+	if str(e.get("mvp", "")) != "":
+		feats.append("MVP %s" % e["mvp"])
+	var takedowns := int(e.get("takedowns", 0))
+	if takedowns > 0:
+		feats.append("%d bail-out%s forced" % [takedowns, "" if takedowns == 1 else "s"])
 	if str(e.get("top_move", "")) != "":
-		bits.append("most used: %s" % e["top_move"])
-	mid.add_child(UiTheme.label("  ·  ".join(bits), 13, UiTheme.TEXT_DIM))
+		feats.append("most used: %s" % e["top_move"])
+	if not feats.is_empty():
+		mid.add_child(_wrap("  ·  ".join(feats), 13, UiTheme.TEXT))
+	var won: Variant = e.get("badges")
+	if won is Array:
+		for id in won:
+			var def := Achievements.get_def(str(id))
+			if not def.is_empty():
+				mid.add_child(UiTheme.label("New badge: %s" % def["name"], 13, GameStyle.badge_color(str(def["tier"]))))
 
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 0)
@@ -348,7 +466,8 @@ func _history_row(e: Dictionary) -> Control:
 		change_text = "%+d trophies" % change
 	elif bool(e.get("ranked", false)) and int(e.get("rating_change", 0)) != 0:
 		change_text = "%+d rating" % int(e["rating_change"])
-	var cl := UiTheme.label(change_text, 15, WIN if change > 0 or (change == 0 and int(e.get("rating_change", 0)) > 0) else LOSS)
+	var gained := change > 0 or (change == 0 and int(e.get("rating_change", 0)) > 0)
+	var cl := UiTheme.label(change_text, 15, GameStyle.result_color("win" if gained else "loss"))
 	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	right.add_child(cl)
 	var when := UiTheme.label(_ago(float(e.get("ended_at", 0.0))), 13, UiTheme.TEXT_DIM)
@@ -357,23 +476,40 @@ func _history_row(e: Dictionary) -> Control:
 	return row_panel
 
 
-func _side_panel(rank: Dictionary, stats: Dictionary, top_moves: Array) -> Control:
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	panel.add_child(box)
-	box.add_child(UiTheme.label("TOP MOVES", 15, UiTheme.ACCENT))
+# --- Favorite character, moves, rating --------------------------------------------
+
+func _character_column(rank: Dictionary, stats: Dictionary, top_moves: Array) -> Control:
+	var parts := _column("FAVORITE CHARACTER", "", 1.15)
+	var box: VBoxContainer = parts[1]
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 10)
+	box.add_child(_scroll(inner))
+
+	var fav: Variant = stats.get("favorite_character", {})
+	if not (fav is Dictionary) or (fav as Dictionary).is_empty():
+		inner.add_child(_wrap("Your most played character shows here after your first match.", 14, UiTheme.TEXT_DIM))
+	else:
+		_add_favorite(inner, fav)
+		var others: Array = stats.get("characters", []) if stats.get("characters") is Array else []
+		for c in others.slice(1, 1 + OTHER_CHARACTERS):
+			if c is Dictionary:
+				inner.add_child(_character_line(c))
+
+	inner.add_child(_gap(4))
+	inner.add_child(UiTheme.label("TOP MOVES", 15, UiTheme.ACCENT))
 	if top_moves.is_empty():
-		box.add_child(UiTheme.label("Your most used triggers and actions appear here.", 14, UiTheme.TEXT_DIM))
+		inner.add_child(_wrap("Your most used triggers and actions appear here.", 14, UiTheme.TEXT_DIM))
 	else:
 		var most := maxi(1, int(top_moves[0].get("count", 1)))
 		for m in top_moves:
 			var line := HBoxContainer.new()
 			line.add_theme_constant_override("separation", 8)
-			box.add_child(line)
+			inner.add_child(line)
+			var card := TriggerLibrary.get_card(str(m.get("card", "")))
+			if card != null and UiTheme.trigger_icon(card) != null:
+				line.add_child(UiKit.trigger_icon_rect(card, 18))
 			var name_l := UiTheme.label(str(m.get("card", "")), 14)
-			name_l.custom_minimum_size = Vector2(110, 0)
+			name_l.custom_minimum_size = Vector2(100, 0)
 			line.add_child(name_l)
 			var bar := ProgressBar.new()
 			bar.show_percentage = false
@@ -385,15 +521,167 @@ func _side_panel(rank: Dictionary, stats: Dictionary, top_moves: Array) -> Contr
 			line.add_child(bar)
 			line.add_child(UiTheme.label("%d" % int(m.get("count", 0)), 14, UiTheme.TEXT_DIM))
 
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 6)
-	box.add_child(gap)
-	box.add_child(UiTheme.label("SKILL RATING", 15, UiTheme.ACCENT))
-	box.add_child(UiTheme.label("%d now  ·  %d peak" % [int(rank.get("rating", 0)), int(rank.get("best_rating", 0))], 16))
+	inner.add_child(_gap(4))
+	inner.add_child(UiTheme.label("SKILL RATING", 15, UiTheme.ACCENT))
+	inner.add_child(UiTheme.label("%d now  ·  %d peak" % [int(rank.get("rating", 0)), int(rank.get("best_rating", 0))], 16))
 	var ranked: Dictionary = stats.get("ranked", {})
-	box.add_child(UiTheme.label("Ranked record: %d W  ·  %d L  ·  %d D" % [
+	inner.add_child(_wrap("Ranked record: %d W  ·  %d L  ·  %d D" % [
 		int(ranked.get("wins", 0)), int(ranked.get("losses", 0)), int(ranked.get("draws", 0))], 14, UiTheme.TEXT_DIM))
-	return panel
+	return parts[0]
+
+
+## The favorite's card: badge and name, its record, its latest loadout.
+func _add_favorite(box: VBoxContainer, c: Dictionary) -> void:
+	var u := _unit_of(c)
+	var played := int(c.get("played", 0))
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	box.add_child(top)
+	top.add_child(UiKit.unit_badge(u, 52))
+	var names := VBoxContainer.new()
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.alignment = BoxContainer.ALIGNMENT_CENTER
+	names.add_theme_constant_override("separation", 0)
+	top.add_child(names)
+	var n := UiTheme.label(u.unit_name, 22)
+	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	names.add_child(n)
+	names.add_child(_wrap("%s  ·  %d match%s  ·  %d%% wins" % [UiTheme.unit_type_name(u), played,
+		"" if played == 1 else "es", roundi(float(c.get("win_rate", 0.0)) * 100.0)], 13, UiTheme.TEXT_DIM))
+
+	var nums := HBoxContainer.new()
+	nums.add_theme_constant_override("separation", 6)
+	box.add_child(nums)
+	nums.add_child(_mini_stat("BAIL-OUTS", "%d" % int(c.get("takedowns", 0))))
+	nums.add_child(_mini_stat("DAMAGE", "%d" % int(c.get("damage", 0))))
+	nums.add_child(_mini_stat("MVP", "%d" % int(c.get("mvp", 0))))
+	nums.add_child(_mini_stat("SURVIVED", "%d%%" % roundi(100.0 * int(c.get("survived", 0)) / maxi(1, played))))
+	box.add_child(UiKit.trigger_strip(u, 24))
+
+
+func _character_line(c: Dictionary) -> Control:
+	var u := _unit_of(c)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 8)
+	line.add_child(UiKit.unit_badge(u, 26))
+	var n := UiTheme.label(u.unit_name, 14)
+	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	line.add_child(n)
+	var played := int(c.get("played", 0))
+	line.add_child(UiTheme.label("%d match%s  ·  %d bail-outs" % [played, "" if played == 1 else "es",
+		int(c.get("takedowns", 0))], 12, UiTheme.TEXT_DIM))
+	return line
+
+
+func _mini_stat(caption: String, value: String) -> Control:
+	var cell := PanelContainer.new()
+	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cell.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.SURFACE_HI, UiTheme.LINE, 6, 6))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	cell.add_child(v)
+	var cap := UiTheme.label(caption, 11, UiTheme.TEXT_DIM)
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cap.clip_text = true
+	v.add_child(cap)
+	var val := UiTheme.label(value, 18)
+	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	val.clip_text = true
+	v.add_child(val)
+	return cell
+
+
+## The character's latest loadout as a UnitData (for its colour, type and
+## trigger strip); just the name when the server sent none.
+static func _unit_of(c: Dictionary) -> UnitData:
+	var d: Variant = c.get("unit")
+	var u := PlanCodec.decode_unit(d) if d is Dictionary and not (d as Dictionary).is_empty() else UnitData.new()
+	u.unit_name = str(c.get("name", u.unit_name))
+	u.ensure_slot_arrays()
+	return u
+
+
+func _gap(px: int) -> Control:
+	var g := Control.new()
+	g.custom_minimum_size = Vector2(0, px)
+	return g
+
+
+# --- Badges -------------------------------------------------------------------------
+
+func _badge_panel(badges: Array) -> Control:
+	var earned := 0
+	for b in badges:
+		if b is Dictionary and bool(b.get("earned", false)):
+			earned += 1
+	var parts := _column("BADGES", "%d of %d" % [earned, badges.size()], 1.0)
+	var box: VBoxContainer = parts[1]
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	for b in badges:
+		if not (b is Dictionary):
+			continue
+		var def := Achievements.get_def(str(b.get("id", "")))
+		if not def.is_empty():
+			grid.add_child(_badge_chip(def, b))
+	box.add_child(_scroll(grid))
+	_badge_detail = _wrap("Tap a badge to see how to earn it.", 13, UiTheme.TEXT_DIM)
+	box.add_child(_badge_detail)
+	return parts[0]
+
+
+func _badge_chip(def: Dictionary, b: Dictionary) -> Control:
+	var earned := bool(b.get("earned", false))
+	var color := GameStyle.badge_color(str(def.get("tier", "")))
+	var chip := PanelContainer.new()
+	chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chip.custom_minimum_size = Vector2(0, 78)
+	chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	chip.add_theme_stylebox_override("panel", UiTheme.box(
+		GameStyle.badge_fill(str(def.get("tier", "")), UiTheme.SURFACE) if earned else UiTheme.SURFACE,
+		color if earned else UiTheme.LINE, 8, 6, 2 if earned else 1))
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_child(v)
+	var medal := UiKit.hud_icon_rect("rank", 22, color if earned else UiTheme.TEXT_FAINT)
+	medal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(medal)
+	var n := _wrap(str(def["name"]), 12, UiTheme.TEXT if earned else UiTheme.TEXT_DIM)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(n)
+	var progress := int(b.get("progress", 0))
+	var goal := maxi(1, int(b.get("goal", 1)))
+	var sub := ""
+	if earned:
+		sub = _short_date(float(b.get("earned_at", 0.0)))
+	elif def.has("stat") and goal > 1:
+		sub = "%d / %d" % [progress, goal]
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.max_value = goal
+		bar.value = progress
+		bar.custom_minimum_size = Vector2(0, 4)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(bar)
+	else:
+		sub = "locked"
+	var s := UiTheme.label(sub, 11, color if earned else UiTheme.TEXT_FAINT)
+	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(s)
+	var detail := "%s  ·  %s" % [def["name"], def["desc"]]
+	if earned and float(b.get("earned_at", 0.0)) > 0.0:
+		detail += "  Earned %s." % _date(float(b["earned_at"]))
+	chip.tooltip_text = detail
+	chip.gui_input.connect(func(ev: InputEvent) -> void:
+		if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
+			_badge_detail.text = detail
+			_badge_detail.add_theme_color_override("font_color", color if earned else UiTheme.TEXT))
+	return chip
 
 
 # --- Formatting -----------------------------------------------------------------
@@ -436,7 +724,16 @@ static func _ago(t: float) -> String:
 	return _date(t)
 
 
+const MONTHS: Array[String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
 static func _date(t: float) -> String:
 	var d := Time.get_date_dict_from_unix_time(int(t))
-	var months := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-	return "%s %d, %d" % [months[int(d["month"]) - 1], int(d["day"]), int(d["year"])]
+	return "%s %d, %d" % [MONTHS[int(d["month"]) - 1], int(d["day"]), int(d["year"])]
+
+
+static func _short_date(t: float) -> String:
+	if t <= 0.0:
+		return "earned"
+	var d := Time.get_date_dict_from_unix_time(int(t))
+	return "%s %d" % [MONTHS[int(d["month"]) - 1], int(d["day"])]

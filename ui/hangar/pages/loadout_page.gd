@@ -2,8 +2,9 @@ class_name LoadoutPage
 extends BasePage
 ## Loadout: the selected character's Trigger Holder. Pick a slot (left),
 ## browse triggers by category (middle; each card shows what it would do to
-## the Trion budget), read the details and equip (right). Tap-first so it
-## works the same with a finger and a mouse.
+## the Trion budget), read the details, see the character holding it (a
+## try-on, AgentView) and equip (right). Tap-first so it works the same with
+## a finger and a mouse.
 
 const FILTERS: Array[String] = ["all", "attacker", "shooter", "sniper", "utility"]
 
@@ -32,6 +33,8 @@ var _detail_tiles: GridContainer
 var _equip: Button
 var _remove: Button
 var _reason: Label
+var _try_cap: Label
+var _agent: AgentView
 
 
 func build() -> void:
@@ -100,8 +103,7 @@ func build() -> void:
 	_grid.add_theme_constant_override("h_separation", 10)
 	_grid.add_theme_constant_override("v_separation", 10)
 	scroll.add_child(_grid)
-	_browse_col.resized.connect(func() -> void:
-		_grid.columns = 3 if _browse_col.size.x > 560 else 2)
+	resized.connect(_fit_columns)
 
 	# --- Detail ---------------------------------------------------------------------
 	_detail_col = UiKit.card(UiTheme.SURFACE, UiTheme.LINE, 16, 16)
@@ -130,7 +132,14 @@ func build() -> void:
 	_detail_tiles.add_theme_constant_override("h_separation", 8)
 	_detail_tiles.add_theme_constant_override("v_separation", 8)
 	dc.add_child(_detail_tiles)
-	dc.add_child(UiKit.spacer(false))
+	_try_cap = UiTheme.caption("", UiTheme.TEXT_FAINT, 12)
+	_try_cap.clip_text = true
+	_try_cap.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	dc.add_child(_try_cap)
+	_agent = AgentView.new()
+	_agent.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_agent.tooltip_text = "The character with this trigger in the selected slot's hand"
+	dc.add_child(_agent)
 	_reason = UiKit.wrap_label("", 13, UiTheme.DANGER)
 	_reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dc.add_child(_reason)
@@ -143,6 +152,15 @@ func build() -> void:
 	_remove = UiKit.outline_button("Remove", UiTheme.DANGER)
 	_remove.pressed.connect(_on_remove)
 	dc.add_child(_remove)
+
+
+## Three columns of triggers when the browse area is wide enough. Measured
+## from the page (the window sets its width), not from the browse column:
+## that one widens with its own columns, so 3 columns could never drop back
+## to 2 and the row would push the detail column off screen.
+func _fit_columns() -> void:
+	var browse := size.x - _slot_col.custom_minimum_size.x - _detail_col.custom_minimum_size.x - 32.0
+	_grid.columns = 3 if browse > 560.0 else 2
 
 
 func open(opts: Dictionary) -> void:
@@ -323,6 +341,7 @@ func _refresh_detail() -> void:
 	var slot_card := u.get_slot(_slot_is_sub, _slot_index)
 	_remove.visible = slot_card != null
 	_remove.text = "Remove %s from %s" % [slot_card.card_name, slot_name] if slot_card != null else ""
+	_refresh_try_on(u, slot_card)
 	clear(_detail_tiles)
 	if _picked == null:
 		_detail_art.add_theme_stylebox_override("panel", UiTheme.box(Color(0.05, 0.075, 0.13), UiTheme.LINE, 14, 12))
@@ -374,6 +393,19 @@ func _refresh_detail() -> void:
 			_reason.text = "Over budget: %d / %d Trion. Free up %d T first." % [after, u.max_trion_capacity, after - u.max_trion_capacity]
 		_:
 			_reason.text = ""
+
+
+## The character holding the selected slot's hand: with the picked trigger
+## in that slot when it isn't equipped yet (and could go there).
+func _refresh_try_on(u: UnitData, slot_card: TriggerCard) -> void:
+	var hand := "left hand" if _slot_is_sub else "right hand"
+	var shown := u
+	var trying := _picked != null and _picked != slot_card and _fit(u, _picked) != "main_only"
+	if trying:
+		shown = PixelAgent.with_slot(u, _slot_is_sub, _slot_index, _picked)
+	_agent.set_unit(shown, hub.current_unit, Vector2i(1 if _slot_is_sub else 0, _slot_index))
+	_try_cap.text = ("Trying on · %s · %s" if trying else "%s · %s") % [u.unit_name, hand]
+	_try_cap.add_theme_color_override("font_color", UiTheme.ACCENT if trying else UiTheme.TEXT_FAINT)
 
 
 static func _plain_role(card: TriggerCard) -> String:

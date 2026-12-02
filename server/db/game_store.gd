@@ -5,7 +5,8 @@ extends Node
 ## itself: put()/remove() queue a change, flush() writes what's queued.
 ##
 ## Records are JSON-ready Dictionaries grouped by kind:
-##   "accounts"  player_id -> account
+##   "accounts"  player_id -> account (with the profile: stats, characters,
+##               badges, history; layout in MatchServer's header)
 ##   "tickets"   ticket id -> matchmaking ticket
 ##   "matches"   match id  -> serialized match (MatchServer._serialize)
 ##   "meta"      key       -> server-wide values ("server": {season})

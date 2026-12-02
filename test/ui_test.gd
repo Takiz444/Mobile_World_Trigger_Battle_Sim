@@ -131,6 +131,39 @@ func _run() -> void:
 	if h.units[0].unit_name != "Kage":
 		ok = false
 		print("duplicate rename should be reverted")
+	# The character on the Squad page wears the loadout; hovering a slot
+	# switches that hand to it.
+	h.replace_squad(TriggerLibrary.sample_units())
+	h.go("squad", {"unit": 0})
+	await process_frame
+	var held: Array = sq._agent.held()
+	if (held[0] as TriggerCard).card_name != "Kogetsu" or (held[1] as TriggerCard).card_name != "Shield":
+		ok = false
+		print("unit 1 should hold Kogetsu (right) and Shield (left)")
+	sq._set_focus(Vector2i(0, 1))
+	if (sq._agent.held()[0] as TriggerCard).card_name != "Scorpion" or sq._hand_names[0].text != "Scorpion":
+		ok = false
+		print("hovering M2 should put Scorpion in the right hand")
+	sq._set_focus(Vector2i(-1, -1))
+	h.units[0].set_slot(TriggerLibrary.get_card("Egret"), false, 0)
+	h.squad_changed()
+	if (sq._agent.held()[0] as TriggerCard).card_name != "Egret":
+		ok = false
+		print("equipping Egret should change the right hand")
+	# Loadout try-on: the picked trigger shows in the slot's hand, the squad
+	# does not change, and a main-only trigger is not tried in a sub slot.
+	h.go("loadout", {"unit": 1, "slot": [true, 2]})
+	await process_frame
+	lo._picked = TriggerLibrary.get_card("Viper")
+	lo._refresh_detail()
+	if lo._agent.held()[1] != TriggerLibrary.get_card("Viper") or h.units[1].get_slot(true, 2) != null:
+		ok = false
+		print("try-on should show Viper in the left hand without equipping it")
+	lo._picked = TriggerLibrary.get_card("Kogetsu")
+	lo._refresh_detail()
+	if lo._agent.held()[1] == TriggerLibrary.get_card("Kogetsu"):
+		ok = false
+		print("a main-only trigger must not be tried on in a sub slot")
 	h.go("home")
 	await process_frame
 	h.status("hello", false)

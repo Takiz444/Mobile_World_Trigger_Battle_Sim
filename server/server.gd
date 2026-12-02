@@ -94,10 +94,23 @@ extends Node
 ## its own session secret (up to SESSIONS_MAX). Emails are never shown to
 ## other players.
 ##
-## Profiles: every finished match with an account in a seat (ranked, or a
-## friendly room created / joined with player_id + secret) is added to that
-## account's history (last HISTORY_MAX), totals, streaks, and per-action usage
-## (favorite move; auto-filled turns don't count).
+## Profiles (the battle log): every finished match with an account in a seat
+## (ranked, or a friendly room created / joined with player_id + secret) is
+## added to that account's history (last HISTORY_MAX, newest RECENT_MAX
+## shown), totals, streaks, per-action usage (favorite move; auto-filled turns
+## don't count), per-character records (favorite character; from the match's
+## BattleTally, which the server keeps beside the match and never sends), and
+## badges (Achievements). All of it lives in the account record:
+##   stats       {played, wins, losses, draws, streak, best_streak,
+##                takedowns, damage, hits}
+##   move_counts {card: times used}
+##   characters  {unit name: {played, wins, takedowns, damage, hits, survived,
+##                mvp, last_played, unit (latest encoded loadout)}}
+##   badges      {badge id: unix time earned}
+##   history     [{match_id, ended_at, mode, ranked, result, reason, turns,
+##                opponent, units_left, trophy_change, rating_change, trophies,
+##                top_move, mvp, takedowns, damage, squad, badges}]
+## Older records gain the new fields with zeroes when they load.
 ##
 ## Each player receives a secret token on create/join. Submissions are
 ## attributed to a team by token only, and GET returns only what that team
@@ -166,6 +179,12 @@ const LIMIT_AUTH_FAIL := [30, 300]
 const MAX_OPEN_MATCHES := 5000
 ## Matches kept in each account's history (newest first).
 const HISTORY_MAX := 50
+## Of those, the ones the profile shows (the battle log).
+const RECENT_MAX := 10
+## Characters (by unit name) kept per account; the least recently played go.
+const CHARACTERS_MAX := 24
+## Whole-number totals kept per character.
+const CHARACTER_KEYS: Array[String] = ["played", "wins", "takedowns", "damage", "hits", "survived", "mvp"]
 ## Signed-in devices per email account; the oldest session ends beyond this.
 const SESSIONS_MAX := 10
 ## Password hashes being computed at once; more gets 503 (CPU bound).
@@ -510,6 +529,8 @@ func _new_match(squad: Array, seed: int, ranked := false, mode := "async") -> Di
 		"created_at": Time.get_unix_time_from_system(),
 		"ended_at": 0.0,
 		"history": [],
+		# Per-character combat totals (BattleTally); server-side only.
+		"tally": [],
 	}
 	_matches[id] = m
 	_touch("matches", id)
@@ -522,6 +543,7 @@ func _seat_second(m: Dictionary, squad: Array) -> String:
 	m["teams"][1] = PlanCodec.decode_squad(squad)
 	m["tokens"][1] = token
 	m["ms"] = MatchRunner.build_match(m["teams"][0], m["teams"][1], m["seed"], m["map"])
+	m["tally"] = BattleTally.empty(m["ms"])
 	_start_turn_clock(m, Ladder.LIVE_LOAD_GRACE_SEC)
 	return token
 
@@ -664,8 +686,10 @@ func _resolve_turn(m: Dictionary, auto: Array = [false, false]) -> void:
 	_touch("matches", m["id"])
 	var ms: MatchState = m["ms"]
 	var turn := int(m["turn"])
+	if (m.get("tally", []) as Array).is_empty():
+		m["tally"] = BattleTally.empty(ms)
 	var frames := MatchRunner.record_turn(ms, m["plans"][0], m["plans"][1],
-		func(frame: int) -> int: return _radar_salt(m, turn * 1000 + frame))
+		func(frame: int) -> int: return _radar_salt(m, turn * 1000 + frame), m["tally"])
 	var winner := MatchRunner.winner(ms)
 	var reason := "elimination"
 	var max_turns := int(m.get("max_turns", 0))
@@ -855,8 +879,11 @@ func _open_store() -> bool:
 		var had_plain_secret: bool = data["accounts"][id].has("secret")
 		_accounts[id] = _normalize_account(data["accounts"][id])
 		_accounts[id]["id"] = str(id)
-		if had_plain_secret:
-			_touch("accounts", id)   # rewrite it hashed
+		# Badges added since the account last played (or before badges
+		# existed) are earned from its totals now.
+		var backfilled := _award_badges(_accounts[id])
+		if had_plain_secret or not backfilled.is_empty():
+			_touch("accounts", id)   # rewrite it hashed / with its badges
 		var email := str(_accounts[id]["email"])
 		if email != "":
 			if _email_index.has(email):
@@ -959,9 +986,28 @@ func _normalize_account(a: Dictionary) -> Dictionary:
 	var st: Dictionary = a.get("stats") if a.get("stats") is Dictionary else {
 		"played": a["wins"] + a["losses"] + a["draws"],
 		"wins": a["wins"], "losses": a["losses"], "draws": a["draws"] }
-	for key in ["played", "wins", "losses", "draws", "streak", "best_streak"]:
+	for key in ["played", "wins", "losses", "draws", "streak", "best_streak", "takedowns", "damage", "hits"]:
 		st[key] = int(st.get(key, 0))
 	a["stats"] = st
+	var chars := {}
+	if a.get("characters") is Dictionary:
+		for n in a["characters"]:
+			var c: Variant = a["characters"][n]
+			if not (c is Dictionary):
+				continue
+			var row := {}
+			for key in CHARACTER_KEYS:
+				row[key] = int(c.get(key, 0))
+			row["last_played"] = float(c.get("last_played", 0.0))
+			row["unit"] = c["unit"] if c.get("unit") is Dictionary else {}
+			chars[str(n)] = row
+	a["characters"] = chars
+	var badges := {}
+	if a.get("badges") is Dictionary:
+		for id in a["badges"]:
+			if not Achievements.get_def(str(id)).is_empty():
+				badges[str(id)] = float(a["badges"][id])
+	a["badges"] = badges
 	var moves := {}
 	if a.get("move_counts") is Dictionary:
 		for card in a["move_counts"]:
@@ -1004,6 +1050,7 @@ func _serialize(m: Dictionary) -> Dictionary:
 		"rating_change": m.get("rating_change", [0, 0]),
 		"trophy_change": m.get("trophy_change", [0, 0]),
 		"history": m["history"],
+		"tally": m.get("tally", []),
 		"state": PlanCodec.encode_state(m["ms"]) if m["ms"] != null else null,
 	}
 
@@ -1057,6 +1104,7 @@ func _deserialize(d: Dictionary) -> Dictionary:
 		"rating_change": [int(d.get("rating_change", [0, 0])[0]), int(d.get("rating_change", [0, 0])[1])],
 		"trophy_change": [int(d.get("trophy_change", [0, 0])[0]), int(d.get("trophy_change", [0, 0])[1])],
 		"history": d["history"],
+		"tally": BattleTally.from_json(d.get("tally"), ms) if ms != null else [],
 	}
 
 
@@ -1240,7 +1288,8 @@ func _session_body(acc: Dictionary, secret: String) -> Dictionary:
 		"arena": Ladder.arena_name(int(acc["best_trophies"])) }
 
 
-## The player's own profile: ranks, totals, favorite move, recent matches.
+## The player's own profile: ranks, totals, favorite move and character,
+## badges, and the battle log (recent matches).
 func _profile_body(acc: Dictionary) -> Dictionary:
 	var st: Dictionary = acc["stats"]
 	var played := int(st["played"])
@@ -1249,6 +1298,12 @@ func _profile_body(acc: Dictionary) -> Dictionary:
 		moves.append({ "card": card, "count": int(acc["move_counts"][card]) })
 	moves.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a["count"] > b["count"] if a["count"] != b["count"] else str(a["card"]) < str(b["card"]))
+	var characters := _character_list(acc)
+	var recent: Array = (acc["history"] as Array).slice(0, RECENT_MAX)
+	var recent_record := { "win": 0, "loss": 0, "draw": 0 }
+	for e in recent:
+		var r := str(e.get("result", "draw")) if e is Dictionary else "draw"
+		recent_record[r if recent_record.has(r) else "draw"] += 1
 	# Ladder position, ordered like /leaderboard (trophies, then hidden rating).
 	var position := 1
 	for other in _accounts.values():
@@ -1285,8 +1340,22 @@ func _profile_body(acc: Dictionary) -> Dictionary:
 			"ranked": { "wins": acc["wins"], "losses": acc["losses"], "draws": acc["draws"] },
 			"favorite_move": moves[0]["card"] if not moves.is_empty() else "",
 			"top_moves": moves.slice(0, 5),
+			"takedowns": st["takedowns"],
+			"damage": st["damage"],
+			"hits": st["hits"],
+			"favorite_character": characters[0] if not characters.is_empty() else {},
+			"characters": characters.slice(0, 5),
 		},
-		"history": acc["history"],
+		# The battle log: the newest RECENT_MAX matches and how they went.
+		"history": recent,
+		"recent": {
+			"played": recent.size(),
+			"wins": recent_record["win"],
+			"losses": recent_record["loss"],
+			"draws": recent_record["draw"],
+			"win_rate": float(recent_record["win"]) / recent.size() if not recent.is_empty() else 0.0,
+		},
+		"badges": Achievements.board(acc, acc["badges"]),
 	}
 
 
@@ -1463,12 +1532,16 @@ func _poll_hash_jobs() -> void:
 
 # --- Profiles: match history and stats ------------------------------------------
 
-## Adds a finished match to both players' profiles (seats with an account).
+## Adds a finished match to both players' profiles (seats with an account):
+## totals, the history entry, per-character records, and badges.
 func _record_history(m: Dictionary, winner: int, reason: String) -> void:
 	var ms: MatchState = m["ms"]
 	if ms == null:
 		return   # nobody ever joined
 	var players: Array = m.get("players", ["", ""])
+	var tally: Array = m.get("tally", [])
+	if tally.size() != 2:
+		tally = BattleTally.empty(ms)
 	var standing := [0, 0]
 	for team in 2:
 		for u in ms.teams[team]:
@@ -1503,6 +1576,35 @@ func _record_history(m: Dictionary, winner: int, reason: String) -> void:
 			if top_move == "" or int(used[card]) > int(used[top_move]) \
 					or (int(used[card]) == int(used[top_move]) and str(card) < top_move):
 				top_move = card
+
+		# Characters: what each of this seat's units did (BattleTally).
+		var mvp := BattleTally.mvp(tally, seat)
+		var lineup: Array = []
+		var takedowns := 0
+		var damage := 0
+		var best_takedowns := 0
+		var units: Array = ms.teams[seat]
+		var named := {}   # a name two squad members share counts one match
+		for i in units.size():
+			var u: UnitState = units[i]
+			var row: Dictionary = tally[seat][i] if i < (tally[seat] as Array).size() else {}
+			var r_takedowns := int(row.get("takedowns", 0))
+			var r_damage := int(row.get("damage", 0))
+			takedowns += r_takedowns
+			damage += r_damage
+			best_takedowns = maxi(best_takedowns, r_takedowns)
+			st["hits"] = int(st["hits"]) + int(row.get("hits", 0))
+			lineup.append({ "name": u.unit_data.unit_name, "takedowns": r_takedowns, "damage": r_damage,
+				"survived": not u.is_bailed })
+			_add_character(acc, u, row, result == "win", i == mvp, float(m["ended_at"]),
+				not named.has(u.unit_data.unit_name))
+			named[u.unit_data.unit_name] = true
+		st["takedowns"] = int(st["takedowns"]) + takedowns
+		st["damage"] = int(st["damage"]) + damage
+
+		var earned := _award_badges(acc, { "result": result, "reason": reason, "turns": int(m["turn"]),
+			"standing": standing[seat], "squad_size": units.size(), "best_takedowns": best_takedowns },
+			float(m["ended_at"]))
 		var opp := str(players[1 - seat])
 		var history: Array = acc["history"]
 		history.push_front({
@@ -1519,10 +1621,79 @@ func _record_history(m: Dictionary, winner: int, reason: String) -> void:
 			"rating_change": int(m.get("rating_change", [0, 0])[seat]),
 			"trophies": int(acc["trophies"]),
 			"top_move": top_move,
+			"mvp": str((units[mvp] as UnitState).unit_data.unit_name) if mvp >= 0 else "",
+			"takedowns": takedowns,
+			"damage": damage,
+			"squad": lineup,
+			"badges": earned,
 		})
 		while history.size() > HISTORY_MAX:
 			history.pop_back()
 		_touch("accounts", pid)
+
+
+## Adds one match to the account's record of character `u` (keyed by unit
+## name; the newest loadout under that name is kept for the profile card).
+func _add_character(acc: Dictionary, u: UnitState, row: Dictionary, won: bool, mvp: bool, ended_at: float,
+		new_match := true) -> void:
+	var chars: Dictionary = acc["characters"]
+	var key := u.unit_data.unit_name
+	if not chars.has(key):
+		var fresh := {}
+		for k in CHARACTER_KEYS:
+			fresh[k] = 0
+		chars[key] = fresh
+	var c: Dictionary = chars[key]
+	if new_match:
+		c["played"] = int(c["played"]) + 1
+		c["wins"] = int(c["wins"]) + (1 if won else 0)
+	c["takedowns"] = int(c["takedowns"]) + int(row.get("takedowns", 0))
+	c["damage"] = int(c["damage"]) + int(row.get("damage", 0))
+	c["hits"] = int(c["hits"]) + int(row.get("hits", 0))
+	if new_match:
+		c["survived"] = int(c["survived"]) + (0 if u.is_bailed else 1)
+	c["mvp"] = int(c["mvp"]) + (1 if mvp else 0)
+	c["last_played"] = ended_at
+	c["unit"] = PlanCodec.encode_unit(u.unit_data)
+	while chars.size() > CHARACTERS_MAX:
+		var oldest := ""
+		for n in chars:
+			if n != key and (oldest == "" or float(chars[n]["last_played"]) < float(chars[oldest]["last_played"])):
+				oldest = n
+		if oldest == "":
+			break
+		chars.erase(oldest)
+
+
+## Awards every badge the account now qualifies for (`fight`: the match that
+## just ended, see Achievements.feats) and returns the new ids.
+func _award_badges(acc: Dictionary, fight: Dictionary = {}, at: float = -1.0) -> Array[String]:
+	var have: Dictionary = acc["badges"]
+	var earned := Achievements.newly_earned(acc, have, fight)
+	var when := at if at > 0.0 else Time.get_unix_time_from_system()
+	for id in earned:
+		have[id] = when
+	return earned
+
+
+## Characters ordered for the profile: most played, then MVPs, bail-outs,
+## damage. Each as {name, played, wins, win_rate, takedowns, damage, hits,
+## survived, mvp, unit}.
+static func _character_list(acc: Dictionary) -> Array:
+	var out: Array = []
+	for n in acc["characters"]:
+		var c: Dictionary = acc["characters"][n]
+		var row := c.duplicate()
+		row.erase("last_played")
+		row["name"] = n
+		row["win_rate"] = float(c["wins"]) / int(c["played"]) if int(c["played"]) > 0 else 0.0
+		out.append(row)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		for key in ["played", "mvp", "takedowns", "damage"]:
+			if int(a[key]) != int(b[key]):
+				return int(a[key]) > int(b[key])
+		return str(a["name"]) < str(b["name"]))
+	return out
 
 
 ## How often `seat` used each action this match: {card name: count}. Plain

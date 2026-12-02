@@ -242,5 +242,32 @@ static func error_color() -> Color:
 	return DosStyle.DAMAGE if pixel() else Color(1.0, 0.5, 0.45)
 
 
+## A profile badge tier (Achievements.TIERS): bronze, silver, gold.
+static func badge_color(tier: String) -> Color:
+	match tier:
+		"gold":
+			return DosStyle.ACTIVE if pixel() else Color("ffc857")
+		"silver":
+			return DosStyle.TEXT if pixel() else Color("d5dde8")
+	return DosStyle.c(DosStyle.BROWN) if pixel() else Color("d08a52")
+
+
+## An earned badge's background: a tint of its tier (classic). The DOS
+## palette would snap a tint to a grey block, so the pixel look keeps the
+## surface and lets the tier edge and medal carry the colour.
+static func badge_fill(tier: String, surface: Color) -> Color:
+	return surface if pixel() else Color(badge_color(tier), 0.14)
+
+
+## Match results in the battle log: win / loss / draw.
+static func result_color(result: String) -> Color:
+	match result:
+		"win":
+			return ready_color()
+		"loss":
+			return error_color()
+	return dim_color()
+
+
 static func dim_color() -> Color:
 	return DosStyle.DIM if pixel() else Color(0.7, 0.76, 0.86)

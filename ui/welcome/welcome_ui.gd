@@ -110,6 +110,7 @@ func _build() -> void:
 	_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_logo.size = Vector2(150, 150)
 	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_logo.material = DosStyle.logo_material(GameStyle.pixel())
 	logo_box.add_child(_logo)
 	_hero.add_child(_gap(8))
 	var title := UiKit.vbox(-20)

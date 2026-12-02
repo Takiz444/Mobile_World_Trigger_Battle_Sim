@@ -58,6 +58,51 @@ static func team(t: int) -> Color:
 	return TEAM[clampi(t, 0, 1)]
 
 
+## The palette index a colour lands on under the palette pass
+## (dos_palette.gdshader with dither 0: saturate 1.35, then the nearest
+## colour by the shader's weighted distance). Art drawn in this index shows
+## exactly the colour the pass would give `col`, e.g. a unit badge's colour.
+static func nearest(col: Color, saturate: float = 1.35) -> int:
+	var grey := col.r * 0.299 + col.g * 0.587 + col.b * 0.114
+	var r := clampf(lerpf(grey, col.r, saturate), 0.0, 1.0)
+	var g := clampf(lerpf(grey, col.g, saturate), 0.0, 1.0)
+	var b := clampf(lerpf(grey, col.b, saturate), 0.0, 1.0)
+	var best := 0
+	var best_d := INF
+	for i in PALETTE.size():
+		var p := PALETTE[i]
+		var d := 2.0 * (r - p.r) * (r - p.r) + 4.0 * (g - p.g) * (g - p.g) + 3.0 * (b - p.b) * (b - p.b)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+## Light and dark tone of a palette colour, for shading art: LRED -> (LRED,
+## RED), RED -> (LRED, RED), LGRAY -> (LGRAY, DGRAY), BLACK -> (DGRAY, BLACK).
+static func tones(index: int) -> Vector2i:
+	const PAIRS := [Vector2i(LRED, RED), Vector2i(YELLOW, BROWN), Vector2i(LGRAY, DGRAY),
+		Vector2i(LCYAN, CYAN), Vector2i(LGREEN, GREEN), Vector2i(LBLUE, BLUE),
+		Vector2i(LMAGENTA, MAGENTA), Vector2i(WHITE, LGRAY), Vector2i(DGRAY, BLACK)]
+	for p in PAIRS:
+		if p.x == index or p.y == index:
+			return p
+	return Vector2i(index, index)
+
+
+## The logo's material (style/logo.gdshader): with `pixel` (the pixel
+## look), its dimmer lower rays come through the menus' palette pass in the
+## same cyan as the rest. Its `sweep` parameter runs the intro's light band.
+static func logo_material(pixel: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = LOGO_SHADER
+	m.set_shader_parameter("ray_fix", pixel)
+	return m
+
+
+const LOGO_SHADER := preload("res://style/logo.gdshader")
+
+
 # --- Card / action art -------------------------------------------------------
 # Sprites: 16 rows of 16 characters. "." is transparent, 0-9 a-f index the
 # palette (0 black, 1 blue, 2 green, 3 cyan, 4 red, 5 magenta, 6 brown,

@@ -45,18 +45,7 @@ func _ready() -> void:
 	_logo.pivot_offset = _logo.size * 0.5
 	_logo.modulate.a = 0.0
 	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sh := Shader.new()
-	sh.code = """
-shader_type canvas_item;
-uniform float sweep = -1.0;
-void fragment() {
-	float d = (UV.x + (1.0 - UV.y)) * 0.5;
-	float band = smoothstep(0.09, 0.0, abs(d - sweep));
-	COLOR.rgb += vec3(band * 0.6) * COLOR.a;
-}
-"""
-	_logo_mat = ShaderMaterial.new()
-	_logo_mat.shader = sh
+	_logo_mat = DosStyle.logo_material(GameStyle.pixel())
 	_logo.material = _logo_mat
 	add_child(_logo)
 
