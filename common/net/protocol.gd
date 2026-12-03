@@ -44,8 +44,11 @@ extends RefCounted
 ##     and keep out of buildings); "map" zone indices point at different
 ##     zones, so older clients must update. A roof spot must be inside the
 ##     zone at every probe point (CityGeometry.level_ok), as the floor is.
-const VERSION := 15
-const MIN_SUPPORTED := 15
+## 16: 5-second turns (TurnPlan.TURN_SECONDS; Lead Bullet 2.5 s, live
+##     replay window 6 s) and timeline gaps (PlanAction.delay, from main's
+##     battle-phase update). Older clients plan and predict different turns.
+const VERSION := 16
+const MIN_SUPPORTED := 16
 
 
 static func is_supported(client_version: int, min_supported: int = MIN_SUPPORTED) -> bool:

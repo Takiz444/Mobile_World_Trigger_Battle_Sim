@@ -2,7 +2,7 @@ class_name ArenaHUD
 extends Control
 ## Portrait arena HUD (9:19.5, laid out at 390 x 844 logical pixels; extra
 ## height goes to the board). Top bar, then the board shows through, then the
-## bottom panel: squad strip, the planned character's two 3-second lanes, a
+## bottom panel: squad strip, the planned character's two 5-second lanes, a
 ## 4-card hand with the next card, and the Trion bar.
 ##
 ## Everything is drawn in code; ArenaController owns the rules and calls the
@@ -646,7 +646,7 @@ class StripView extends Control:
 			ArenaHUD.text(self, Vector2(x + 4, 32), "Planning %d/%d" % [mini(planned + 1, chips.size()), chips.size()], 11, ArenaHUD.DIM)
 
 
-## The two 3-second lanes of the character being planned, or (while the turn
+## The two 5-second lanes of the character being planned, or (while the turn
 ## plays) every character's plan under one playhead.
 class LanesView extends Control:
 	var hud: ArenaHUD

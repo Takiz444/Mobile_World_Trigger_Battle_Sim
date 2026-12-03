@@ -1,6 +1,6 @@
 extends Node
 ## Headless tests for the game rules: continuous geometry and routes, plan
-## timing (the 3-second turn, Stamina), the turn engine (movement, collisions,
+## timing (the 5-second turn, Stamina), the turn engine (movement, collisions,
 ## attacks, shields, triggers, simultaneity), vision and fog, spawns, map
 ## sections, plan / squad validation, and the server's rating and saves.
 ##
@@ -109,7 +109,7 @@ func _test_timing() -> void:
 	(busy.lane(0, TurnPlan.ACT_LANE)[0] as PlanAction).target_unit = 0
 	for a in busy.lane(0, TurnPlan.ACT_LANE):
 		(a as PlanAction).target_unit = 0
-	_check(busy.unit_error(ms, UnitState.new(data, 0, Vector2(4, 10)), 0).contains("longer"), "a lane can't run past the 3-second turn")
+	_check(busy.unit_error(ms, UnitState.new(data, 0, Vector2(4, 10)), 0).contains("longer"), "a lane can't run past the turn")
 	var lost := TurnPlan.new([plain])
 	lost.add(0, _point("Move", Vector2(500, 10)))
 	_check(lost.unit_error(ms, us, 0) != "", "an unreachable move makes the plan invalid")

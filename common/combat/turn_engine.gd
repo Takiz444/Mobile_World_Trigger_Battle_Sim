@@ -34,7 +34,7 @@ const WIRE_DEF_BONUS := 0.2
 ## a few hits decide a fight.
 const DAMAGE_SCALE := 3.0
 ## Lead Bullet: how long the target can't move (half the turn).
-const WEIGHT_SECONDS := 1.5
+const WEIGHT_SECONDS := 2.5
 const SPIDER_RANGE := 3.0 * HEX
 ## A shield covers this many degrees either side of the facing.
 const SHIELD_HALF_ARC_DEG := 90.0
@@ -689,7 +689,7 @@ func _resolution_phase(pending: Array, t: float, events: Array[CombatEvent]) -> 
 			continue
 		if str(p.get("effect", "")) == "weight":
 			target.weight_time = WEIGHT_SECONDS
-			events.append(CombatEvent.new(t, CombatEvent.Phase.RESOLUTION, "%s is weighed down — can't move for %.0f s" % [target.display_name(), WEIGHT_SECONDS], target, target))
+			events.append(CombatEvent.new(t, CombatEvent.Phase.RESOLUTION, "%s is weighed down — can't move for %.1f s" % [target.display_name(), WEIGHT_SECONDS], target, target))
 			continue
 		var damage: int = p["damage"]
 		target.trion_hp = maxi(0, target.trion_hp - damage)

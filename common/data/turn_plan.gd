@@ -15,7 +15,7 @@ extends RefCounted
 ## Length of one turn (the planning ruler). This is the one tuning knob for
 ## how much a character can do per turn: an action has to fit in it, and a
 ## character walks BASE_SPEED * TURN_SECONDS metres at most.
-const TURN_SECONDS := 3.0
+const TURN_SECONDS := 5.0
 const MOVE_LANE := 0
 const ACT_LANE := 1
 const MAX_ACTIONS := 16

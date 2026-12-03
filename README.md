@@ -27,7 +27,7 @@ See `Project Docs/GDDV1.pdf` for the full design document.
     /welcome/      # sign-in / guest (main scene)
     /hangar/       # Home (Ranked / Practice / Friend), squad, loadout, presets
     /profile/      # rank, history, favourite move
-    /timeline/     # landscape planning HUD: squad column + two 3-second lanes + hand
+    /timeline/     # landscape planning HUD: squad column + two 5-second lanes + hand
     /event_log/    # on-screen combat log
 /levels/
     /board/        # landscape battle: 3D city diorama, camera, match controller
@@ -52,7 +52,7 @@ line) switches the whole game between the pixel look and the classic one.
   building on its ground floor, or on a roof (`common/map/city_geometry.gd`). A tapped
   destination is routed around buildings (A* on a fine grid + string
   pulling); entering a building, stairs, and Grasshopper jumps take time.
-- **Time, not tokens.** Each turn every character gets **3 seconds** and two
+- **Time, not tokens.** Each turn every character gets **5 seconds** and two
   lanes that run side by side (`common/data/turn_plan.gd`): **Movement**
   (Move, Jump, Wait) and **Actions** (attacks, Shield, Look, Bagworm, Spider,
   Wait). Every action takes time (`TriggerCard.action_time`, e.g. Kogetsu
@@ -181,7 +181,7 @@ line) switches the whole game between the pixel look and the classic one.
   Ibis are long-range snipers (Ibis pierces shields, blasts through
   buildings in its way and brings them down, and can be aimed at a building
   to bring it down with no target), Lead Bullet roots the
-  target for 3 s, Grasshopper jumps onto roofs, Spider strings a wire your
+  target for 2.5 s, Grasshopper jumps onto roofs, Spider strings a wire your
   team gets +defense on. A **Shield** is held for as long as you
   choose; standing still behind it is a **Full Guard** (all round, x1.5).
   Attacks never miss: a shot that can be taken (reach, sight, clear line)
@@ -226,7 +226,7 @@ line) switches the whole game between the pixel look and the classic one.
   **Async Ranked** buttons register once per server (saved in
   `user://account.json`) and queue.
 - Validates every squad (standard stats, slot rules, Trion budget) and plan
-  (only equipped cards, reachable routes, both lanes inside the 3-second turn) before accepting it.
+  (only equipped cards, reachable routes, both lanes inside the 5-second turn) before accepting it.
 - Server-authoritative deterministic resolution via `MatchRunner`, with
   server-enforced fog of war: `GET /match/{id}?token=…` returns only that
   team's view (own units, enemies in sight, radar pings) and replay
@@ -344,7 +344,7 @@ line) switches the whole game between the pixel look and the classic one.
 
 ### UI — `ui/timeline/`, `ui/event_log/`, `ui/hangar/`
 - Timeline: a squad column on the left (name, Trion bar; tap it or the
-  character on the board to command that one), the two 3-second lanes on a
+  character on the board to command that one), the two 5-second lanes on a
   ruler (blocks as wide as the time they take), the action hand, a hold-time
   stepper for Shield / Wait, and Submit Turn. The squad's planned trails stay
   on the board while you plan (yours bright, the others ghosted, a dot every
@@ -373,7 +373,7 @@ Welcome screen; Continue as guest leads to the Hangar). Hangar → Home →
    floors), an enemy for an attack, a spot for Look / Spider. Blocks are as
    wide as the time they take; drag a block along its lane to slide it in
    time like a video editor (the blocks after it follow), and each lane must
-   fit in 3 seconds. Every
+   fit in 5 seconds. Every
    character's planned trail stays on the board (yours bright, the rest as
    ghosts, with a dot every 0.5 s), so switching characters never loses the
    plan. Then **Submit Turn** and watch both squads' plans play out together.

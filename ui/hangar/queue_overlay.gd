@@ -10,9 +10,9 @@ extends Control
 signal cancel_pressed
 
 const TIPS := [
-	["Plan", "Every character gets 3 seconds: fill a Movement lane and an Actions lane."],
+	["Plan", "Every character gets 5 seconds: fill a Movement lane and an Actions lane."],
 	["Fog of war", "You only see enemies inside your squad's vision. Bagworm hides you from radar."],
-	["Stamina", "Stamina makes every action faster, so more fits into one 3-second turn."],
+	["Stamina", "Stamina makes every action faster, so more fits into one 5-second turn."],
 	["Shields", "Standing still with Shield up is a Full Guard all round."],
 	["Rooftops", "Grasshopper jumps onto roofs: snipers love the high ground."],
 	["Lead Bullet", "A Lead Bullet hit weighs the target down so it can't move for a while."],

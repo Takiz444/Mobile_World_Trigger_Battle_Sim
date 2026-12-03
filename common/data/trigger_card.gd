@@ -4,7 +4,7 @@ extends Resource
 ##
 ## Deck-building uses the Trion equip cost (GDD section 6). In battle every
 ## action takes time instead of Action Tokens: `action_time` seconds of the
-## character's 3-second turn (shorter with Stamina, see Talents). Move and
+## character's 5-second turn (shorter with Stamina, see Talents). Move and
 ## Jump take as long as the route; Shield and Wait last as long as the player
 ## chooses.
 

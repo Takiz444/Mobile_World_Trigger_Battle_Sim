@@ -94,7 +94,7 @@ func build() -> void:
 	_steps = UiKit.hbox(10)
 	how_box.add_child(_steps)
 	var steps := [
-		["01", "Plan", "Every character gets 3 seconds: a Movement lane and an Actions lane."],
+		["01", "Plan", "Every character gets 5 seconds: a Movement lane and an Actions lane."],
 		["02", "Submit", "Both players lock in at once. Neither side sees the other plan."],
 		["03", "Resolve", "Plans play out together. You only see enemies your squad can see."],
 	]

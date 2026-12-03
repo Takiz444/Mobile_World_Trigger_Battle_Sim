@@ -12,7 +12,7 @@ signal tutorial_completed
 
 enum Step {
 	WELCOME = 0,
-	# Turn 1: Move & the 3-second ruler
+	# Turn 1: Move & the 5-second ruler
 	T1_TAP_MOVE = 1,
 	T1_PICK_STREET = 2,
 	T1_SUBMIT = 3,
@@ -206,7 +206,7 @@ func _enter_step(step: int) -> void:
 			_set_prompt(
 				"BRIEFING",
 				"Welcome to Trion Tactics!",
-				"Both squads plan a 3-second turn at the same time using two parallel lanes: Movement (where you go) and Actions (what you do meanwhile). Complete 3 quick turns to master the flow."
+				"Both squads plan a 5-second turn at the same time using two parallel lanes: Movement (where you go) and Actions (what you do meanwhile). Complete 3 quick turns to master the flow."
 			)
 			_action_btn.text = "Start Tutorial >"
 			_action_btn.visible = true
@@ -224,7 +224,7 @@ func _enter_step(step: int) -> void:
 			_set_prompt(
 				"TURN 1 · STEP 2/%d" % TOTAL_STEPS,
 				"Pick Your Destination",
-				"Tap the glowing spot on the street ahead. Move duration equals distance divided by your walk speed on the 3-second ruler."
+				"Tap the glowing spot on the street ahead. Move duration equals distance divided by your walk speed on the 5-second ruler."
 			)
 
 		Step.T1_SUBMIT:
@@ -246,7 +246,7 @@ func _enter_step(step: int) -> void:
 			_set_prompt(
 				"TURN 2 · STEP 5/%d" % TOTAL_STEPS,
 				"Chain a Counter-Attack",
-				"Actions in the same lane run back-to-back. Tap 'Asteroid' below to fire right after your Shield drops (1.5 s + 1.4 s fits this 3 s turn)."
+				"Actions in the same lane run back-to-back. Tap 'Asteroid' below to fire right after your Shield drops (1.5 s + 1.4 s fits this 5 s turn)."
 			)
 
 		Step.T2_AIM_BOT:
@@ -297,7 +297,7 @@ func _enter_step(step: int) -> void:
 			_set_prompt(
 				"TURN 3 · STEP 12/%d" % TOTAL_STEPS,
 				"Finish the Training Bot!",
-				"Move and Kogetsu are running in parallel on your 3-second timeline. Tap 'Submit Turn' for the bail-out!"
+				"Move and Kogetsu are running in parallel on your 5-second timeline. Tap 'Submit Turn' for the bail-out!"
 			)
 
 		Step.COMPLETED:
@@ -306,7 +306,7 @@ func _enter_step(step: int) -> void:
 			_set_prompt(
 				"TUTORIAL COMPLETE",
 				"Combat Readiness Confirmed!",
-				"You've mastered 3-second timelines, Full Guard Shielding, action chaining, and parallel Move + Melee strikes. Replay anytime or head to the Hangar for real Tokyo battles!"
+				"You've mastered 5-second timelines, Full Guard Shielding, action chaining, and parallel Move + Melee strikes. Replay anytime or head to the Hangar for real Tokyo battles!"
 			)
 			_replay_btn.visible = true
 			_action_btn.text = "Back to Hangar"

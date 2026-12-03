@@ -8,7 +8,7 @@ extends Node
 ## ringed). Drag from it on the map to draw its path (the Movement lane);
 ## tap a card to play it on the Action lane (attacks auto-target the nearest
 ## known rival) or drag a card onto the map to aim it. Once no card in hand
-## fits the time left in its 3 s, the character locks and the next one comes
+## fits the time left in its 5 s, the character locks and the next one comes
 ## up; after the last one the turn plays out, simultaneously, for both sides.
 ##
 ## Rules are the shared ones: TurnPlan, MatchRunner.record_turn on a hidden
@@ -21,7 +21,7 @@ const CAMERA_SIZE := 30.0
 const UNIT_SCALE := 1.5
 const PLAN_SECONDS := 60.0
 const MAX_TURNS := 10
-## Replay time scale between hit-stops (a 3 s turn plays in ~2.2 s).
+## Replay time scale between hit-stops (a 5 s turn plays in ~3.7 s).
 const REPLAY_SPEED := 1.35
 ## Metres between waypoints of a drawn path.
 const PATH_STEP := 1.4
@@ -310,7 +310,7 @@ func _begin_path() -> void:
 
 
 ## Adds waypoints as the finger travels; each one is a Move action, routed
-## around buildings by the rules (TurnPlan.move_schedule), until 3 s are used.
+## around buildings by the rules (TurnPlan.move_schedule), until 5 s are used.
 func _extend_path(p: Vector2, final := false) -> void:
 	if _draw_capped:
 		return

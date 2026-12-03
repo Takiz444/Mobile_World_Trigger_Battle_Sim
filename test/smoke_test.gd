@@ -103,7 +103,7 @@ func _plan_simple_turn() -> void:
 
 
 ## Round 2+: the plan from the bug report (a move, a blade strike, a wait in
-## a 3 s turn) is fine, but a forgotten unaimed attack on another character
+## one turn) is fine, but a forgotten unaimed attack on another character
 ## used to grey out Submit with no explanation. Now Submit names the problem,
 ## jumps to it, and a second press goes without it.
 func _check_submit_feedback() -> void:
@@ -138,7 +138,7 @@ func _check_submit_feedback() -> void:
 			mv.set_point(dest, 0)
 			plan.add(alive, mv)
 			break
-	# One blade strike + one wait is what a 3 s Actions lane fits.
+	# One blade strike + one wait: well inside the Actions lane.
 	for card_name in ["Kogetsu", "Scorpion"]:
 		var card := TriggerLibrary.get_card(card_name)
 		if plan.get_available_actions(alive).has(card) and plan.lane(alive, TurnPlan.ACT_LANE).is_empty():

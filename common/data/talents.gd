@@ -3,7 +3,7 @@ extends RefCounted
 ## Talent points: every squad gets the same fixed pool (POINTS) to spread over
 ## its characters. Each point raises one stat of one character:
 ##   Stamina  +TEMPO_PER_POINT tempo: every action takes less time and the
-##            character moves faster, so more fits into a 3-second turn
+##            character moves faster, so more fits into a 5-second turn
 ##   HP       +HP_PER_POINT Trion (health)
 ##   ATK      +ATK_PER_POINT attack rating (added to every hit's damage)
 ## A stat takes at most MAX_PER_STAT points on one character.

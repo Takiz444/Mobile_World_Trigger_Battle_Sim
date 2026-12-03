@@ -152,7 +152,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		DosStyle.draw_text(self, Vector2(0, -4), "NEXT", 1, DosStyle.DIM, size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		return
-	# Seconds of the 3 s lane (yellow chip) and Trion per use (magenta chip).
+	# Seconds of the 5 s lane (yellow chip) and Trion per use (magenta chip).
 	_chip(o + Vector2(-4, -5), chip_text if chip_text != "" else card_time(card, tempo), DosStyle.ACTIVE)
 	if card.trion_use_cost > 0:
 		var cost := str(card.trion_use_cost)
