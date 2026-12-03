@@ -26,6 +26,10 @@ const ORBIT_DEG_SEC := 4.0
 const PITCH_DEG := 35.264
 ## Seconds of fade when the zone changes.
 const FADE_SEC := 0.35
+## The view is redrawn every this many frames (a slow orbit looks the same
+## at 20 fps, and it is a whole city: the queue screen stays light on
+## weaker GPUs).
+const DRAW_EVERY := 3
 
 var _vp: SubViewport
 var _world: Node3D
@@ -36,6 +40,7 @@ var _radius := 20.0
 var _yaw := 0.0
 var _section: Dictionary = {}
 var _busy := false
+var _tick := 0
 
 
 func _init() -> void:
@@ -46,7 +51,8 @@ func _init() -> void:
 	_vp.own_world_3d = true
 	_vp.transparent_bg = false
 	_vp.msaa_3d = Viewport.MSAA_DISABLED if GameStyle.pixel() else Viewport.MSAA_2X
-	_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
+	# Drawn on demand (_process), never while hidden.
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_vp)
 	_world = Node3D.new()
 	_world.name = "PreviewWorld"
@@ -120,7 +126,10 @@ func _process(delta: float) -> void:
 	if _city == null:
 		return
 	_yaw += deg_to_rad(ORBIT_DEG_SEC) * delta
-	_place_camera()
+	_tick += 1
+	if _tick % DRAW_EVERY == 0 or _busy:
+		_place_camera()
+		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _frame(play: Rect2) -> void:
@@ -175,10 +184,9 @@ func _setup_environment() -> void:
 	sun.rotation_degrees = Vector3(-32.0, -58.0, 0.0)
 	sun.light_color = Color(1.0, 0.8, 0.62)
 	sun.light_energy = 1.5
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 220.0
-	if GfxLite.enabled():
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	# No shadow map: rendering the whole city's shadows is most of the cost
+	# of a preview, and at this size they barely read.
+	sun.shadow_enabled = false
 	_world.add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-50.0, 125.0, 0.0)
