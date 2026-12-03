@@ -10,8 +10,10 @@ extends SubViewportContainer
 ## show_section waits two frames first (the screen that holds the preview
 ## is already drawn when the build stalls) and nothing rebuilds on a timer.
 ##
-## In the pixel look the world renders at 1/PixelToon.PIXEL_SIZE resolution
-## and is upscaled unsmoothed, like the board.
+## It looks like the battle board: the board's isometric orthographic camera
+## (slowly turning, framed to fit the zone) and, in the pixel look, the
+## board's own PixelToon inside this world (toon light and the 16-color
+## palette pass at the board's pixel size).
 
 ## Shown under the view: "Shibuya — Scramble Crossing".
 signal place_changed(place: String)
@@ -19,9 +21,9 @@ signal place_changed(place: String)
 signal loading(place: String)
 
 ## Degrees per second the camera circles the zone.
-const ORBIT_DEG_SEC := 9.0
-## Camera pitch (down from the horizon).
-const PITCH_DEG := 38.0
+const ORBIT_DEG_SEC := 4.0
+## Camera pitch (down from the horizon): the board's isometric angle.
+const PITCH_DEG := 35.264
 ## Seconds of fade when the zone changes.
 const FADE_SEC := 0.35
 
@@ -38,7 +40,6 @@ var _busy := false
 
 func _init() -> void:
 	stretch = true
-	stretch_shrink = PixelToon.PIXEL_SIZE if GameStyle.pixel() else 1
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_vp = SubViewport.new()
@@ -50,12 +51,20 @@ func _init() -> void:
 	_world = Node3D.new()
 	_world.name = "PreviewWorld"
 	_vp.add_child(_world)
+	# The pixel look's world pass, before anything 3D is built (as main.gd).
+	var toon: PixelToon = null
+	if GameStyle.pixel():
+		toon = PixelToon.new()
+		_vp.add_child(toon)
+		toon.add_palette()
 	_setup_environment()
 	_cam = Camera3D.new()
-	_cam.fov = 40.0
+	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_cam.far = 600.0
 	_cam.current = true
 	_world.add_child(_cam)
+	# No ink outlines here: at a preview's scale the depth-edge pass speckles
+	# every roof with outline dots.
 	visibility_changed.connect(func() -> void: set_process(is_visible_in_tree()))
 
 
@@ -117,16 +126,19 @@ func _process(delta: float) -> void:
 func _frame(play: Rect2) -> void:
 	_center = Vector3(play.get_center().x, HexCoord.GROUND_Y, play.get_center().y)
 	_radius = maxf(8.0, play.size.length() * 0.5)
+	_yaw = deg_to_rad(45.0)
 	_place_camera()
 
 
 func _place_camera() -> void:
-	# Far enough that the whole zone fits the narrower field of view.
-	var half := deg_to_rad(_cam.fov * 0.5)
-	var dist := _radius / sin(half) * 0.82
+	# Orthographic, like the board: the zone (radius _radius) fits both the
+	# height (foreshortened by the pitch) and the width of the view.
 	var pitch := deg_to_rad(PITCH_DEG)
+	var vs := Vector2(_vp.size)
+	var aspect := vs.x / maxf(1.0, vs.y) if vs.y > 0 else 1.6
+	_cam.size = maxf(2.0 * _radius * sin(pitch) + 6.0, 2.0 * _radius / aspect) * 1.08
 	var dir := Vector3(sin(_yaw) * cos(pitch), sin(pitch), cos(_yaw) * cos(pitch))
-	_cam.position = _center + dir * dist
+	_cam.position = _center + dir * 80.0
 	_cam.look_at(_center, Vector3.UP)
 
 

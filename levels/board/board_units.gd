@@ -10,14 +10,22 @@ extends Node3D
 ## (SIGHT), as a pulsing radar ping at `ping_pos` (RADAR), or not at all
 ## (HIDDEN). Provides tween helpers for the replay controller.
 ##
+## Each figure is the same character the menus draw (PixelAgent, the Squad
+## and Home pages) built in 3D: the suit in the unit's type color
+## (UiTheme.unit_color: three Attackers read as three Attacker-red suits,
+## friend or foe), the squad position's hair (PixelAgent.HAIR), the main
+## trigger in the right hand and the sub trigger in the left (PixelAgent's
+## hand rules), and the rest of the loadout worn the same way: blades
+## sheathed at the hip, rifles slung on the back, Trion cubes orbiting the
+## head, a Shield hex on the forearm, Bagworm as a cape, Grasshopper as
+## glowing ankle bands, Spider as a spool on the belt. Team identity is the
+## ring at the feet, the facing chevron and the glowing shoulder seams.
+##
 ## Each figure is jointed (Rig): legs and arms swing on hip and shoulder
 ## pivots, the head turns. Walking is driven by how fast the figure is
 ## actually moving on screen (any tween, any frame rate), so the stride
-## always matches the ground covered; attacks raise and swing the weapon arm,
-## hits snap the head back. The suit's glowing trim is the unit's type color
-## (UiTheme.unit_color), so a squad of three Attackers reads as three
-## Attacker-red trims, friend or foe; the body and the ring at the feet stay
-## in the team color.
+## always matches the ground covered; attacks raise and swing the
+## main-hand arm, hits snap the head back.
 ##
 ## First person (set_viewer / eye_of): the character the camera looks
 ## through has its body, HP bar and tag hidden so they never block the view.
@@ -62,6 +70,7 @@ var unit_scale := 1.0
 var _emphasis: Dictionary = {}       # UnitState -> target factor
 var _emphasis_now: Dictionary = {}   # UnitState -> current factor
 var _rigs: Dictionary = {}           # UnitState -> Rig (limb pivots and their state)
+var _variants: Dictionary = {}       # UnitState -> squad position (PixelAgent hair)
 ## The character the first-person camera looks through (hidden), or null.
 var _viewer: UnitState = null
 
@@ -80,7 +89,7 @@ const ARM_AIM := -1.45
 ## A figure's joints and their animation state.
 class Rig:
 	var legs: Array[Node3D] = []
-	## [weapon arm (+x side), off arm (-x side)].
+	## [main / right hand arm (-x side: the figure faces +z), sub / left arm].
 	var arms: Array[Node3D] = []
 	var head: Node3D
 	## The rifle (held at the chest; raised to the eye while aiming), or null.
@@ -104,6 +113,8 @@ class Rig:
 		tween = null
 
 const TEAM_COLORS: Array[Color] = DosStyle.TEAM
+## The x-ray silhouette pass (see unit_xray.gdshader).
+const XRAY_SHADER := preload("res://levels/board/unit_xray.gdshader")
 const SELECT_COLOR := DosStyle.ACTIVE
 const HIT_COLOR := DosStyle.DAMAGE
 ## Seconds per frame of stepped (sprite-like) hit animation.
@@ -167,6 +178,11 @@ func setup(units: Array[UnitState], hex_size: float) -> void:
 	fx = BoardFx.new()
 	fx.name = "Fx"
 	add_child(fx)
+	_variants.clear()
+	var per_team := {}
+	for u in units:
+		_variants[u] = int(per_team.get(u.team, 0))
+		per_team[u.team] = _variants[u] + 1
 	for u in units:
 		_spawn_marker(u)
 	_ensure_tags()
@@ -233,7 +249,7 @@ func _animate_rig(u: UnitState, rig: Rig, delta: float, i: int) -> float:
 		var off := sw * 0.6 - idle
 		rig.arms[1].rotation.x = lerpf(off, rig.act_angle * 0.92, rig.act) if rig.two_hands else off
 		# Arms swing out a little when raised, so they clear the body.
-		rig.arms[0].rotation.z = 0.12 + 0.25 * rig.act
+		rig.arms[0].rotation.z = -(0.12 + 0.25 * rig.act)
 	if rig.head != null:
 		rig.head.rotation.x = -rig.flinch * 0.55
 		rig.head.rotation.y = sin(_time * 0.7 + i) * 0.18 * (1.0 - rig.stride) * (1.0 - rig.act)
@@ -1130,63 +1146,75 @@ func _dashed_ring_mesh(inner: float, outer: float, dashes: int) -> ArrayMesh:
 	return st.commit()
 
 
-## A low-poly agent in a combat suit, styled like the city: matte
-## team-colored jacket, dark trousers and boots, skin-tone head with hair,
-## glowing trim in the unit's type color, and a role weapon from the loadout
-## (glowing blade for attackers, long rifle for snipers, floating energy cube
-## for shooters). Jointed: legs hang from hip pivots, arms from shoulder
-## pivots, the head from a neck pivot (Rig), so the figure can walk, swing
-## and aim. A chevron on the ground shows which way the unit faces. Local +Z
-## is "forward"; the node rotates to the unit's facing.
+## The character in 3D, as the menus draw it (see the class notes): its own
+## suit, hair and loadout, team-colored seams. Jointed (Rig): legs hang from
+## hip pivots, arms from shoulder pivots, the head from a neck pivot. Local
+## +Z is forward (the node rotates to the unit's facing), so the character's
+## right (main) hand is on -X.
 func _build_figure(u: UnitState, team_color: Color) -> Node3D:
 	var fig := Node3D.new()
 	fig.name = "Figure"
 	var rig := Rig.new()
 	var xray := _make_xray(team_color)
-	var suit := _part_material(u, team_color.lerp(Color(0.85, 0.88, 0.92), 0.15), xray)
-	var dark := _part_material(u, Color(0.16, 0.18, 0.22), xray)
-	var boots := _part_material(u, Color(0.08, 0.08, 0.1), xray)
-	var skin := _part_material(u, Color(0.93, 0.79, 0.67), xray)
-	var hair := _part_material(u, Color(0.12, 0.1, 0.1) if u.team == 0 else Color(0.32, 0.2, 0.14), xray)
-	var glow := _make_emissive(type_color(u).lightened(0.2), 2.2)
+	var tone := DosStyle.tones(DosStyle.nearest(type_color(u)))
+	var suit := _part_material(u, DosStyle.c(tone.x), xray)
+	var suit_dark := _part_material(u, DosStyle.c(tone.y), xray)
+	var boots := _part_material(u, DosStyle.c(DosStyle.DGRAY), xray)
+	var ink := _part_material(u, Color(0.06, 0.06, 0.08), xray)
+	var skin := _part_material(u, Color(0.96, 0.94, 0.91), xray)
+	var trim := _part_material(u, DosStyle.c(DosStyle.WHITE), xray)
+	var variant := posmod(int(_variants.get(u, 0)), PixelAgent.HAIR.size())
+	var hair_tones: Vector2i = PixelAgent.HAIR[variant]
+	var hair := _part_material(u, DosStyle.c(hair_tones.x), xray)
+	var hair_hi := _part_material(u, DosStyle.c(hair_tones.y), xray)
+	var seam := _make_emissive(team_color.lightened(0.3), 2.2)
 
 	for side in [-1.0, 1.0]:
-		# Leg: hip pivot, trouser leg and boot hanging from it.
+		# Leg: hip pivot; trouser leg in the dark suit tone, a knee pad in
+		# the suit color, the boot below.
 		var hip := Node3D.new()
-		hip.name = "Hip%s" % ("R" if side > 0.0 else "L")
+		hip.name = "Hip%s" % ("R" if side < 0.0 else "L")
 		hip.position = Vector3(0.1 * side, 0.6, 0.0)
 		hip.set_meta(&"y0", 0.6)
-		hip.add_child(_capsule(0.065, 0.5, Vector3(0, -0.26, 0), dark))
+		hip.add_child(_capsule(0.065, 0.5, Vector3(0, -0.26, 0), suit_dark))
+		hip.add_child(_part(BoxMesh.new(), Vector3(0.1, 0.08, 0.05), Vector3(0, -0.3, 0.055), suit))
 		hip.add_child(_part(BoxMesh.new(), Vector3(0.12, 0.09, 0.2), Vector3(0, -0.555, 0.03), boots))
 		fig.add_child(hip)
 		rig.legs.append(hip)
-	for side in [1.0, -1.0]:
-		# Arm: shoulder pivot, sleeve and hand hanging from it (weapon arm first).
+	for side in [-1.0, 1.0]:
+		# Arm: shoulder pivot, sleeve, white cuff and hand (main arm first).
 		var shoulder := Node3D.new()
-		shoulder.name = "Shoulder%s" % ("R" if side > 0.0 else "L")
+		shoulder.name = "Shoulder%s" % ("R" if side < 0.0 else "L")
 		shoulder.position = Vector3(0.24 * side, 1.06, 0.01)
 		shoulder.rotation.z = 0.12 * side
 		shoulder.add_child(_capsule(0.055, 0.46, Vector3(0, -0.22, 0), suit))
+		shoulder.add_child(_part(BoxMesh.new(), Vector3(0.12, 0.035, 0.12), Vector3(0, -0.4, 0), trim))
 		shoulder.add_child(_part(SphereMesh.new(), Vector3(0.1, 0.1, 0.1), Vector3(0.0, -0.48, 0.02), skin))
 		fig.add_child(shoulder)
 		rig.arms.append(shoulder)
-		# Shoulder trim (Trion suit seams), in the type color.
-		fig.add_child(_part(BoxMesh.new(), Vector3(0.12, 0.04, 0.2), Vector3(0.19 * side, 1.07, 0), glow))
-	rig.arms[1].rotation.z = -0.12
-	fig.add_child(_part(BoxMesh.new(), Vector3(0.3, 0.14, 0.18), Vector3(0, 0.62, 0), dark))
+		# Shoulder seams in the team color.
+		fig.add_child(_part(BoxMesh.new(), Vector3(0.12, 0.04, 0.2), Vector3(0.19 * side, 1.07, 0), seam))
+	fig.add_child(_part(BoxMesh.new(), Vector3(0.3, 0.14, 0.18), Vector3(0, 0.62, 0), suit_dark))
 	var torso := _capsule(0.17, 0.56, Vector3(0, 0.88, 0), suit)
 	torso.scale = Vector3(1.0, 1.0, 0.72)
 	fig.add_child(torso)
-	fig.add_child(_part(BoxMesh.new(), Vector3(0.36, 0.06, 0.24), Vector3(0, 0.66, 0), boots))  # belt
-	fig.add_child(_part(BoxMesh.new(), Vector3(0.1, 0.1, 0.03), Vector3(0, 0.96, 0.125), glow))  # emblem
-	# Head on a neck pivot (it turns while idle and snaps back on a hit).
+	fig.add_child(_part(BoxMesh.new(), Vector3(0.37, 0.035, 0.25), Vector3(0, 0.71, 0), trim))     # jacket hem
+	fig.add_child(_part(BoxMesh.new(), Vector3(0.36, 0.06, 0.24), Vector3(0, 0.66, 0), ink))      # belt
+	fig.add_child(_part(BoxMesh.new(), Vector3(0.06, 0.05, 0.02), Vector3(0, 0.66, 0.125),
+		_part_material(u, DosStyle.c(DosStyle.YELLOW), xray)))                                    # buckle
+	fig.add_child(_part(BoxMesh.new(), Vector3(0.09, 0.09, 0.02), Vector3(0.06, 0.96, 0.125), ink))  # emblem
+	fig.add_child(_part(BoxMesh.new(), Vector3(0.03, 0.03, 0.01), Vector3(0.06, 0.96, 0.137),
+		_make_emissive(DosStyle.c(DosStyle.LCYAN), 1.8)))
+	# Head on a neck pivot: face, light-blue eyes, the squad position's hair.
 	var neck := Node3D.new()
 	neck.name = "Neck"
 	neck.position = Vector3(0, 1.14, 0)
 	neck.add_child(_part(SphereMesh.new(), Vector3(0.25, 0.27, 0.25), Vector3(0, 0.13, 0), skin))
+	var eye := _part_material(u, DosStyle.c(DosStyle.LBLUE), xray)
+	for side in [-1.0, 1.0]:
+		neck.add_child(_part(BoxMesh.new(), Vector3(0.04, 0.035, 0.02), Vector3(0.055 * side, 0.15, 0.118), eye))
 	neck.add_child(_part(SphereMesh.new(), Vector3(0.27, 0.2, 0.28), Vector3(0, 0.2, -0.02), hair))
-	# A visor glint in the type color, so the face reads from any side.
-	neck.add_child(_part(BoxMesh.new(), Vector3(0.16, 0.025, 0.02), Vector3(0, 0.15, 0.12), glow))
+	_add_hair(neck, variant, hair, hair_hi)
 	fig.add_child(neck)
 	rig.head = neck
 
@@ -1199,10 +1227,31 @@ func _build_figure(u: UnitState, team_color: Color) -> Node3D:
 	chevron.position = Vector3(0, 0.02, 0.42)
 	fig.add_child(chevron)
 
-	_add_weapon(fig, u, team_color, rig)
-	_body_materials[u] = [suit, dark, boots, skin, hair]
+	_add_loadout(fig, u, rig, xray)
+	_body_materials[u] = [suit, suit_dark, boots, skin, hair]
 	_rigs[u] = rig
 	return fig
+
+
+## PixelAgent's three hair styles: spiky, side-swept, long.
+func _add_hair(neck: Node3D, variant: int, hair: Material, hi: Material) -> void:
+	match variant:
+		0:  # spiky: a crown of short spikes
+			for k in 5:
+				var a := -0.9 + k * 0.45
+				var spike := _part(CylinderMesh.new(), Vector3(0.07, 0.12, 0.07), Vector3(sin(a) * 0.08, 0.31, cos(a) * 0.02 - 0.03),
+					hair, Vector3(-0.3, 0.0, -a * 0.45))
+				(spike.mesh as CylinderMesh).top_radius = 0.0
+				neck.add_child(spike)
+			neck.add_child(_part(BoxMesh.new(), Vector3(0.06, 0.02, 0.05), Vector3(-0.04, 0.29, 0.06), hi))
+		1:  # side-swept: a fringe across the forehead
+			neck.add_child(_part(BoxMesh.new(), Vector3(0.24, 0.06, 0.06), Vector3(0.03, 0.24, 0.1), hair, Vector3(0, 0, 0.25)))
+			neck.add_child(_part(BoxMesh.new(), Vector3(0.08, 0.02, 0.05), Vector3(-0.03, 0.3, 0.05), hi))
+		_:  # long: bangs, and locks down to the shoulders behind
+			neck.add_child(_part(BoxMesh.new(), Vector3(0.26, 0.36, 0.08), Vector3(0, 0.06, -0.1), hair))
+			for side in [-1.0, 1.0]:
+				neck.add_child(_part(BoxMesh.new(), Vector3(0.05, 0.3, 0.1), Vector3(0.13 * side, 0.06, 0.0), hair))
+			neck.add_child(_part(BoxMesh.new(), Vector3(0.08, 0.02, 0.05), Vector3(0.0, 0.3, 0.06), hi))
 
 
 ## The unit's type color (its most-held trigger category, UiTheme), the same
@@ -1214,52 +1263,141 @@ static func type_color(u: UnitState) -> Color:
 	return UiTheme.unit_color(u.unit_data) if not cats.is_empty() else team_color(u.team)
 
 
-## Role weapon from the loadout (main and sub triggers): sniper rifle held at
-## the chest, a blade in the weapon hand, and/or a Trion cube over the off
-## shoulder. Categories follow UiTheme.category_of (the menus' rule).
-func _add_weapon(fig: Node3D, u: UnitState, team_color: Color, rig: Rig) -> void:
-	var melee := false
-	var sniper := false
-	var shooter := false
-	var cards: Array = []
-	if u.unit_data != null:
-		cards = u.unit_data.main_trigger_slots + u.unit_data.sub_trigger_slots
-	for c in cards:
-		match UiTheme.category_of(c as TriggerCard):
-			"attacker":
-				melee = true
-			"sniper":
-				sniper = true
-			"shooter":
-				shooter = true
-	var metal := _make_material(Color(0.28, 0.3, 0.34))
-	metal.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-	var hand: Node3D = rig.arms[0]
-	if sniper:
-		# Held across the chest in both hands; raised to the eye to aim.
-		var gun := Node3D.new()
-		gun.name = "Rifle"
-		gun.position = Vector3(0.12, 0.8, 0.28)
-		var rifle := _part(BoxMesh.new(), Vector3(0.06, 0.08, 0.95), Vector3.ZERO, metal)
-		rifle.rotation.x = -0.12
-		gun.add_child(rifle)
-		gun.add_child(_part(CylinderMesh.new(), Vector3(0.05, 0.16, 0.05), Vector3(0, 0.08, -0.08), metal, Vector3(PI / 2, 0, 0)))
-		gun.add_child(_part(BoxMesh.new(), Vector3(0.065, 0.02, 0.1), Vector3(0, 0.03, 0.38), _make_emissive(type_color(u), 2.0)))
-		fig.add_child(gun)
-		rig.gun = gun
-		rig.gun_rest = gun.position
-		rig.two_hands = true
-	elif melee:
-		# In the weapon hand, so it rises over the head and chops down.
-		var blade := _part(BoxMesh.new(), Vector3(0.035, 0.012, 0.72), Vector3(0.0, -0.46, 0.36), _make_emissive(Color(0.9, 0.97, 1.0), 2.0))
-		blade.rotation.x = 0.45
-		hand.add_child(blade)
-		hand.add_child(_part(BoxMesh.new(), Vector3(0.05, 0.05, 0.16), Vector3(0.0, -0.48, 0.04), metal))
-	if shooter and not sniper:
-		var cube := _part(BoxMesh.new(), Vector3(0.15, 0.15, 0.15), Vector3(-0.34, 1.05, 0.2), _make_emissive(team_color.lightened(0.5), 2.4))
-		fig.add_child(cube)
-		var spin := cube.create_tween().set_loops()
-		spin.tween_property(cube, "rotation:y", TAU, 2.4).from(0.0)
+## The loadout, held and worn as PixelAgent.compose places it: one trigger
+## in each hand (PixelAgent.hand_index), the rest worn.
+func _add_loadout(fig: Node3D, u: UnitState, rig: Rig, xray: Material) -> void:
+	if u.unit_data == null:
+		return
+	var sides: Array = [u.unit_data.main_trigger_slots, u.unit_data.sub_trigger_slots]
+	var held: Array = [null, null]
+	var sheath: Array = [null, null]
+	var forearm := [false, false]
+	var slung: Array[TriggerCard] = []
+	var orbit: Array[TriggerCard] = []
+	var cloak := false
+	var jump := false
+	var wire := false
+	for side in 2:
+		var slots: Array = sides[side]
+		var hand := PixelAgent.hand_index(slots)
+		for i in slots.size():
+			var card := slots[i] as TriggerCard
+			var kind := PixelAgent.kind_of(card)
+			if kind == PixelAgent.Kind.NONE:
+				continue
+			if i == hand:
+				held[side] = card
+				continue
+			match kind:
+				PixelAgent.Kind.BLADE, PixelAgent.Kind.BLADE_SHORT, PixelAgent.Kind.BLADE_BROAD:
+					if sheath[side] == null:
+						sheath[side] = card
+				PixelAgent.Kind.RIFLE, PixelAgent.Kind.RIFLE_HEAVY:
+					if slung.size() < 2:
+						slung.append(card)
+				PixelAgent.Kind.CUBE:
+					if orbit.size() < 4:
+						orbit.append(card)
+				PixelAgent.Kind.SHIELD:
+					forearm[side] = true
+				PixelAgent.Kind.CLOAK:
+					cloak = true
+				PixelAgent.Kind.JUMP:
+					jump = true
+				PixelAgent.Kind.WIRE:
+					wire = true
+	var metal := _part_material(u, DosStyle.c(DosStyle.DGRAY), xray)
+	var light := _part_material(u, DosStyle.c(DosStyle.LGRAY), xray)
+	var hex_mat := _make_emissive(DosStyle.c(DosStyle.LCYAN), 1.6)
+	hex_mat.albedo_color.a = 0.6
+	# Held: main in the right hand (arms[0]), sub in the left (arms[1]).
+	for side in 2:
+		var card := held[side] as TriggerCard
+		if card == null:
+			continue
+		var arm: Node3D = rig.arms[side]
+		var core := _make_emissive(DosStyle.core_color(card), 2.0)
+		match PixelAgent.kind_of(card):
+			PixelAgent.Kind.BLADE:
+				var blade := _part(BoxMesh.new(), Vector3(0.035, 0.012, 0.72), Vector3(0.0, -0.46, 0.36), core)
+				blade.rotation.x = 0.45
+				arm.add_child(blade)
+				arm.add_child(_part(BoxMesh.new(), Vector3(0.12, 0.025, 0.03), Vector3(0.0, -0.47, 0.06),
+					_part_material(u, DosStyle.c(DosStyle.YELLOW), xray)))
+			PixelAgent.Kind.BLADE_SHORT:
+				var b1 := _part(BoxMesh.new(), Vector3(0.03, 0.012, 0.3), Vector3(0.0, -0.49, 0.18), core)
+				b1.rotation.x = 0.25
+				arm.add_child(b1)
+				var b2 := _part(BoxMesh.new(), Vector3(0.03, 0.012, 0.18), Vector3(0.0, -0.44, 0.38), core)
+				b2.rotation.x = -0.35
+				arm.add_child(b2)
+			PixelAgent.Kind.BLADE_BROAD:
+				var broad := _part(BoxMesh.new(), Vector3(0.11, 0.02, 0.6), Vector3(0.0, -0.47, 0.32), core)
+				broad.rotation.x = 0.4
+				arm.add_child(broad)
+			PixelAgent.Kind.CUBE:
+				var cube := _part(BoxMesh.new(), Vector3(0.13, 0.13, 0.13), Vector3(0.0, -0.42, 0.16), core)
+				arm.add_child(cube)
+				var spin := cube.create_tween().set_loops()
+				spin.tween_property(cube, "rotation:y", TAU, 2.0).from(0.0)
+			PixelAgent.Kind.RIFLE, PixelAgent.Kind.RIFLE_HEAVY:
+				var heavy := PixelAgent.kind_of(card) == PixelAgent.Kind.RIFLE_HEAVY
+				var gun := Node3D.new()
+				gun.name = "Rifle"
+				gun.position = Vector3(-0.12 if side == 0 else 0.12, 0.8, 0.28)
+				var body := _part(BoxMesh.new(), Vector3(0.08 if heavy else 0.06, 0.08, 0.95), Vector3.ZERO, metal)
+				body.rotation.x = -0.12
+				gun.add_child(body)
+				gun.add_child(_part(CylinderMesh.new(), Vector3(0.05, 0.16, 0.05), Vector3(0, 0.08, -0.08), light, Vector3(PI / 2, 0, 0)))
+				gun.add_child(_part(BoxMesh.new(), Vector3(0.09, 0.025, 0.1), Vector3(0, 0.03, 0.2), _make_emissive(DosStyle.edge_color(card), 2.0)))
+				gun.add_child(_part(BoxMesh.new(), Vector3(0.04, 0.04, 0.04), Vector3(0, 0.0, 0.5), core))
+				fig.add_child(gun)
+				if rig.gun == null:
+					rig.gun = gun
+					rig.gun_rest = gun.position
+					rig.two_hands = true
+			PixelAgent.Kind.SHIELD:
+				var hex := _part(CylinderMesh.new(), Vector3(0.36, 0.02, 0.36), Vector3(0.0, -0.4, 0.2), hex_mat, Vector3(PI / 2, 0, 0))
+				(hex.mesh as CylinderMesh).radial_segments = 6
+				arm.add_child(hex)
+	# Worn.
+	for side in 2:
+		var sx := -1.0 if side == 0 else 1.0
+		if sheath[side] != null:
+			var scab := _part(BoxMesh.new(), Vector3(0.04, 0.05, 0.55), Vector3(0.2 * sx, 0.55, -0.05), metal, Vector3(-1.1, 0, 0))
+			fig.add_child(scab)
+			fig.add_child(_part(BoxMesh.new(), Vector3(0.03, 0.03, 0.14), Vector3(0.2 * sx, 0.7, 0.08),
+				_part_material(u, DosStyle.c(DosStyle.BROWN), xray), Vector3(-1.1, 0, 0)))
+		if forearm[side]:
+			var hex2 := _part(CylinderMesh.new(), Vector3(0.14, 0.02, 0.14), Vector3(0.05 * sx, -0.3, 0.0), hex_mat, Vector3(0, 0, PI / 2))
+			(hex2.mesh as CylinderMesh).radial_segments = 6
+			(rig.arms[side] as Node3D).add_child(hex2)
+	for k in slung.size():
+		var r := _part(BoxMesh.new(), Vector3(0.05, 0.05, 0.9), Vector3(0.0, 0.9, -0.17), metal,
+			Vector3(0.0, 0.0, 0.0))
+		r.rotation = Vector3(PI / 2 - 0.15, 0.0, 0.7 if k == 0 else -0.7)
+		fig.add_child(r)
+	if not orbit.is_empty():
+		var ring := Node3D.new()
+		ring.name = "OrbitCubes"
+		ring.position = Vector3(0, 1.38, 0)
+		fig.add_child(ring)
+		for k in orbit.size():
+			var a := TAU * k / orbit.size()
+			ring.add_child(_part(BoxMesh.new(), Vector3(0.07, 0.07, 0.07), Vector3(cos(a) * 0.3, 0.0, sin(a) * 0.3),
+				_make_emissive(DosStyle.core_color(orbit[k]), 2.2)))
+		var spin := ring.create_tween().set_loops()
+		spin.tween_property(ring, "rotation:y", TAU, 3.2).from(0.0)
+	if cloak:
+		var cape := _part(BoxMesh.new(), Vector3(0.42, 0.75, 0.03), Vector3(0, 0.68, -0.15), metal, Vector3(-0.12, 0, 0))
+		fig.add_child(cape)
+	if jump:
+		var band := _make_emissive(DosStyle.c(DosStyle.LGREEN), 2.0)
+		for leg in rig.legs:
+			(leg as Node3D).add_child(_part(CylinderMesh.new(), Vector3(0.16, 0.035, 0.16), Vector3(0, -0.48, 0), band))
+	if wire:
+		fig.add_child(_part(CylinderMesh.new(), Vector3(0.1, 0.06, 0.1), Vector3(-0.15, 0.62, 0.1),
+			_part_material(u, DosStyle.c(DosStyle.YELLOW), xray), Vector3(PI / 2, 0, 0)))
 
 
 ## A "V" pointing along +Z, flat on the ground.
@@ -1414,13 +1552,10 @@ func _make_material(color: Color) -> StandardMaterial3D:
 ## X-ray pass: draws a flat team-colored silhouette only where the unit is
 ## hidden behind something (inverted depth test), so units inside buildings
 ## or behind towers stay trackable.
-func _make_xray(color: Color) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(color, 0.45)
-	mat.depth_test = BaseMaterial3D.DEPTH_TEST_INVERTED
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+func _make_xray(color: Color) -> Material:
+	var mat := ShaderMaterial.new()
+	mat.shader = XRAY_SHADER
+	mat.set_shader_parameter("color", Color(color, 0.45))
 	return mat
 
 

@@ -55,7 +55,7 @@ void fragment() {
 	// A faint red veil fading out toward the top, the glyphs and band over it.
 	float fade = 1.0 - h;
 	float lit_head = is_head * glyph * inside_cell;
-	float a = (0.07 + lines + rain * 0.6 + band * 0.5) * fade + lit_head * 0.85 * fade + seam * 0.7;
+	float a = (0.035 + lines * 0.6 + rain * 0.45 + band * 0.35) * fade + lit_head * 0.7 * fade + seam * 0.7;
 	vec3 c = mix(tint.rgb, hot.rgb, clamp(lit_head + band * 0.4, 0.0, 1.0));
 	// Over 1.0 on the seam and glyph heads, so the board's glow blooms them.
 	c *= 1.0 + seam * 0.8 + lit_head * 0.6;

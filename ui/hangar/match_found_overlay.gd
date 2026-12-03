@@ -61,7 +61,7 @@ func play(info: Dictionary, units: Array[UnitData]) -> void:
 	var where := ""
 	if not map.is_empty() and not TokyoMap.is_sheet(map):
 		var frame := UiKit.card(UiTheme.BG_DEEP, Color(UiTheme.ACCENT, 0.45), 12, 0)
-		frame.custom_minimum_size = Vector2(640, 200)
+		frame.custom_minimum_size = Vector2(600, 250)
 		frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		frame.clip_contents = true
 		col.add_child(frame)
