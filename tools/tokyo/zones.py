@@ -782,6 +782,10 @@ def build_zones(W, H, separator, walkable, noplay, margin, target_area, chunks, 
         rect = geom.area(ring) / max(1e-6, 4.0 * hx * hz)
         zones.append({"ring": ring, "area": float(mask.sum() * RES * RES), "center": zc, "rect": rect, "bad": len(bad)})
     found = len(zones)
+    if log:
+        # How many candidates have clean borders, and how square those are.
+        cr = sorted(round(float(z["rect"]), 2) for z in zones if z["bad"] == 0)
+        log(f"clean {len(cr)}/{found}, clean rectangularity {cr}")
     # Zones whose borders break no rule first; the others only when a district
     # would otherwise have too few to play on (then the least bad ones).
     clean = [z for z in zones if z["bad"] == 0]
