@@ -33,8 +33,8 @@ const WIRE_DEF_BONUS := 0.2
 ## Every hit's damage (attack + power - shields) is multiplied by this, so
 ## a few hits decide a fight.
 const DAMAGE_SCALE := 3.0
-## Lead Bullet: how long the target can't move.
-const WEIGHT_SECONDS := 3.0
+## Lead Bullet: how long the target can't move (half the turn).
+const WEIGHT_SECONDS := 1.5
 const SPIDER_RANGE := 3.0 * HEX
 ## A shield covers this many degrees either side of the facing.
 const SHIELD_HALF_ARC_DEG := 90.0
@@ -85,7 +85,7 @@ func begin(ms: MatchState, plan0: TurnPlan, plan1: TurnPlan) -> void:
 				acts = plan.act_schedule(i)
 			_runs.append({ "unit": u, "team": team, "index": i, "moves": moves, "move_i": 0, "seg_i": 0,
 				"seg_t": 0.0, "wait_left": -1.0, "started": false, "blocked_noted": false,
-				"acts": acts, "act_done": {} })
+				"gap_left": 0.0, "gap_set": false, "acts": acts, "act_done": {} })
 
 
 func done() -> bool:
@@ -307,6 +307,8 @@ func _advance(r: Dictionary, dt: float, t1: float) -> Dictionary:
 	var wait_left: float = r["wait_left"]
 	var started: bool = r["started"]
 	var noted: bool = r["blocked_noted"]
+	var gap_left: float = r["gap_left"]
+	var gap_set: bool = r["gap_set"]
 	if u.weight_time > 0.0:
 		return {}
 	var pos := u.pos
@@ -318,6 +320,19 @@ func _advance(r: Dictionary, dt: float, t1: float) -> Dictionary:
 		var e: Dictionary = moves[move_i]
 		var a: PlanAction = e["action"]
 		if not started:
+			# A gap before this move (its block was dragged along the lane):
+			# stand still for it first. It is burned from this step's budget,
+			# so a move that had to wait still gets its full walking time.
+			if not gap_set:
+				gap_left = maxf(0.0, a.delay)
+				gap_set = true
+			if gap_left > 1e-9:
+				var burn := minf(budget, gap_left)
+				gap_left -= burn
+				budget -= burn
+			if gap_left > 1e-9 or budget <= 1e-9:
+				break
+			gap_set = false
 			started = true
 			noted = false
 			if a.card.card_name == "Wait":
@@ -358,10 +373,13 @@ func _advance(r: Dictionary, dt: float, t1: float) -> Dictionary:
 			pos = s["to"]
 			seg_i += 1
 			seg_t = 0.0
-	if not moved and move_i == int(r["move_i"]) and wait_left == float(r["wait_left"]) and started == bool(r["started"]):
+	var unchanged := not moved and move_i == int(r["move_i"]) and wait_left == float(r["wait_left"])
+	unchanged = unchanged and started == bool(r["started"]) and gap_left == float(r["gap_left"])
+	if unchanged and gap_set == bool(r["gap_set"]):
 		return {}
 	return { "pos": pos, "level": level, "events": events, "state": { "move_i": move_i, "seg_i": seg_i,
-		"seg_t": seg_t, "wait_left": wait_left, "started": started, "blocked_noted": noted } }
+		"seg_t": seg_t, "wait_left": wait_left, "started": started, "blocked_noted": noted,
+		"gap_left": gap_left, "gap_set": gap_set } }
 
 
 func _move_text(u: UnitState, e: Dictionary) -> String:

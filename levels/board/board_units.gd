@@ -186,6 +186,9 @@ func refresh() -> void:
 		label.text = str(u.trion_hp)
 		_set_hp_bar(u, false)
 		(_figures[u] as Node3D).rotation.y = _facing_yaw(u.facing)
+	# Radar pings follow the fog state as well: without this they only ever
+	# appeared mid-replay, and planning had no blips at all.
+	apply_fog()
 
 
 ## Places one marker at its unit's position/facing immediately (no tween).
@@ -1121,6 +1124,18 @@ func _build_ping(u: UnitState) -> Node3D:
 	ring.position.y = 0.06
 	root.add_child(ring)
 
+	# The radar's error range: the enemy is somewhere inside this ring.
+	var spread := MeshInstance3D.new()
+	var band := TorusMesh.new()
+	band.inner_radius = Visibility.PING_MAX * 0.94
+	band.outer_radius = Visibility.PING_MAX
+	spread.mesh = band
+	var spread_mat := _make_emissive(color, 0.7)
+	spread_mat.albedo_color = Color(color.r, color.g, color.b, 0.22)
+	spread.material_override = spread_mat
+	spread.position.y = 0.04
+	root.add_child(spread)
+
 	var q := Label3D.new()
 	q.text = "?"
 	q.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -1131,9 +1146,12 @@ func _build_ping(u: UnitState) -> Node3D:
 	root.add_child(q)
 
 	add_child(root)
+	# One echo per radar beat (PING_SECONDS): a quick flash, then a slow fall
+	# back to rest, so the blip shows on the same 0.5 s rhythm the position
+	# is re-rolled on.
 	var tw := ring.create_tween().set_loops()
-	tw.tween_property(ring, "scale", Vector3(1.35, 1.0, 1.35), 0.7)
-	tw.tween_property(ring, "scale", Vector3.ONE, 0.7)
+	tw.tween_property(ring, "scale", Vector3(1.45, 1.0, 1.45), Visibility.PING_SECONDS * 0.3)
+	tw.tween_property(ring, "scale", Vector3.ONE, Visibility.PING_SECONDS * 0.7)
 	return root
 
 

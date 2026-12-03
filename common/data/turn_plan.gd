@@ -12,7 +12,10 @@ extends RefCounted
 ## Movement lane is timed against a MatchState (move_schedule); the Action
 ## lane needs only the character (act_schedule).
 
-const TURN_SECONDS := 6.0
+## Length of one turn (the planning ruler). This is the one tuning knob for
+## how much a character can do per turn: an action has to fit in it, and a
+## character walks BASE_SPEED * TURN_SECONDS metres at most.
+const TURN_SECONDS := 3.0
 const MOVE_LANE := 0
 const ACT_LANE := 1
 const MAX_ACTIONS := 16
@@ -120,11 +123,13 @@ static func action_time(data: UnitData, a: PlanAction) -> float:
 	return a.card.action_time / data.tempo
 
 
-## Action lane timing: [{action, start, end}].
+## Action lane timing: [{action, start, end}]. A gap (`action.delay`) moves an
+## action (and everything after it) later in the turn.
 func act_schedule(unit: int) -> Array:
 	var out: Array = []
 	var t := 0.0
 	for a in lane(unit, ACT_LANE):
+		t += maxf(0.0, a.delay)
 		var d := action_time(units[unit], a)
 		out.append({ "action": a, "start": t, "end": t + d })
 		t += d
@@ -168,6 +173,7 @@ func move_schedule(ms: MatchState, us: UnitState, unit: int) -> Array:
 	var p := us.pos
 	var lvl := us.level
 	for a in lane(unit, MOVE_LANE):
+		t += maxf(0.0, a.delay)
 		var e := { "action": a, "start": t, "ok": true, "segments": [], "from_pos": p, "from_level": lvl,
 			"to_pos": p, "to_level": lvl }
 		var d := 0.0

@@ -4,7 +4,7 @@ Guidance for coding agents and contributors working in this repository.
 
 ## Project Identity & Toolchain
 
-- **Game:** *Trion Tactics* — simultaneous-execution, continuous-time (6-second turn) 3v3 tactics game set across 12 real Tokyo districts, inspired by *World Trigger*'s Away Mission Test Battle Simulation Exercise.
+- **Game:** *Trion Tactics* — simultaneous-execution, continuous-time (3-second turn) 3v3 tactics game set across 12 real Tokyo districts, inspired by *World Trigger*'s Away Mission Test Battle Simulation Exercise.
 - **Design Doc:** `Project Docs/GDDV1.pdf` (reference map & visuals also in `Project Docs/`).
 - **Engine:** **Godot 4.7.2 stable** (`project.godot` uses `4.7`, CI `.github/workflows/tests.yml`, `.github/workflows/build-ios.yml`, and `deploy/Dockerfile` all pin `4.7.2`).
 - **Renderer:** `Forward Plus` on desktop (`project.godot`), `gl_compatibility` (WebGL 2.0) on Web (`GfxLite` + `ShaderWarmup` adapt materials and spread shader compilation across frames).
@@ -19,7 +19,7 @@ All UI and 3D board scenes are built **procedurally in GDScript** from minimal r
 | Path | Ownership |
 |---|---|
 | `common/hex_grid/` | `HexCoord` (legacy sheet coordinates + `GROUND_Y` / `FLOOR_HEIGHT` constants). |
-| `common/data/` | `TriggerCard`, `TriggerLibrary` (13 triggers + `Move`/`Look`/`Wait` + standard unit stats), `UnitData` (8-slot Trigger Holder, Trion budget, talents), `Talents` (Stamina/HP/ATK), `Achievements` (profile badges: progress totals + one-match feats), `PlanAction`, `TurnPlan` (two parallel 6-second lanes: Movement + Actions, timing, validation). |
+| `common/data/` | `TriggerCard`, `TriggerLibrary` (13 triggers + `Move`/`Look`/`Wait` + standard unit stats), `UnitData` (8-slot Trigger Holder, Trion budget, talents), `Talents` (Stamina/HP/ATK), `Achievements` (profile badges: progress totals + one-match feats), `PlanAction`, `TurnPlan` (two parallel 3-second lanes: Movement + Actions, timing, validation). |
 | `common/map/` | `TokyoMap`, `TokyoDistrict`, `CityLayout`, `CityGeometry`, `CityBox`, `BlockedMask` (12 real Tokyo districts in `common/map/tokyo/*.json`, irregular city-block battle zones, oriented boxes, rivers/rails/bridges), plus legacy `MapData` & `BuildingRects` (development test stage). |
 | `common/combat/` | `UnitState`, `MatchState`, `CombatEvent`, `Visibility` (focus/peripheral/awareness cones, 3D ray-vs-box LOS, radar pings, fog-filtered views), `TurnEngine` (deterministic 0.05 s step simultaneous resolver), `BattleTally` (per-character damage / hits / bail-outs from unfiltered events; server-side only), `MatchRunner` (shared match construction, turn recording, winner/tiebreak, fallback plan). |
 | `common/net/` | `PlanCodec` (JSON serialization + strict server-side squad/plan validation + state snapshots), `NetProtocol`, `ServerConfig` (`PRODUCTION_URL`, `web_origin()`), `GameConnection`, `HttpBackend`, `HttpServer` (hardened TCP HTTP/1.1 JSON server), `Ladder` (trophies, arenas, Glicko-2, live clock), `Matchmaker`, `LiveHub` / `LiveClient`, `AccountStore`, `NameRules` + `blocked_names.txt`. |

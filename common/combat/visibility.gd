@@ -38,6 +38,10 @@ const STEALTH_REVEAL_RANGE := 3.0 * HEX
 ## Radar ghost offset range (metres from the true position).
 const PING_MIN := 1.5
 const PING_MAX := 3.5
+## How often the radar re-rolls a contact (seconds): a blip holds still for
+## this long, then jumps to its next ghost position, instead of twitching on
+## every simulation tick / replay frame.
+const PING_SECONDS := 0.5
 ## Heights in floors above a character's level.
 const EYE_HEIGHT := 0.8
 const BODY_HEIGHT := 0.5
@@ -190,10 +194,12 @@ static func team_sees_point(ms: MatchState, team: int, p: Vector2, level: int = 
 
 
 ## Radar ghost position for an unseen enemy: a few metres off its true
-## position, deterministic per (salt, unit) so it doesn't jitter.
-static func radar_ping(ms: MatchState, enemy: UnitState, unit_index: int, salt: int) -> Vector2:
+## position, deterministic per (salt, unit, PING_SECONDS bucket), so a blip
+## stays put for one radar beat and then re-rolls.
+static func radar_ping(ms: MatchState, enemy: UnitState, unit_index: int, salt: int, time: float = 0.0) -> Vector2:
+	var beat := int(floor(maxf(time, 0.0) / PING_SECONDS))
 	var rng := RandomNumberGenerator.new()
-	rng.seed = salt * 1000003 + enemy.team * 7919 + unit_index * 104729
+	rng.seed = salt * 1000003 + enemy.team * 7919 + unit_index * 104729 + beat * 2654435761
 	var angle := rng.randf_range(-PI, PI)
 	var dist := rng.randf_range(PING_MIN, PING_MAX)
 	var p := enemy.pos + Vector2.from_angle(angle) * dist
@@ -208,7 +214,9 @@ static func radar_ping(ms: MatchState, enemy: UnitState, unit_index: int, salt: 
 ## HIDDEN. `salt` varies the radar offsets; the server passes a value keyed
 ## with a per-match secret so they can't be reproduced by a client. With
 ## `fog_wires`, enemy Spider wires are included only where the team sees them.
-static func encode_view(ms: MatchState, team: int, salt: int, fog_wires: bool = false) -> Dictionary:
+## `time` is the match time of the snapshot, which picks the radar beat.
+static func encode_view(ms: MatchState, team: int, salt: int, fog_wires: bool = false,
+		time: float = 0.0) -> Dictionary:
 	var states := enemy_states(ms, team)
 	var units: Array = []
 	var index := 0
@@ -228,7 +236,7 @@ static func encode_view(ms: MatchState, team: int, salt: int, fog_wires: bool = 
 					"shield": u.shield_active,
 				})
 			State.RADAR:
-				var ping := radar_ping(ms, u, index, salt)
+				var ping := radar_ping(ms, u, index, salt, time)
 				units.append({ "vis": State.RADAR, "ping": [snappedf(ping.x, 0.01), snappedf(ping.y, 0.01)] })
 			_:
 				units.append({ "vis": State.HIDDEN })

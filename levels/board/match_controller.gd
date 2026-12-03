@@ -173,6 +173,7 @@ func _start_match() -> void:
 	_apply_view(Visibility.encode_view(_truth, _team, _salt(0), true))
 	_build_board_view()
 	_board.clear_overlays()
+	_board.clear_trails()
 	_units_view.clear_ghost()
 	if _prediction_label != null:
 		_prediction_label.visible = false
@@ -201,6 +202,10 @@ func _start_tutorial() -> void:
 	trainee.unit_name = "Trainee"
 	trainee.main_trigger_slots = [c["Kogetsu"], c["Asteroid"], c["Shield"], null]
 	trainee.sub_trigger_slots = [c["Shield"], c["Grasshopper"], null, null]
+	# 3 Stamina: tempo 1.3, so Shield (1.5 s) and then Asteroid (1.38 s) both fit
+	# in the 3-second Actions lane, and the bot's 1.38 s shot lands under the
+	# shield.
+	trainee.talent_stamina = 3
 	Talents.apply(trainee)
 	trainee.ensure_slot_arrays()
 
@@ -228,6 +233,7 @@ func _start_tutorial() -> void:
 	_apply_view(Visibility.encode_view(_truth, _team, _salt(0), true))
 	_build_board_view()
 	_board.clear_overlays()
+	_board.clear_trails()
 	_units_view.clear_ghost()
 	if _prediction_label != null:
 		_prediction_label.visible = false
@@ -421,6 +427,13 @@ func _setup_online() -> void:
 func _on_point_selected(p: Vector2, level: int, building: int) -> void:
 	if _resolving or _over_shown:
 		return
+	# Tapping another character's figure commands it, even mid-aim: the
+	# quickest way to switch who you are planning for. (Tapping the one you
+	# already command keeps aiming, so a spot at its own feet still works.)
+	var own_clicked := _own_at_screen(_board.last_tap_screen)
+	if own_clicked != -1 and own_clicked != _timeline.get_current_unit():
+		_timeline.select_unit(own_clicked)
+		return
 	var sel := _timeline.get_selection()
 	var a: PlanAction = sel.get("action")
 	# Attacks auto-target the nearest enemy in reach when they fire. Tapping
@@ -456,7 +469,7 @@ func _on_point_selected(p: Vector2, level: int, building: int) -> void:
 			_timeline.flash(_auto_hint(a))
 		return
 	# Tapping one of your characters commands it (unless placing a point).
-	var own := _own_near(p)
+	var own := own_clicked if own_clicked != -1 else _own_near(p)
 	if own != -1 and (a == null or not (a.needs_target() and _wants_point(a))):
 		if own != _timeline.get_current_unit():
 			_timeline.select_unit(own)
@@ -641,6 +654,33 @@ func _enemy_at_screen(screen: Vector2) -> int:
 	return best
 
 
+## One of our characters drawn at screen point `screen` (its body, HP bar or
+## name), or -1. Same stacked figure test as _enemy_at_screen: the tap point is
+## where the camera ray meets the ground, well behind a standing figure.
+func _own_at_screen(screen: Vector2) -> int:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null or not screen.is_finite():
+		return -1
+	var best := -1
+	var best_d := INF
+	for i in _player_states.size():
+		var u := _player_states[i]
+		if u.is_bailed:
+			continue
+		var foot := _board.world_at(u.pos, u.level)
+		var top := foot + Vector3(0, PICK_HEIGHT, 0)
+		if cam.is_position_behind(foot) or cam.is_position_behind(top):
+			continue
+		var a := cam.unproject_position(foot)
+		var b := cam.unproject_position(top)
+		var reach := clampf(a.distance_to(b) / PICK_HEIGHT * PICK_RADIUS, 22.0, 90.0)
+		var d := Geometry2D.get_closest_point_to_segment(screen, a, b).distance_to(screen)
+		if d <= reach and d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
 ## Where we believe an enemy is: exact in sight, the ping on radar, else OFFBOARD.
 func _known_pos(e: UnitState) -> Vector2:
 	if e.fog == Visibility.State.SIGHT and e.pos != OFFBOARD:
@@ -656,7 +696,7 @@ func _on_point_hovered(p: Vector2, level: int) -> void:
 	_hover_enemy = _enemy_at_screen(_board.last_tap_screen)
 	var a := _timeline.get_selected_action()
 	if a != null and a.needs_target():
-		_update_targeting()
+		_update_targeting(true)
 
 
 # --- Planning previews --------------------------------------------------------
@@ -689,12 +729,16 @@ func _sync_unit_status() -> void:
 		_timeline.set_unit_status(i, u.trion_hp, u.unit_data.base_trion_hp, u.is_bailed)
 
 
-## Redraws every planning preview for the selected character: its routes,
-## the selected action's reach, where it will be and look, the spotlight,
-## and the squad's vision.
-func _update_targeting() -> void:
+## Redraws every planning preview for the selected character: the squad's
+## planned trails, the selected action's reach, where it will be and look,
+## the spotlight, and the squad's vision.
+## `hover_only` is the pointer moving over the board while aiming: only the
+## hover preview changes then, so the trails (which cost a route each) are
+## left alone.
+func _update_targeting(hover_only := false) -> void:
 	_board.clear_overlays()
 	if _resolving or _over_shown or _player_states.is_empty():
+		_board.clear_trails()
 		_units_view.clear_ghost()
 		_units_view.clear_vision()
 		_spotlight.clear()
@@ -702,6 +746,8 @@ func _update_targeting() -> void:
 		if _prediction_label != null:
 			_prediction_label.visible = false
 		return
+	if not hover_only:
+		_refresh_squad_trails()
 	var idx := _timeline.get_current_unit()
 	if idx < 0 or idx >= _player_states.size():
 		return
@@ -711,20 +757,6 @@ func _update_targeting() -> void:
 	var plan := _timeline.get_plan()
 	var sched := plan.move_schedule(_ms, u, idx)
 	var color := BoardUnits.team_color(u.team).lerp(Color.WHITE, 0.3)
-	# Planned routes, with a marker at each stop.
-	for e in sched:
-		if not bool(e["ok"]) or (e["segments"] as Array).is_empty():
-			continue
-		var pts: Array = []
-		for s in e["segments"]:
-			pts.append(_board.world_at(s["from"], int(s["l0"])))
-			if s.has("apex"):
-				# A jump's line goes up to its apex, over whatever it clears.
-				pts.append(_board.world_at(s["from"], int(s["apex"])))
-				pts.append(_board.world_at(s["to"], int(s["apex"])))
-			pts.append(_board.world_at(s["to"], int(s["l1"])))
-		_board.add_path(pts, Color(color, 0.75))
-		_board.add_marker(e["to_pos"], int(e["to_level"]), Color(color, 0.8), 0.3)
 	var sel := _timeline.get_selection()
 	var a: PlanAction = sel.get("action")
 	# When the selected action happens, and where the character is then.
@@ -751,6 +783,92 @@ func _update_targeting() -> void:
 	_update_squad_vision(idx)
 	_spotlight.focus_shape(_units_view.vision_center(), _units_view.vision_outline())
 	_update_prediction(a, u, pos, lvl)
+
+
+# --- Planning trails ----------------------------------------------------------
+
+## A dot on a character's planned trail every this many seconds, so the route
+## can be read against the timeline.
+const TRAIL_DOT_SEC := 0.5
+
+
+## Draws every living character's plan as a ghost trail on the board: the
+## selected character's bright, the rest faint, so switching units never
+## loses where the others are going. Rebuilt only when a plan or the
+## selection changes (see _update_targeting's hover_only).
+func _refresh_squad_trails() -> void:
+	_board.clear_trails()
+	if _timeline == null or _ms == null:
+		return
+	var plan := _timeline.get_plan()
+	if plan == null:
+		return
+	var sel := _timeline.get_current_unit()
+	for i in _player_states.size():
+		var u: UnitState = _player_states[i]
+		if u.is_bailed:
+			continue
+		_draw_character_trail(plan, i, u, i == sel)
+
+
+## One character's ghost trail: its Movement route, a dot every
+## TRAIL_DOT_SEC along it, and a line for every planned action that points
+## somewhere (an attack's target, a Look spot, a Spider wire).
+func _draw_character_trail(plan: TurnPlan, i: int, u: UnitState, selected: bool) -> void:
+	var sched := plan.move_schedule(_ms, u, i)
+	var base := BoardUnits.team_color(u.team)
+	var color := base.lerp(Color.WHITE, 0.35) if selected else base
+	var alpha := 0.75 if selected else 0.35
+	var width := 0.10 if selected else 0.07
+	# The route, with a marker at each stop.
+	for e in sched:
+		if not bool(e["ok"]) or (e["segments"] as Array).is_empty():
+			continue
+		var pts: Array = []
+		for s in e["segments"]:
+			pts.append(_board.world_at(s["from"], int(s["l0"])))
+			if s.has("apex"):
+				# A jump's line goes up to its apex, over whatever it clears.
+				pts.append(_board.world_at(s["from"], int(s["apex"])))
+				pts.append(_board.world_at(s["to"], int(s["apex"])))
+			pts.append(_board.world_at(s["to"], int(s["l1"])))
+		_board.add_path(pts, Color(color, alpha), width, true)
+		_board.add_marker(e["to_pos"], int(e["to_level"]), Color(color, minf(alpha + 0.15, 1.0)),
+			0.3 if selected else 0.18, true)
+	# The trail's little clock: a dot every TRAIL_DOT_SEC of movement.
+	var used := plan.move_used(_ms, u, i)
+	var dots: Array = []
+	var t := TRAIL_DOT_SEC
+	while t <= used + 0.001:
+		var at := TurnPlan.position_at(sched, u, t, u.unit_data)
+		dots.append(_board.world_at(at["pos"], int(at["level"])))
+		t += TRAIL_DOT_SEC
+	if not dots.is_empty():
+		# The dots read as beads on the ribbon: a little wider, and paler.
+		_board.add_dots(dots, 0.18 if selected else 0.12,
+			Color(color.lerp(Color.WHITE, 0.5), 1.0 if selected else 0.6), true)
+	# The Action lane's lines: where each planned action goes off.
+	for e in plan.act_schedule(i):
+		var a: PlanAction = e["action"]
+		var to := Vector2.INF
+		var to_level := 0
+		if a.is_attack() and a.target_unit >= 0 and a.target_unit < _enemy_states.size():
+			var target: UnitState = _enemy_states[a.target_unit]
+			to = _known_pos(target)
+			to_level = target.level if target.fog == Visibility.State.SIGHT else 0
+		elif a.has_point and not TurnPlan.is_move_card(a.card):
+			to = a.point
+			to_level = a.level
+		if to == Vector2.INF or to == OFFBOARD:
+			continue
+		# Attacks fire at the end of their block; Look and Spider act at its start.
+		var when := float(e["end"]) if a.is_attack() else float(e["start"])
+		var at := TurnPlan.position_at(sched, u, when, u.unit_data)
+		var from := _board.world_at(at["pos"], int(at["level"])) + Vector3(0, 0.06, 0)
+		var dest := _board.world_at(to, to_level)
+		_board.add_path([from, dest], Color(color, alpha * 0.9), width * 0.6, true)
+		_board.add_dots([dest], 0.14 if selected else 0.1,
+			Color(color.lerp(Color.WHITE, 0.5), 0.95 if selected else 0.5), true)
 
 
 ## Start time of the selected action (its end for attacks, which fire then);
@@ -1071,6 +1189,7 @@ func _begin_replay() -> void:
 	_units_view.hide_squad_vision()
 	_event_log.clear()
 	_board.clear_overlays()
+	_board.clear_trails()
 	_units_view.clear_ghost()
 	_units_view.clear_vision()
 	_units_view.set_selected(null)
@@ -1239,6 +1358,7 @@ func _show_match_over(winner: int) -> void:
 	_overlay.visible = true
 	_timeline.set_locked(true)
 	_board.clear_overlays()
+	_board.clear_trails()
 	_units_view.clear_ghost()
 	if _prediction_label != null:
 		_prediction_label.visible = false

@@ -33,6 +33,10 @@ var _ground: MeshInstance3D
 var _decor: Node3D
 var _roofs: Node3D
 var _overlay: Node3D               # range circles, routes, markers
+## The squad's planned trails: kept apart from `_overlay` (which the hover
+## preview rebuilds on every mouse move) so they survive unit switching and
+## are only rebuilt when a plan or the selection really changes.
+var _trails: Node3D
 var _wires: Node3D
 var _press_pos := Vector2.ZERO
 var _pressed := false
@@ -66,6 +70,9 @@ func _ready() -> void:
 	_overlay = Node3D.new()
 	_overlay.name = "Overlays"
 	add_child(_overlay)
+	_trails = Node3D.new()
+	_trails.name = "Trails"
+	add_child(_trails)
 	_wires = Node3D.new()
 	_wires.name = "Wires"
 	add_child(_wires)
@@ -234,8 +241,61 @@ func clear_overlays() -> void:
 		c.queue_free()
 
 
+## Clears the squad's planned trails (not the hover preview in `_overlay`).
+func clear_trails() -> void:
+	for c in _trails.get_children():
+		c.queue_free()
+
+
+## The node a planning overlay goes into: the hover preview, or the trails.
+func _overlay_parent(trails: bool) -> Node3D:
+	return _trails if trails else _overlay
+
+
+## Small filled dots at `points` (world positions), all in one mesh: a solid
+## core and a soft edge, so they read as beads even over a same-coloured line.
+func add_dots(points: Array, radius: float, color: Color, trails: bool = false) -> void:
+	if points.is_empty():
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 12
+	var clear := Color(color, 0.0)
+	var core := Color(color, color.a)
+	var r_in := radius * 0.62
+	for p in points:
+		var c: Vector3 = p + Vector3(0, 0.07, 0)
+		for i in n:
+			var a0 := TAU * i / n
+			var a1 := TAU * (i + 1) / n
+			var d0 := Vector3(cos(a0), 0, sin(a0))
+			var d1 := Vector3(cos(a1), 0, sin(a1))
+			# Core.
+			st.set_color(core)
+			st.add_vertex(c)
+			st.add_vertex(c + d0 * r_in)
+			st.add_vertex(c + d1 * r_in)
+			# Soft edge.
+			st.set_color(core)
+			st.add_vertex(c + d0 * r_in)
+			st.set_color(clear)
+			st.add_vertex(c + d0 * radius)
+			st.add_vertex(c + d1 * radius)
+			st.set_color(core)
+			st.add_vertex(c + d0 * r_in)
+			st.set_color(clear)
+			st.add_vertex(c + d1 * radius)
+			st.set_color(core)
+			st.add_vertex(c + d1 * r_in)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.material_override = _vertex_material()
+	_overlay_parent(trails).add_child(mi)
+
+
 ## A soft ring on the ground (range of an action, reach of a move).
-func add_range(center: Vector2, level: int, radius: float, color: Color) -> void:
+func add_range(center: Vector2, level: int, radius: float, color: Color, trails: bool = false) -> void:
 	if radius <= 0.01:
 		return
 	var mi := MeshInstance3D.new()
@@ -243,11 +303,11 @@ func add_range(center: Vector2, level: int, radius: float, color: Color) -> void
 	mi.position = world_at(center, level) + Vector3(0, 0.03, 0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.material_override = _vertex_material()
-	_overlay.add_child(mi)
+	_overlay_parent(trails).add_child(mi)
 
 
 ## A planned route: a ribbon through `points` (world positions).
-func add_path(points: Array, color: Color, width: float = 0.09) -> void:
+func add_path(points: Array, color: Color, width: float = 0.09, trails: bool = false) -> void:
 	if points.size() < 2:
 		return
 	var st := SurfaceTool.new()
@@ -270,18 +330,18 @@ func add_path(points: Array, color: Color, width: float = 0.09) -> void:
 	mi.mesh = st.commit()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.material_override = _vertex_material()
-	_overlay.add_child(mi)
+	_overlay_parent(trails).add_child(mi)
 
 
 ## A target marker: a small filled disc with a ring.
-func add_marker(p: Vector2, level: int, color: Color, size: float = 0.35) -> void:
-	add_range(p, level, size, color)
+func add_marker(p: Vector2, level: int, color: Color, size: float = 0.35, trails: bool = false) -> void:
+	add_range(p, level, size, color, trails)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _disc_mesh(size * 0.45, Color(color, color.a * 0.6))
 	mi.position = world_at(p, level) + Vector3(0, 0.035, 0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.material_override = _vertex_material()
-	_overlay.add_child(mi)
+	_overlay_parent(trails).add_child(mi)
 
 
 ## Spider wires on the street: a glowing disc per wire, in its team colour.

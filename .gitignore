@@ -23,4 +23,9 @@ __pycache__/
 
 # Full-quality local copies of the recordings (the repo keeps compressed ones)
 /recordings_raw/
+
+# Local screen capture drop (duplicates of worldtrigger/screens/ plus raw .mov originals)
+/Project Docs/screens/
+*.mov
+
 .DS_Store

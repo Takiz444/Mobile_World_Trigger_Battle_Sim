@@ -2,15 +2,19 @@ class_name TimelineUI
 extends Control
 ## The planning HUD.
 ##
-## Top bar: one tab per character (name + HP); tap one, or tap the character
-## on the board, to command it. Bottom panel: what to do next, then the
-## character's turn as two time lanes on a 6-second ruler:
+## Bottom panel, left to right: a squad column (one row per character: name,
+## Trion and a bar; tap one, or the character on the board, to command it),
+## then what to do next, the character's turn as two time lanes on the turn
+## ruler, and the action hand:
 ##   Movement   Move / Jump / Wait blocks
 ##   Actions    attacks, Shield, Look, Bagworm, Spider, Wait blocks
 ## Each block is as wide as the time the action takes (Stamina makes blocks
 ## shorter). Tap a card to add it to the end of its lane, tap the board to
-## aim it, tap a block to select it, right-click / double-tap to remove it.
-## The middle of the screen passes input through to the 3D board.
+## aim it, drag a block along its lane to slide it in time (a gap before it,
+## the rest following), tap a block to select it, right-click / double-tap to
+## remove it.
+## Everything above the panel (TOP_BAR_HEIGHT of it) passes input
+## through to the 3D board.
 ##
 ## The look comes from GameStyle: in the pixel look the hand is PixelCards
 ## (sway, shine, hover lift, fly into the lane when played) and the panels,
@@ -27,8 +31,12 @@ const PANEL_HEIGHT_CLASSIC := 252.0
 const PANEL_HEIGHT_PIXEL := 284.0
 ## Lane width in pixels for the whole turn.
 const LANE_WIDTH := 720.0
+## Width of the squad column beside the lanes.
+const UNIT_COLUMN_W := 176.0
 const LANE_HEIGHT := 40.0
 const HOLD_STEP := 0.25
+## Blocks snap to this grid (seconds) when dragged along a lane.
+const SNAP_SECONDS := 0.05
 ## A pixel card in the landscape hand (2x art).
 const PIXEL_CARD_SIZE := Vector2(68, 88)
 
@@ -42,7 +50,7 @@ var _status: Array = []   # per unit {hp, max_hp, bailed}
 var _ms: MatchState
 var _states: Array = []   # own UnitStates (start of turn)
 
-var _unit_tabs: HBoxContainer
+var _unit_tabs: VBoxContainer
 var _guide: Label
 var _hold_box: HBoxContainer
 var _hold_label: Label
@@ -96,16 +104,8 @@ func bind(ms: MatchState, states: Array) -> void:
 # --- Layout -----------------------------------------------------------------
 
 func _build_layout() -> void:
-	var top_bar := PanelContainer.new()
-	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_bar.offset_bottom = TOP_BAR_HEIGHT
-	top_bar.add_theme_stylebox_override("panel", GameStyle.panel_box(Color(0.07, 0.09, 0.14, 0.9), Vector4i(0, 0, 0, 3)))
-	add_child(top_bar)
-	_unit_tabs = HBoxContainer.new()
-	_unit_tabs.alignment = BoxContainer.ALIGNMENT_CENTER
-	_unit_tabs.add_theme_constant_override("separation", 8)
-	top_bar.add_child(_unit_tabs)
-
+	# No top bar any more: the squad list (who you command, and their Trion)
+	# sits to the left of the timeline, so the board gets the top strip back.
 	var bottom := PanelContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.offset_top = -panel_height()
@@ -146,11 +146,26 @@ func _build_layout() -> void:
 	UiTheme.add_press_feedback(_submit_button)
 	head.add_child(_submit_button)
 
+	# Squad column on the left, then the timeline (ruler + two lanes + hand),
+	# centred as one group.
+	var mid := HBoxContainer.new()
+	mid.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid.add_theme_constant_override("separation", 12)
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_child(mid)
+	_unit_tabs = VBoxContainer.new()
+	_unit_tabs.add_theme_constant_override("separation", 4)
+	_unit_tabs.custom_minimum_size = Vector2(UNIT_COLUMN_W, 0)
+	_unit_tabs.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	mid.add_child(_unit_tabs)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 4)
+	mid.add_child(right)
+
 	# Time ruler + two lanes.
 	var lanes := VBoxContainer.new()
 	lanes.add_theme_constant_override("separation", 3)
-	lanes.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	vbox.add_child(lanes)
+	right.add_child(lanes)
 	var ruler_row := HBoxContainer.new()
 	ruler_row.add_theme_constant_override("separation", 8)
 	lanes.add_child(ruler_row)
@@ -184,6 +199,7 @@ func _build_layout() -> void:
 		var left := Label.new()
 		left.custom_minimum_size = Vector2(70, 0)
 		left.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		left.tooltip_text = "Time left in this lane"
 		row.add_child(left)
 		_left_labels.append(left)
 
@@ -192,11 +208,11 @@ func _build_layout() -> void:
 		var gap := Control.new()
 		gap.custom_minimum_size = Vector2(0, 6)
 		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vbox.add_child(gap)
+		right.add_child(gap)
 	_hand_row = HBoxContainer.new()
 	_hand_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_hand_row.add_theme_constant_override("separation", 10 if GameStyle.pixel() else 6)
-	vbox.add_child(_hand_row)
+	right.add_child(_hand_row)
 
 
 func _small_button(text: String, tip: String) -> Button:
@@ -218,19 +234,25 @@ func _refresh_all() -> void:
 	_refresh_hand()
 
 
+## The squad column beside the timeline: one row per character (name and
+## Trion, a bar under it; tap to command that one).
 func _refresh_unit_tabs() -> void:
 	for c in _unit_tabs.get_children():
 		c.queue_free()
 	for i in _units.size():
 		var st: Dictionary = _status[i] if i < _status.size() else {}
-		var b := Button.new()
 		var bailed := bool(st.get("bailed", false))
-		var hp_text := "OUT" if bailed else "%d HP" % int(st.get("hp", _units[i].base_trion_hp))
+		var hp := int(st.get("hp", _units[i].base_trion_hp))
+		var max_hp := maxi(1, int(st.get("max_hp", _units[i].base_trion_hp)))
+		var hp_text := "OUT" if bailed else "%d HP" % hp
 		var warn := not bailed and not _problem_of(i).is_empty()
+		var row := VBoxContainer.new()
+		row.add_theme_constant_override("separation", 2)
+		var b := Button.new()
 		b.text = "%s%s   %s" % ["! " if warn else "", _units[i].unit_name, hp_text]
 		if warn:
 			b.add_theme_color_override("font_color", GameStyle.warn_color())
-		b.custom_minimum_size = Vector2(170, 40)
+		b.custom_minimum_size = Vector2(UNIT_COLUMN_W, 36)
 		b.toggle_mode = true
 		b.button_pressed = (i == _current_unit)
 		b.disabled = bailed
@@ -241,7 +263,31 @@ func _refresh_unit_tabs() -> void:
 		else:
 			b.tooltip_text = "Command %s (or tap them on the board)" % _units[i].unit_name
 		b.pressed.connect(select_unit.bind(i))
-		_unit_tabs.add_child(b)
+		row.add_child(b)
+		var bar := ProgressBar.new()
+		bar.max_value = 1.0
+		bar.value = 0.0 if bailed else clampf(float(hp) / float(max_hp), 0.0, 1.0)
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(UNIT_COLUMN_W, 6)
+		bar.tooltip_text = "Trion %d / %d" % [hp, max_hp]
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.add_theme_stylebox_override("background", _bar_box(Color(0.1, 0.13, 0.2), Color(0.2, 0.26, 0.36)))
+		var fill_color := GameStyle.ready_color() if not bailed else GameStyle.dim_color()
+		bar.add_theme_stylebox_override("fill", _bar_box(fill_color, fill_color))
+		row.add_child(bar)
+		_unit_tabs.add_child(row)
+
+
+## A thin bar box for the squad column (square in the pixel look).
+static func _bar_box(fill: Color, edge: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fill
+	sb.border_color = edge
+	sb.set_border_width_all(1 if GameStyle.pixel() else 0)
+	sb.set_corner_radius_all(UiTheme.corner(3))
+	if GameStyle.pixel():
+		sb.anti_aliasing = false
+	return sb
 
 
 ## Rebuilds both lanes' blocks from the plan's timing.
@@ -270,12 +316,18 @@ func _refresh_lanes() -> void:
 				x0 = maxf(0.0, LANE_WIDTH - w)
 			block.position = Vector2(x0, 2)
 			block.size = Vector2(w - 2, LANE_HEIGHT - 4)
+			# Dragging slides the block later (a gap before it) until the lane
+			# is full; the actions after it follow.
+			var max_gap := maxf(0.0, TurnPlan.TURN_SECONDS - (start - a.delay) - (end - start))
+			block.setup_drag(lane_id, i, a.delay, max_gap, LANE_WIDTH, not _locked)
 			block.selected.connect(_on_block_selected.bind(lane_id, i))
 			block.remove_requested.connect(_on_block_remove.bind(lane_id, i))
+			block.dragged.connect(_on_block_dragged)
 			track.add_child(block)
 		var used := 0.0 if sched.is_empty() else float(sched.back()["end"])
 		var left: Label = _left_labels[lane_id]
-		left.text = "%.1f s left" % maxf(0.0, TurnPlan.TURN_SECONDS - used)
+		# Short: the pixel font is wide and the squad column takes room.
+		left.text = "%.1f s" % maxf(0.0, TurnPlan.TURN_SECONDS - used)
 		left.add_theme_color_override("font_color", GameStyle.error_color() if used > TurnPlan.TURN_SECONDS + TurnPlan.TIME_EPSILON else GameStyle.dim_color())
 	var sel := get_selected_action()
 	_hold_box.visible = sel != null and sel.uses_hold() and not _locked
@@ -560,6 +612,24 @@ func _on_block_selected(lane_id: int, index: int) -> void:
 	selection_changed.emit()
 
 
+## A block was dragged to a new spot: it starts `delay` seconds after the
+## action in front of it (which pushes the rest of the lane later too).
+func _on_block_dragged(lane_id: int, index: int, delay: float) -> void:
+	if _locked:
+		return
+	var l := _plan.lane(_current_unit, lane_id)
+	if index < 0 or index >= l.size():
+		return
+	var a: PlanAction = l[index]
+	if is_equal_approx(a.delay, delay):
+		return
+	a.delay = clampf(delay, 0.0, TurnPlan.TURN_SECONDS)
+	_sel_lane = lane_id
+	_sel_index = index
+	_refresh_lanes()
+	selection_changed.emit()
+
+
 func _on_block_remove(lane_id: int, index: int) -> void:
 	if _locked:
 		return
@@ -719,10 +789,28 @@ class Track extends Control:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.3, 0.4, 0.55, 0.6), false, 1.0)
 
 
-## One planned action on a lane.
+## One planned action on a lane. Tap it to select; drag it left/right to slide
+## it in time (the actions after it follow, like a ripple edit); right-click or
+## double-tap to remove it.
 class Block extends Button:
 	signal selected
 	signal remove_requested
+	## The block was dragged to a new gap before it: {lane, index, delay}.
+	signal dragged(lane: int, index: int, delay: float)
+
+	## Pointer travel (px) before a press becomes a drag instead of a tap.
+	const DRAG_SLOP := 5.0
+
+	var lane_id := -1
+	var index := -1
+	var gap := 0.0
+	var max_gap := 0.0
+	var per_second := 720.0 / TurnPlan.TURN_SECONDS
+	var drag_enabled := true
+	var _press := Vector2.INF
+	var _press_gap := 0.0
+	var _dragging := false
+	var _base_x := 0.0
 
 	func _init(a: PlanAction, seconds: float, is_selected: bool, needs_aim: bool, bad: bool) -> void:
 		focus_mode = Control.FOCUS_NONE
@@ -732,7 +820,7 @@ class Block extends Button:
 		if a.card.card_name == "Grasshopper":
 			label = "Jump"
 		text = "%s · aim" % label if needs_aim else "%s %.1fs" % [label, seconds]
-		tooltip_text = a.card.describe() + "\nRight-click or double-tap to remove."
+		tooltip_text = a.card.describe() + "\nDrag to slide it in time. Right-click or double-tap to remove."
 		var accent := GameStyle.card_color(a.card)
 		var pixel := GameStyle.pixel()
 		var sb := StyleBoxFlat.new()
@@ -752,11 +840,47 @@ class Block extends Button:
 		add_theme_color_override("font_hover_color", Color.WHITE)
 		add_theme_color_override("font_pressed_color", Color.WHITE)
 
+	## Tells the block where it sits so it can be dragged (call after positioning).
+	func setup_drag(p_lane: int, p_index: int, p_gap: float, p_max_gap: float, lane_px: float,
+			enabled: bool) -> void:
+		lane_id = p_lane
+		index = p_index
+		gap = p_gap
+		max_gap = maxf(0.0, p_max_gap)
+		per_second = maxf(1.0, lane_px) / maxf(TurnPlan.TURN_SECONDS, 0.001)
+		drag_enabled = enabled
+		_base_x = position.x
+
 	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed:
-			if event.button_index == MOUSE_BUTTON_RIGHT or (event.button_index == MOUSE_BUTTON_LEFT and event.double_click):
+		if event is InputEventMouseButton:
+			if event.button_index == MOUSE_BUTTON_RIGHT or (event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.double_click):
 				remove_requested.emit()
 				accept_event()
-			elif event.button_index == MOUSE_BUTTON_LEFT:
-				selected.emit()
+				return
+			if event.button_index != MOUSE_BUTTON_LEFT:
+				return
+			if event.pressed:
+				# Viewport-space pointer (works for real input and for tests
+				# that push synthetic events, and stays stable while the block
+				# itself moves under the pointer).
+				_press = event.global_position
+				_press_gap = gap
+				_dragging = false
+				accept_event()
+			elif _press != Vector2.INF:
+				# Released: a drag commits the new gap, a tap selects the block.
+				_press = Vector2.INF
+				if _dragging:
+					_dragging = false
+					dragged.emit(lane_id, index, gap)
+				else:
+					selected.emit()
+				accept_event()
+		elif event is InputEventMouseMotion and _press != Vector2.INF and drag_enabled:
+			var dx: float = (event as InputEventMouseMotion).global_position.x - _press.x
+			if not _dragging and absf(dx) >= DRAG_SLOP:
+				_dragging = true
+			if _dragging:
+				gap = clampf(snappedf(_press_gap + dx / per_second, SNAP_SECONDS), 0.0, max_gap)
+				position.x = _base_x + (gap - _press_gap) * per_second
 				accept_event()

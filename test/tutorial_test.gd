@@ -44,6 +44,7 @@ func _test_arena_and_turn_math() -> void:
 	trainee.unit_name = "Trainee"
 	trainee.main_trigger_slots = [c["Kogetsu"], c["Asteroid"], c["Shield"], null]
 	trainee.sub_trigger_slots = [c["Shield"], c["Grasshopper"], null, null]
+	trainee.talent_stamina = 3   # same as MatchController's Trainee: Shield + Asteroid fit 3 s
 	Talents.apply(trainee)
 	trainee.ensure_slot_arrays()
 

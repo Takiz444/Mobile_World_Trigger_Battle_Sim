@@ -17,6 +17,10 @@ var level: int = 0
 var has_point: bool = false
 var target_unit: int = -1
 var hold: float = 0.0
+## Seconds of pause before this action starts (0 = straight after the action
+## in front of it). The planning timeline's blocks can be dragged along their
+## lane to set it, like sliding a clip.
+var delay: float = 0.0
 
 
 func _init(p_card: TriggerCard = null) -> void:
@@ -69,4 +73,5 @@ func duplicate_action() -> PlanAction:
 	a.has_point = has_point
 	a.target_unit = target_unit
 	a.hold = hold
+	a.delay = delay
 	return a
