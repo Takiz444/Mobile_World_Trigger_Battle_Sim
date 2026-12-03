@@ -164,11 +164,44 @@ func _run() -> void:
 	if lo._agent.held()[1] == TriggerLibrary.get_card("Kogetsu"):
 		ok = false
 		print("a main-only trigger must not be tried on in a sub slot")
+	# Headshots: every badge of a character shows its face, the same face on
+	# every screen (cached by look), and it changes with the loadout.
+	var face := PixelAgent.headshot(h.units[0], 0)
+	if face == null or face.get_width() != PixelAgent.HEADSHOT or PixelAgent.headshot(h.units[0], 0) != face:
+		ok = false
+		print("headshot should be a cached %d px texture" % PixelAgent.HEADSHOT)
+	var badge := UiKit.unit_badge(h.units[0], 44, 0)
+	if badge.face != face:
+		ok = false
+		print("a unit badge should show the character's headshot")
+	badge.free()
+	# Queue: the battlefield preview and the opponent's types (colors only).
+	h._queue.open("live", h.units)
+	await process_frame
+	var enemy: Array = []
+	for i in 3:
+		var e := UnitData.new()
+		e.ensure_slot_arrays()
+		e.set_slot(TriggerLibrary.get_card("Kogetsu"), false, 0)
+		enemy.append(e)
+	h._queue.show_battlefield(TokyoMap.random_section(3), enemy)
+	await process_frame
+	if not h._queue._battlefield_known or h._queue._enemy_box.get_child_count() != 3:
+		ok = false
+		print("matched queue should show the battlefield and three enemy types")
+	else:
+		var b := (h._queue._enemy_box.get_child(0) as Node).get_child(0) as UiKit.UnitBadge
+		if not b.color.is_equal_approx(UiTheme.CAT_ATTACKER) or b.face != null:
+			ok = false
+			print("an Attacker enemy should show an Attacker-colored ring and no face")
+	h._queue.close()
 	h.go("home")
 	await process_frame
 	h.status("hello", false)
 	for _i in 10:
 		await process_frame
 	h.queue_free()
+	await process_frame
 	print("UI TEST ", "PASS" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
+

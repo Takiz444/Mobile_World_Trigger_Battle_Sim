@@ -5,7 +5,13 @@ extends Node
 ## Run:
 ##   godot --path . res://test/screenshot.tscn -- <out.png> [ortho_size] [pitch_deg] [turns] [center|unit]
 ##   godot --path . res://test/screenshot.tscn -- <out.png> hangar|welcome|hangar:<page>|intro:<sec> [WxH]
+##   godot --path . res://test/screenshot.tscn -- <out.png> fp|walk
+## hangar:<page> also takes queue (searching, a possible battlefield),
+## matched (the real battlefield and the opponent's types) and found (the
+## splash, enemy types shown). fp: the first character tapped on the board,
+## seen from its eyes; walk: mid-replay, overview zoomed on a walking figure.
 ## `turns` plays that many empty local turns first (the enemy AI advances).
+## The last argument can also be `border`: a stretch of the zone border.
 
 const FRAMES := 45
 
@@ -48,13 +54,21 @@ func _ready() -> void:
 		await get_tree().process_frame
 		var page := args[1].trim_prefix("hangar:")
 		match page:
-			"queue":
+			"queue", "matched":
 				hangar._queue.open("live", hangar.units)
 				hangar._queue.update_ticket({ "status": "searching", "wait_sec": 24.0, "searching": 3, "estimated_wait": 41.0 })
+				if page == "matched":
+					for _i in 30:
+						await get_tree().process_frame
+					hangar._queue.show_battlefield(TokyoMap.random_section(7), _sample_enemy())
+					hangar._queue.update_ticket({ "status": "matched", "wait_sec": 31.0, "searching": 2 })
+					for _i in 30:
+						await get_tree().process_frame
 			"found":
 				var splash := MatchFoundOverlay.new()
 				hangar.add_child(splash)
-				splash.play({ "mode": "RANKED · LIVE", "opponent": "Opponent", "note": "40 s turns · fog of war" }, hangar.units)
+				splash.play({ "mode": "RANKED · LIVE", "opponent": "Opponent", "note": "40 s turns · fog of war",
+					"enemy": _sample_enemy(), "map": TokyoMap.random_section(11) }, hangar.units)
 				for _i in 40:
 					await get_tree().process_frame
 			_:
@@ -76,6 +90,9 @@ func _ready() -> void:
 		controller._build_enemy_plan()
 		await controller._on_plan_submitted()
 	var cam := get_viewport().get_camera_3d() as BoardCamera
+	if args.size() > 1 and args[1] in ["fp", "walk"]:
+		await _first_person_or_walk(controller, cam, args[1], out)
+		return
 	# Let the controller's focus glide finish, or it overrides the zoom.
 	for _i in 40:
 		await get_tree().process_frame
@@ -88,6 +105,15 @@ func _ready() -> void:
 			var u: UnitState = ctl._player_states[0]
 			cam.screen_offset_px = Vector2.ZERO
 			cam.recenter(Vector3(u.pos.x + 1.0, 0, u.pos.y - 0.5))
+			(main.get_node("UILayer") as CanvasLayer).visible = false
+		elif args.size() > 4 and args[4] == "border":
+			# A stretch of the zone border (its first corner), HUD hidden.
+			var ctl := main.get_node("MatchController") as MatchController
+			var zone: PackedVector2Array = ctl._ms.layout.zone if ctl._ms.layout != null else PackedVector2Array()
+			cam.screen_offset_px = Vector2.ZERO
+			if zone.size() > 1:
+				var at := zone[0].lerp(zone[1], 0.3)
+				cam.recenter(Vector3(at.x, 0, at.y))
 			(main.get_node("UILayer") as CanvasLayer).visible = false
 		elif args.size() > 4 and args[4] == "center":
 			var board := main.get_node("CityBoard") as CityBoard
@@ -105,4 +131,55 @@ func _save_after_frames(out: String) -> void:
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(out)
 	print("saved ", out)
+	get_tree().quit()
+
+
+## An all-Attacker enemy squad (three Attacker-colored rings expected).
+func _sample_enemy() -> Array:
+	var out: Array = []
+	for i in 3:
+		var u := UnitData.new()
+		u.unit_name = "Enemy %d" % (i + 1)
+		u.ensure_slot_arrays()
+		u.set_slot(TriggerLibrary.get_card("Kogetsu" if i != 1 else "Scorpion"), false, 0)
+		u.set_slot(TriggerLibrary.get_card("Shield"), true, 0)
+		out.append(u)
+	return out
+
+
+func _first_person_or_walk(controller: MatchController, cam: BoardCamera, mode: String, out: String) -> void:
+	for _i in 40:
+		await get_tree().process_frame
+	if mode == "fp":
+		controller._enter_first_person(0)
+		for _i in 50:
+			await get_tree().process_frame
+		await _save_after_frames(out)
+		return
+	# walk: a Move for every character, then the replay; shoot mid-stride.
+	var plan := controller._timeline.get_plan()
+	for i in controller._player_states.size():
+		var u: UnitState = controller._player_states[i]
+		var a := PlanAction.new(TriggerLibrary.get_card("Move"))
+		a.set_point(u.pos + Vector2.from_angle(u.facing) * 4.0, 0)
+		plan.lane(i, TurnPlan.MOVE_LANE).append(a)
+	var u0: UnitState = controller._player_states[0]
+	var view := controller._units_view
+	(controller._ui_layer as CanvasLayer).visible = false
+	cam.screen_offset_px = Vector2.ZERO
+	controller._build_enemy_plan()
+	controller._on_plan_submitted()
+	# Three frames a few steps apart (out_1.png ..), camera pinned on unit 1.
+	for shot in 3:
+		for _i in 9:
+			var at: Dictionary = view.eye_of(u0)
+			if not at.is_empty():
+				cam.size = 4.0
+				cam.target = Vector3((at["pos"] as Vector3).x, 0.0, (at["pos"] as Vector3).z)
+				cam._update_transform()
+			await get_tree().process_frame
+		var img := get_viewport().get_texture().get_image()
+		var path := out.get_basename() + "_%d.png" % (shot + 1)
+		img.save_png(path)
+		print("saved ", path)
 	get_tree().quit()

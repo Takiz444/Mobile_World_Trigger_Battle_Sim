@@ -58,6 +58,14 @@ func connect_to(url: String) -> int:
 		last_error = "This version of the game is out of date. Please update."
 		_set_status(Status.OUTDATED)
 		return status
+	# The other way round: a server older than the rules this build plays by
+	# would reject its squads or resolve turns differently (Trion, zones).
+	var server_protocol := int(server_info.get("protocol", 1))
+	if server_protocol < NetProtocol.MIN_SUPPORTED and client_protocol >= NetProtocol.MIN_SUPPORTED:
+		last_error = "The game server is older than this build (server v%d, game v%d) and needs updating before online play." % [
+			server_protocol, client_protocol]
+		_set_status(Status.OUTDATED)
+		return status
 	live_url = str(server_info.get("live_url", ""))
 	_set_status(Status.ONLINE)
 	return status

@@ -146,8 +146,12 @@ func level_ok(p: Vector2, level: int) -> bool:
 	# Inside buildings tall enough, and a little way from their outer walls.
 	# (Adjacent segments of one block share walls: a point on that seam is
 	# still inside, so the test looks at the union, not each box.)
+	# The zone test is a raster (BlockedMask): checking it at the same probes
+	# keeps a roof spot a hair outside the zone's border from passing.
 	for q in [p, p + Vector2(WALL_MARGIN, 0), p - Vector2(WALL_MARGIN, 0), p + Vector2(0, WALL_MARGIN), p - Vector2(0, WALL_MARGIN)]:
 		if not _in_floors(q, level):
+			return false
+		if blocked != null and not blocked.in_zone(q):
 			return false
 	return true
 

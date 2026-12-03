@@ -3,7 +3,9 @@ extends Control
 ## The beat between the menu and the battle: "MATCH FOUND" slams in, your
 ## squad slides in from the left and the (hidden) enemy squad from the
 ## right around a VS, and a deploy bar fills. Emits `finished` (~1.9 s).
-## Enemy loadouts stay hidden: that's what the fog of war is for.
+## Enemy loadouts stay hidden (that's what the fog of war is for), but each
+## enemy's type shows as its color: three Attackers read as three
+## Attacker-red rings.
 
 signal finished
 
@@ -17,7 +19,9 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 
-## `info`: {mode, opponent, note, rank?}.
+## `info`: {mode, opponent, note, rank?, enemy?: Array of UnitData (their
+## types are shown, not their loadouts), map?: the battlefield (TokyoMap
+## section; shown as an orbiting 3D preview)}.
 func play(info: Dictionary, units: Array[UnitData]) -> void:
 	add_child(BaseFx.backdrop())
 	var flash := ColorRect.new()
@@ -47,10 +51,29 @@ func play(info: Dictionary, units: Array[UnitData]) -> void:
 	var vs := UiTheme.display_label("VS", 54, UiTheme.TEXT_DIM, 4)
 	vs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	sides.add_child(vs)
-	var theirs := _side(str(info.get("opponent", "Opponent")).to_upper(), units, true)
+	var enemy: Array = info.get("enemy", [])
+	var theirs := _side(str(info.get("opponent", "Opponent")).to_upper(), units, true, enemy)
 	sides.add_child(theirs)
 
-	var note := UiTheme.label("%s  ·  Deploying to Tokyo…" % str(info.get("note", "")), 15, UiTheme.TEXT_DIM)
+	# The battlefield, built before the choreography starts (a build stalls a
+	# few hundred ms: better before the slam than in the middle of it).
+	var map: Dictionary = info.get("map", {}) if info.get("map") is Dictionary else {}
+	var where := ""
+	if not map.is_empty() and not TokyoMap.is_sheet(map):
+		var frame := UiKit.card(UiTheme.BG_DEEP, Color(UiTheme.ACCENT, 0.45), 12, 0)
+		frame.custom_minimum_size = Vector2(600, 250)
+		frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		frame.clip_contents = true
+		col.add_child(frame)
+		var preview := MapPreview.new()
+		frame.add_child(preview)
+		where = TokyoMap.place_name(map)
+		modulate.a = 0.0
+		await preview.show_section(map)
+		if not is_inside_tree():
+			return
+	var note := UiTheme.label("%s  ·  Deploying to %s…" % [str(info.get("note", "")),
+		where if where != "" else "Tokyo"], 15, UiTheme.TEXT_DIM)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(note)
 	var bar_box := CenterContainer.new()
@@ -99,27 +122,35 @@ func play(info: Dictionary, units: Array[UnitData]) -> void:
 	finished.emit()
 
 
-## One team card: three badges with names. Hidden enemies show "?" with
-## dashed rings.
-func _side(heading: String, units: Array[UnitData], hidden: bool) -> Control:
+## One team card: three badges with names. Hidden enemies show "?" in dashed
+## rings of their type's color (`enemy`, when known; red-grey otherwise).
+func _side(heading: String, units: Array[UnitData], hidden: bool, enemy: Array = []) -> Control:
 	var card := UiKit.card(UiTheme.SURFACE, Color(UiTheme.DANGER, 0.5) if hidden else Color(UiTheme.ACCENT, 0.5), 18, 18)
 	card.custom_minimum_size = Vector2(300, 0)
 	var b := UiKit.vbox(10)
 	card.add_child(b)
 	b.add_child(UiTheme.caption(heading, UiTheme.DANGER if hidden else UiTheme.ACCENT))
-	for i in units.size():
+	var count := enemy.size() if hidden and not enemy.is_empty() else units.size()
+	for i in count:
 		var row := UiKit.hbox(12)
 		b.add_child(row)
 		if hidden:
-			row.add_child(UiKit.UnitBadge.new("?", UiTheme.DANGER, 40, true))
+			var badge := UiKit.UnitBadge.new("?", UiTheme.DANGER, 40, true)
+			row.add_child(badge)
 			var t := UiKit.vbox(-2)
 			row.add_child(t)
 			t.add_child(UiKit.bold("Enemy %d" % (i + 1), 16))
-			t.add_child(UiTheme.label("Loadout hidden until spotted", 12, UiTheme.TEXT_FAINT))
+			var e := enemy[i] as UnitData if i < enemy.size() else null
+			if e == null:
+				t.add_child(UiTheme.label("Loadout hidden until spotted", 12, UiTheme.TEXT_FAINT))
+				continue
+			badge.set_colors(UiTheme.unit_colors(e))
+			badge.tooltip_text = "%s type · loadout hidden until spotted" % UiTheme.unit_type_name(e)
+			t.add_child(UiTheme.label("%s type · loadout hidden" % UiTheme.unit_type_name(e), 12, UiTheme.unit_color(e)))
 		else:
 			var u := units[i]
 			var col := UiTheme.unit_color(u)
-			row.add_child(UiKit.unit_badge(u, 40))
+			row.add_child(UiKit.unit_badge(u, 40, i))
 			var t := UiKit.vbox(-2)
 			row.add_child(t)
 			t.add_child(UiKit.bold(u.unit_name, 16))

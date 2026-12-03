@@ -1235,7 +1235,8 @@ def build(d, osm, out_dir):
     zone_list, cut_paths = zonelib.build_zones(W, H, sep, walkable, [tuple(n) for n in noplay], ZONE_MARGIN, ZONE_AREA, chunks,
                                     water=wmask, built=built.a, spacing=7.0, seed=d["id"], max_zones=72, log=lambda m: print(f"  {d['id']} {m}"), green=green_mask,
                                     footprint=bfoot.a, min_built=ZONE_MIN_BUILT,
-                                    aspect=ZONE_ASPECT, aspect_max=ZONE_ASPECT_MAX)
+                                    aspect=ZONE_ASPECT, aspect_max=ZONE_ASPECT_MAX,
+                                    border_check=zonelib.BorderCheck(road_recs, buildings + solids))
     path_lines += cut_paths
 
     # --- Checks against the official maps -----------------------------------------

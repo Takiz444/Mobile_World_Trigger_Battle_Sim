@@ -150,10 +150,12 @@ static func hero_button(title: String, sub: String, color: Color = UiTheme.ACCEN
 	return HeroButton.new(title, sub, color)
 
 
-## A badge showing unit `u` (initials in its color, split on a tie).
-static func unit_badge(u: UnitData, px: float = 44.0) -> UnitBadge:
+## A badge showing unit `u`: its character headshot (PixelAgent) in a ring of
+## its color (split on a tie). `variant`: its squad position (hair), or -1 to
+## look it up.
+static func unit_badge(u: UnitData, px: float = 44.0, variant: int = -1) -> UnitBadge:
 	var b := UnitBadge.new("", UiTheme.CAT_NONE, px)
-	b.set_unit(u)
+	b.set_unit(u, variant)
 	return b
 
 
@@ -242,13 +244,15 @@ static func shake(c: Control) -> void:
 
 # --- Widgets ------------------------------------------------------------------
 
-## A unit's round badge: initials in a ring of the unit's color. Dashed for
-## an enemy whose loadout is hidden.
+## A unit's round badge: the character's headshot (or initials / "?") in a
+## ring of the unit's color. Dashed for an enemy whose loadout is hidden.
 class UnitBadge extends Control:
 	var color := UiTheme.CAT_NONE
 	## Several colors on a category tie: the ring is split between them.
 	var colors: Array[Color] = []
 	var text := ""
+	## The character's face (PixelAgent.headshot); drawn instead of `text`.
+	var face: Texture2D
 	var dashed := false
 	var glow := 0.0:
 		set(v):
@@ -267,12 +271,26 @@ class UnitBadge extends Control:
 		text = t
 		color = c
 		colors = []
+		face = null
 		queue_redraw()
 
-	## Shows unit `u`: its initials, in its color(s).
-	func set_unit(u: UnitData) -> void:
+	## Shows unit `u`: its headshot in its color(s). `variant`: its squad
+	## position (hair), or -1 to look it up.
+	func set_unit(u: UnitData, variant: int = -1) -> void:
 		text = UiTheme.initials(u.unit_name)
 		colors = UiTheme.unit_colors(u)
+		color = UiTheme.mix_colors(colors)
+		face = PixelAgent.headshot(u, variant)
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tooltip_text = "%s · %s" % [u.unit_name, UiTheme.unit_type_name(u)]
+		queue_redraw()
+
+	## An enemy known only by its type: "?" in a dashed ring of its
+	## category color(s) (split on a tie).
+	func set_colors(cols: Array[Color], t: String = "?") -> void:
+		text = t
+		face = null
+		colors = cols.duplicate()
 		color = UiTheme.mix_colors(colors)
 		queue_redraw()
 
@@ -283,11 +301,19 @@ class UnitBadge extends Control:
 			for i in 4:
 				draw_circle(c, r + 2.0 + i * 3.0, Color(color.r, color.g, color.b, 0.07 * glow))
 		draw_circle(c, r - 1.0, Color(color.r * 0.22, color.g * 0.22, color.b * 0.22 + 0.04, 1.0))
+		if face != null:
+			# Whole-pixel scale when big enough to matter (2x and up), else
+			# fill the ring.
+			var inner := (r - 2.5) * 2.0
+			var k := floorf(inner / face.get_width())
+			var side := k * face.get_width() if k >= 2.0 else inner
+			draw_texture_rect(face, Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side)), false)
 		if dashed:
 			var n := 16
 			for i in n:
 				var a0 := TAU * i / n
-				draw_arc(c, r - 1.5, a0, a0 + TAU / n * 0.55, 6, color, 2.0, true)
+				var col := colors[i * colors.size() / n] if colors.size() > 1 else color
+				draw_arc(c, r - 1.5, a0, a0 + TAU / n * 0.55, 6, col, 2.0, true)
 		elif colors.size() > 1:
 			# Split ring: each tied category gets an equal arc (top-left first).
 			var seg := TAU / colors.size()
@@ -296,6 +322,8 @@ class UnitBadge extends Control:
 				draw_arc(c, r - 1.5, a0, a0 + seg, 32, colors[i], 2.6, true)
 		else:
 			draw_arc(c, r - 1.5, 0.0, TAU, 48, color, 2.2, true)
+		if face != null:
+			return
 		var f := UiTheme.display_font()
 		var fs := int(r * 0.78)
 		var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x

@@ -377,7 +377,11 @@ func start_practice() -> void:
 		return
 	MatchSession.mode = MatchSession.Mode.LOCAL
 	MatchSession.live = false
-	_launch({ "mode": "PRACTICE · VS AI", "opponent": "Training AI", "note": "Offline · no clock" })
+	# The battlefield is picked now so the splash can show it; the Training
+	# AI fields the sample squad (MatchController).
+	MatchSession.local_seed = randi() & 0x7FFFFFFF
+	_launch({ "mode": "PRACTICE · VS AI", "opponent": "Training AI", "note": "Offline · no clock",
+		"enemy": TriggerLibrary.sample_units(), "map": TokyoMap.random_section(MatchSession.local_seed) })
 
 
 ## The guided 3-turn tutorial match on the compact courtyard (no account).
@@ -475,8 +479,10 @@ func join_room(code: String) -> void:
 	# The host decides whether a friendly battle runs on the live clock.
 	MatchSession.live = str(res["body"].get("mode", "async")) == "live"
 	MatchSession.live_url = _conn.live_url
+	var scout := await _scout_match()
 	_launch({ "mode": "FRIENDLY · ROOM %s" % id, "opponent": "Your friend",
-		"note": "Live turns" if MatchSession.live else "Turns can wait" })
+		"note": "Live turns" if MatchSession.live else "Turns can wait", "enemy": scout.get("enemy", []),
+		"map": scout.get("map", {}) })
 
 
 ## Ranked matchmaking in `mode` ("live" or "async"): connects, ensures an
@@ -505,13 +511,34 @@ func find_ranked(mode: String, guest_name: String) -> void:
 	MatchSession.match_id = str(ticket["match_id"])
 	MatchSession.team = int(ticket["team"])
 	MatchSession.token = str(ticket["token"])
+	var scout := await _scout_match()
+	if not is_inside_tree():
+		return
+	_queue.show_battlefield(scout.get("map", {}), scout.get("enemy", []))
 	await _queue.show_found()
 	if not is_inside_tree():
 		return
 	var acc := account()
 	_launch({ "mode": "RANKED · %s" % ("LIVE" if MatchSession.live else "SLOW MATCH"),
 		"opponent": "Opponent", "note": "%s · fog of war" % ("%d s turns" % Ladder.LIVE_TURN_SEC if MatchSession.live else "Turns over hours"),
-		"rank": str(acc.get("arena", "")) })
+		"rank": str(acc.get("arena", "")), "enemy": scout.get("enemy", []), "map": scout.get("map", {}) })
+
+
+## What a matched player may know before the battle: the battlefield and the
+## opponent's characters (the match sends both squads to both players; the
+## splash shows only their types as colors). {map, enemy: Array[UnitData]},
+## or {} when the server can't be asked.
+func _scout_match() -> Dictionary:
+	var res := await _conn.backend.get_match(MatchSession.match_id, MatchSession.token)
+	if not res.get("success", false) or not (res.get("body") is Dictionary):
+		return {}
+	var body: Dictionary = res["body"]
+	var out := { "map": TokyoMap.section_from(body.get("map")) }
+	var teams: Variant = body.get("teams")
+	var other := 1 - MatchSession.team
+	if teams is Array and (teams as Array).size() > other and teams[other] is Array:
+		out["enemy"] = PlanCodec.decode_squad(teams[other])
+	return out
 
 
 func is_searching() -> bool:

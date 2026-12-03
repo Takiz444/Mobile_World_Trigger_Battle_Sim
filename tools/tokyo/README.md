@@ -45,7 +45,7 @@ file), so in practice bump for every data release.
 | `highway=*` | roads (width from `width` / `lanes` / class) with curbs, lane lines; `highway=crossing` nodes become zebra crossings |
 | `natural=tree`, `highway=traffic_signals`, shrines | trees, signal poles, torii |
 | (procedural) | lamps, utility poles + wires on narrow streets, vending machines, neon signs on shop facades |
-| streets, footways, rivers, railways | battle zones (`zones.py`): whole city blocks in near-rectangular areas the size and proportions of the original hex sheet (~2,730 unit², at most 1.6:1) with straightened outlines, 32 units clear of the data edge; small streets in at full width, avenues / railways a hard edge unless both sides are in |
+| streets, footways, rivers, railways | battle zones (`zones.py`): whole city blocks in near-rectangular areas the size and proportions of the original hex sheet (~2,730 unit², at most 1.6:1) with straightened outlines, 32 units clear of the data edge; a street or avenue is in (at full width) only with the zone on both sides of it, else the border runs on its curb; streets leaving a zone are cut straight across; open blocks are never split through a building; every outline is checked with the testbench's border rules (`zones.BorderCheck`: out of buildings, never down a carriageway, square road crossings) and clean zones are kept first |
 | footways, paths | drawn as gravel / paving paths (and zone borders through big parks follow them) |
 
 Scale: 1 game unit = 2.5 m (`METERS_PER_UNIT`). X runs east, Z south, origin

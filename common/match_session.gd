@@ -25,3 +25,7 @@ static var test_stage: bool = false
 ## Interactive 3-turn onboarding match on the compact tutorial courtyard
 ## (MapData.tutorial_arena). Cleared by the Hangar.
 static var tutorial: bool = false
+## Seed for the next local (vs AI) match, picked by the Hangar so its
+## match-found splash can preview the battlefield; -1 for a fresh random one.
+## MatchController uses it once and clears it (a Rematch is a new map).
+static var local_seed: int = -1

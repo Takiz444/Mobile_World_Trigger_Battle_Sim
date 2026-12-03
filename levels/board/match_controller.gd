@@ -14,6 +14,12 @@ extends Node
 ##
 ## `_ms` is always our team's view: our characters exactly, enemies where we
 ## see them, radar ghosts for the rest (unseen enemies are parked OFFBOARD).
+##
+## Tapping one of your characters on the board commands it and takes the
+## camera into its eyes (BoardCamera first person): plan from there (taps
+## still aim and place moves), watch the replay through its eyes, and leave
+## with Map view or Esc. Picking a character from the squad strip keeps the
+## current view (in first person it switches whose eyes you look through).
 
 const POLL_INTERVAL := 1.0
 const MATCH_SEED := 12345
@@ -83,6 +89,7 @@ var _btn_row: HBoxContainer
 var _rematch_btn: Button
 var _hangar_btn: Button
 var _prediction_label: Label
+var _wait_map: MapPreview
 
 # Focus on the character being commanded.
 ## Camera zoom (ortho size) when a character is selected.
@@ -92,6 +99,10 @@ var _markers: SquadMarkers
 var _place: PlaceBanner
 var _tutorial_mode := false
 var _tutorial: TutorialDirector
+## First person: the HUD's way back to the overview, and its hint.
+var _fp_bar: Control
+var _fp_label: Label
+var _cutaway_radius := TokyoCity.CUTAWAY_RADIUS
 
 
 func setup(board: CityBoard, timeline: TimelineUI, event_log: EventLogUI, ui_layer: CanvasLayer, camera: BoardCamera = null) -> void:
@@ -133,6 +144,9 @@ func setup(board: CityBoard, timeline: TimelineUI, event_log: EventLogUI, ui_lay
 	ui_layer.move_child(_place, 2)       # over the board, under the HUD panels
 	_build_overlay(ui_layer)
 	_build_surrender_button(ui_layer)
+	_build_first_person_bar(ui_layer)
+	if _camera != null:
+		_camera.view_changed.connect(_on_view_changed)
 
 	_board.point_selected.connect(_on_point_selected)
 	_board.point_hovered.connect(_on_point_hovered)
@@ -162,6 +176,9 @@ func _start_match() -> void:
 	# A new seed every match: the play area, start positions, and hit rolls
 	# all differ each time.
 	var seed := randi() & 0x7FFFFFFF
+	if MatchSession.local_seed >= 0:
+		seed = MatchSession.local_seed
+		MatchSession.local_seed = -1
 	var section := TokyoMap.random_section(seed)
 	if MatchSession.test_stage:
 		# Development test stage: a random half of the original map sheet
@@ -203,7 +220,7 @@ func _start_tutorial() -> void:
 	trainee.main_trigger_slots = [c["Kogetsu"], c["Asteroid"], c["Shield"], null]
 	trainee.sub_trigger_slots = [c["Shield"], c["Grasshopper"], null, null]
 	# 3 Stamina: tempo 1.3, so Shield (1.5 s) and then Asteroid (1.38 s) both fit
-	# in the 3-second Actions lane, and the bot's 1.38 s shot lands under the
+	# in the 5-second Actions lane, and the bot's 1.38 s shot lands under the
 	# shield.
 	trainee.talent_stamina = 3
 	Talents.apply(trainee)
@@ -383,12 +400,17 @@ func _setup_online() -> void:
 	# Host waits for an opponent to join.
 	if not bool(body.get("ready", false)):
 		_show_waiting("Waiting for opponent to join…\nMatch ID: %s" % _match_id)
+		var waiting_on := TokyoMap.section_from(body.get("map"))
+		if not waiting_on.is_empty() and not TokyoMap.is_sheet(waiting_on):
+			_wait_map.visible = true
+			_wait_map.show_section(waiting_on)
 		while true:
 			await get_tree().create_timer(POLL_INTERVAL).timeout
 			var poll := await _backend.get_match(_match_id, _token)
 			if poll.get("success", false) and bool(poll["body"].get("ready", false)):
 				body = poll["body"]
 				break
+		_wait_map.visible = false
 
 	var teams: Array = body.get("teams", [])
 	var squad0 := PlanCodec.decode_squad(teams[0]) if teams.size() > 0 and teams[0] != null else []
@@ -468,13 +490,15 @@ func _on_point_selected(p: Vector2, level: int, building: int) -> void:
 		if a != null and a.is_attack():
 			_timeline.flash(_auto_hint(a))
 		return
-	# Tapping one of your characters commands it (unless placing a point).
+	# Tapping one of your characters commands it (unless placing a point)
+	# and looks through its eyes.
 	var own := own_clicked if own_clicked != -1 else _own_near(p)
 	if own != -1 and (a == null or not (a.needs_target() and _wants_point(a))):
 		if own != _timeline.get_current_unit():
 			_timeline.select_unit(own)
 		else:
 			_focus_unit(own)
+		_enter_first_person(own)
 		return
 	if a == null or not _wants_point(a):
 		if a != null and a.is_attack():
@@ -489,6 +513,17 @@ func _place_point(a: PlanAction, p: Vector2, level: int, building: int) -> void:
 	var us := _player_states[unit]
 	var geo := _ms.geometry()
 	var target_level := 0
+	if a.card.jump:
+		var landing := _jump_landing(a, p, level, building)
+		if not str(landing.get("why", "")).is_empty():
+			_timeline.flash(landing["why"])
+			return
+		p = landing["pos"]
+		level = landing["level"]
+	elif _board.last_tap_wall and TurnPlan.is_move_card(a.card):
+		# A wall tapped (from the street, or in first person): walk in to the
+		# ground floor.
+		level = 1
 	if TurnPlan.is_move_card(a.card):
 		target_level = level
 		# Tapping the same building again goes down to its ground floor (Move
@@ -519,6 +554,65 @@ func _place_point(a: PlanAction, p: Vector2, level: int, building: int) -> void:
 			_timeline.flash("Too far for this turn (needs %.1f s of %.0f)." % [need, TurnPlan.TURN_SECONDS])
 			return
 	_timeline.plan_edited()
+
+
+## Where a Grasshopper jump aimed at (p, level, building) lands: {pos, level}
+## or {why} (refused, in words). Players can't always see a roof (from the
+## street, in first person) and the middle of one is rarely within reach, so
+## tapping any part of a building (roof, wall, or the street plane inside its
+## footprint) means "onto that roof": the landing is the spot on that roof
+## nearest the tap that the jump can reach. A street tap beyond reach is
+## shortened to the farthest legal spot toward it.
+func _jump_landing(a: PlanAction, p: Vector2, level: int, building: int) -> Dictionary:
+	var unit := _timeline.get_current_unit()
+	var geo := _ms.geometry()
+	var start := _player_states[unit].pos
+	var start_level := _player_states[unit].level
+	for e in _timeline.get_plan().move_schedule(_ms, _player_states[unit], unit):
+		if e["action"] == a:
+			start = e["from_pos"]
+			start_level = int(e["from_level"])
+			break
+	var reach := CityGeometry.JUMP_RANGE - 0.02
+	var ri := geo.rect_at(p)
+	if ri != -1 and (building >= 0 or level > 0 or _board.last_tap_wall or geo.floors_at(p) > 0):
+		var box: Dictionary = geo.rects[ri]
+		var roof := int(box["floors"])
+		var inset := 2.0 * CityGeometry.WALL_MARGIN + 0.05
+		var at_tap := CityBox.clamp_inside(box, p, inset)
+		var nearest := CityBox.clamp_inside(box, start, inset)
+		if start.distance_to(nearest) > reach:
+			return { "why": "That roof is %.1f m away: jumps reach %.1f m. Get closer first." % [
+				start.distance_to(nearest), CityGeometry.JUMP_RANGE] }
+		# The farthest point toward the tap still in reach (the roof is convex).
+		var lo := 0.0
+		var hi := 1.0
+		if start.distance_to(at_tap) > reach:
+			for _i in 20:
+				var mid := (lo + hi) * 0.5
+				if start.distance_to(nearest.lerp(at_tap, mid)) <= reach:
+					lo = mid
+				else:
+					hi = mid
+		else:
+			lo = 1.0
+		for q in [nearest.lerp(at_tap, lo), nearest]:
+			if geo.level_ok(q, roof) and geo.jump_route(start, start_level, q, roof)["ok"]:
+				return { "pos": q, "level": roof }
+		return { "why": "Can't land on that roof from here." }
+	if p == CityBoard.OFF_BOARD:
+		return { "why": "Tap a spot on the board to jump to." }
+	# The street: as tapped when in reach, else the farthest legal spot toward it.
+	if start.distance_to(p) <= reach:
+		return { "pos": p, "level": level }
+	var dir := (p - start).normalized()
+	for k in 30:
+		var q := start + dir * (reach - 0.1 * k)
+		if q.distance_to(start) < 0.3:
+			break
+		if geo.level_ok(q, 0) and geo.jump_route(start, start_level, q, 0)["ok"]:
+			return { "pos": q, "level": 0 }
+	return { "why": "Too far: jumps reach %.1f m." % CityGeometry.JUMP_RANGE }
 
 
 ## Why a spot can't be a move target, in words.
@@ -711,7 +805,10 @@ func _focus_unit(i: int) -> void:
 		return
 	var u := _player_states[i]
 	if _camera != null:
-		_camera.focus_on(_board.world_at(u.pos, u.level), minf(_camera.size, FOCUS_SIZE))
+		if _camera.first_person:
+			_enter_first_person(i)
+		else:
+			_camera.focus_on(_board.world_at(u.pos, u.level), minf(_camera.size, FOCUS_SIZE))
 	_update_targeting()
 
 
@@ -781,7 +878,12 @@ func _update_targeting(hover_only := false) -> void:
 			own_rect = _ms.building_rects()[ri]
 	_units_view.show_vision(u, pos, lvl, facing, own_rect)
 	_update_squad_vision(idx)
-	_spotlight.focus_shape(_units_view.vision_center(), _units_view.vision_outline())
+	# The spotlight darkens the overview outside the vision cone; in first
+	# person the view already is the character's sight.
+	if _camera != null and _camera.first_person:
+		_spotlight.clear()
+	else:
+		_spotlight.focus_shape(_units_view.vision_center(), _units_view.vision_outline())
 	_update_prediction(a, u, pos, lvl)
 
 
@@ -1300,6 +1402,12 @@ func _build_overlay(ui_layer: CanvasLayer) -> void:
 	_turn_info.modulate = Color(0.8, 0.85, 0.9)
 	vbox.add_child(_turn_info)
 
+	# A hosted room's battlefield while waiting for the friend (MapPreview).
+	_wait_map = MapPreview.new()
+	_wait_map.custom_minimum_size = Vector2(520, 230)
+	_wait_map.visible = false
+	vbox.add_child(_wait_map)
+
 	_btn_row = HBoxContainer.new()
 	_btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_btn_row.add_theme_constant_override("separation", 16)
@@ -1338,6 +1446,9 @@ func _show_match_over(winner: int) -> void:
 	if _over_shown:
 		return
 	_over_shown = true
+	_wait_map.visible = false
+	if _camera != null and _camera.first_person:
+		_camera.exit_first_person()
 	_spotlight.clear()
 	_markers.visible = false
 	_units_view.hide_squad_vision()
@@ -1530,6 +1641,75 @@ func _build_clock_label() -> void:
 func _fit_clock_label() -> void:
 	_clock_label.position = Vector2(0, 84)
 	_clock_label.size = Vector2(get_viewport().get_visible_rect().size.x, 28)
+
+
+# --- First person -------------------------------------------------------------
+
+## Zooms onto our character `i` and looks through its eyes (not in the
+## tutorial, whose steps are framed for the overview).
+func _enter_first_person(i: int) -> void:
+	if _camera == null or _tutorial_mode or _over_shown or i < 0 or i >= _player_states.size():
+		return
+	var u := _player_states[i]
+	if u.is_bailed:
+		return
+	var switching := _camera.first_person
+	_camera.enter_first_person(func() -> Dictionary: return _units_view.eye_of(u))
+	if switching:
+		_units_view.set_viewer(u)
+		_fp_label.text = "Looking through %s's eyes" % u.unit_data.unit_name
+
+
+func _on_view_changed(first_person: bool) -> void:
+	_fp_bar.visible = first_person
+	if first_person:
+		var i := _timeline.get_current_unit()
+		var u := _player_states[i] if i >= 0 and i < _player_states.size() else null
+		_units_view.set_viewer(u)
+		_fp_label.text = "Looking through %s's eyes" % (u.unit_data.unit_name if u != null else "")
+		_cutaway_radius = _board.cutaway_radius
+		_board.cutaway_radius = 0.0
+		_markers.visible = false
+	else:
+		_units_view.set_viewer(null)
+		_board.cutaway_radius = _cutaway_radius
+		_markers.visible = not _over_shown
+	_update_targeting()
+
+
+## Top-centre while in first person: whose eyes, how to look, Map view.
+func _build_first_person_bar(ui_layer: CanvasLayer) -> void:
+	var bar := HBoxContainer.new()
+	bar.name = "FirstPersonBar"
+	bar.add_theme_constant_override("separation", 10)
+	# Top-left under Surrender (the event log owns the top-right).
+	bar.position = Vector2(12, TimelineUI.TOP_BAR_HEIGHT + 52.0)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.visible = false
+	ui_layer.add_child(bar)
+	_fp_bar = bar
+	var back := Button.new()
+	back.text = "Map view"
+	back.tooltip_text = "Back to the overview (Esc)"
+	back.custom_minimum_size = Vector2(140, 40)
+	back.focus_mode = Control.FOCUS_NONE
+	back.pressed.connect(func() -> void:
+		if _camera != null:
+			_camera.exit_first_person())
+	UiTheme.add_press_feedback(back)
+	bar.add_child(back)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(words)
+	_fp_label = Label.new()
+	_fp_label.add_theme_font_size_override("font_size", 16)
+	words.add_child(_fp_label)
+	var hint := Label.new()
+	hint.text = "Drag to look · pinch to zoom"
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", GameStyle.dim_color())
+	words.add_child(hint)
 
 
 # --- Surrender --------------------------------------------------------------

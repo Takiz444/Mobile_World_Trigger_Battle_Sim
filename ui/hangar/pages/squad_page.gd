@@ -283,7 +283,7 @@ func refresh() -> void:
 	sb.shadow_color = Color(col, 0.12)
 	sb.shadow_size = 14
 	_banner.add_theme_stylebox_override("panel", sb)
-	_banner_badge.set_unit(u)
+	_banner_badge.set_unit(u, hub.current_unit)
 	if not _banner_name.has_focus():
 		_banner_name.text = u.unit_name
 	_banner_name.placeholder_text = TriggerLibrary.default_unit_name(hub.current_unit)
@@ -316,7 +316,7 @@ func _unit_card(i: int) -> Control:
 	var row := UiKit.hbox(12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(row)
-	row.add_child(UiKit.unit_badge(u, 44))
+	row.add_child(UiKit.unit_badge(u, 44, i))
 	var b := UiKit.vbox(3)
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL

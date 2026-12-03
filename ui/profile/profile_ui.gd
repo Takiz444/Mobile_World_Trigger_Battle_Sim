@@ -238,7 +238,26 @@ func _header(p: Dictionary, badges: Array) -> Control:
 	row.add_theme_constant_override("separation", 16)
 	panel.add_child(row)
 	var player_name := str(p.get("name", "Player"))
-	# Round avatar with the name's first letter.
+	# The avatar is the favorite character's headshot once there is one.
+	var stats: Dictionary = p.get("stats", {}) if p.get("stats") is Dictionary else {}
+	var fav: Variant = stats.get("favorite_character", {})
+	if fav is Dictionary and not (fav as Dictionary).is_empty():
+		var face := UiKit.unit_badge(_unit_of(fav), 56)
+		face.tooltip_text = "Your favorite character: %s" % face.tooltip_text
+		row.add_child(face)
+	else:
+		row.add_child(_initial_avatar(player_name))
+	var names := VBoxContainer.new()
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(names)
+	_header_names(names, p, player_name)
+	_header_medal(row, badges)
+	return panel
+
+
+## Round avatar with the name's first letter (no favorite character yet).
+func _initial_avatar(player_name: String) -> Control:
 	var avatar := PanelContainer.new()
 	avatar.custom_minimum_size = Vector2(56, 56)
 	var circle := StyleBoxFlat.new()
@@ -250,11 +269,10 @@ func _header(p: Dictionary, badges: Array) -> Control:
 	initial.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	initial.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	avatar.add_child(initial)
-	row.add_child(avatar)
-	var names := VBoxContainer.new()
-	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	names.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(names)
+	return avatar
+
+
+func _header_names(names: VBoxContainer, p: Dictionary, player_name: String) -> void:
 	names.add_child(UiTheme.label(player_name, 24))
 	var sub := ""
 	if bool(p.get("guest", true)):
@@ -268,7 +286,9 @@ func _header(p: Dictionary, badges: Array) -> Control:
 		sub += "  ·  playing since %s" % _date(since)
 	names.add_child(UiTheme.label(sub, 14, UiTheme.TEXT_DIM))
 
-	# Badge count and the best tier earned, on the right.
+
+## Badge count and the best tier earned, on the right.
+func _header_medal(row: HBoxContainer, badges: Array) -> void:
 	var earned := 0
 	var best_tier := ""
 	for b in badges:
@@ -288,7 +308,6 @@ func _header(p: Dictionary, badges: Array) -> Control:
 	medal.add_child(count)
 	count.add_child(UiTheme.label("BADGES", 12, UiTheme.ACCENT))
 	count.add_child(UiTheme.label("%d / %d" % [earned, badges.size()], 22))
-	return panel
 
 
 func _tile(caption: String, value: String, detail: String) -> Control:

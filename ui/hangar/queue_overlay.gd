@@ -1,8 +1,11 @@
 class_name QueueOverlay
 extends Control
-## Ranked search, full screen: the radar with the search clock in the
-## middle, who else is searching, your squad, rotating tips while you wait,
-## and Cancel. When an opponent is found the radar flashes green.
+## Ranked search, full screen: a slowly orbiting 3D preview of a Tokyo battle
+## zone (MapPreview: one possible battlefield per search, then the real one
+## once a match is found), the radar with the search clock,
+## who else is searching, your squad, the opponent's character types once
+## found, rotating tips while you wait, and Cancel. When an opponent is found
+## the radar flashes green.
 
 signal cancel_pressed
 
@@ -33,6 +36,12 @@ var _elapsed := 0.0
 var _cancel: Button
 var _panel: Control
 var _found := false
+var _preview: MapPreview
+var _preview_cap: Label
+var _preview_place: Label
+var _battlefield_known := false
+var _enemy_card: Control
+var _enemy_box: VBoxContainer
 
 
 func _init() -> void:
@@ -54,39 +63,44 @@ func _init() -> void:
 	_panel.offset_bottom = -36
 	add_child(_panel)
 
-	# Left: the radar with the clock, then the headline.
-	var left := UiKit.vbox(10)
+	# Left: the 3D battlefield preview, then the radar with the clock beside
+	# the headline.
+	var left := UiKit.vbox(12)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.alignment = BoxContainer.ALIGNMENT_CENTER
 	_panel.add_child(left)
 	_mode_cap = UiTheme.caption("", UiTheme.TEXT_DIM, 14)
 	_mode_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(_mode_cap)
-	var radar_box := CenterContainer.new()
-	left.add_child(radar_box)
+	left.add_child(_build_preview())
+
+	var status_row := UiKit.hbox(18)
+	status_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	left.add_child(status_row)
 	var stack := Control.new()
-	stack.custom_minimum_size = Vector2(380, 380)
-	radar_box.add_child(stack)
+	stack.custom_minimum_size = Vector2(150, 150)
+	status_row.add_child(stack)
 	_radar = BaseFx.Radar.new()
+	_radar.custom_minimum_size = stack.custom_minimum_size
 	_radar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	stack.add_child(_radar)
-	var center := UiKit.vbox(-8)
+	var center := UiKit.vbox(-4)
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(center)
-	_clock = UiTheme.display_label("0:00", 76)
+	_clock = UiTheme.display_label("0:00", 40)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(_clock)
+	var words := UiKit.vbox(4)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	status_row.add_child(words)
+	_title = UiTheme.display_label("Searching for opponent", 34)
+	words.add_child(_title)
 	_usual = UiTheme.label("", 14, UiTheme.TEXT_DIM)
-	_usual.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	center.add_child(_usual)
-	_title = UiTheme.display_label("Searching for opponent", 38)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	left.add_child(_title)
+	words.add_child(_usual)
 	_sub = UiTheme.label("", 15, UiTheme.TEXT_DIM)
-	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	left.add_child(_sub)
+	words.add_child(_sub)
 
 	# Right: squad, tips, cancel.
 	var right := UiKit.vbox(14)
@@ -100,6 +114,16 @@ func _init() -> void:
 	sq.add_child(UiTheme.caption("Your squad"))
 	_squad_box = UiKit.vbox(8)
 	sq.add_child(_squad_box)
+
+	# The opponent's characters by type (colors only), once found.
+	_enemy_card = UiKit.card(UiTheme.SURFACE, Color(UiTheme.DANGER, 0.5))
+	_enemy_card.visible = false
+	right.add_child(_enemy_card)
+	var eq := UiKit.vbox(8)
+	_enemy_card.add_child(eq)
+	eq.add_child(UiTheme.caption("Opponent", UiTheme.DANGER))
+	_enemy_box = UiKit.vbox(8)
+	eq.add_child(_enemy_box)
 
 	var tips := UiKit.card()
 	tips.custom_minimum_size = Vector2(0, 150)
@@ -132,8 +156,80 @@ func _init() -> void:
 	right.add_child(_cancel)
 
 
+## The battlefield preview: a framed MapPreview with a caption and the
+## zone's name over its bottom edge.
+func _build_preview() -> Control:
+	var frame := UiKit.card(UiTheme.BG_DEEP, Color(UiTheme.ACCENT, 0.45), 12, 0)
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame.custom_minimum_size = Vector2(0, 260)
+	frame.clip_contents = true
+	var stack := Control.new()
+	stack.clip_contents = true
+	frame.add_child(stack)
+	_preview = MapPreview.new()
+	_preview.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stack.add_child(_preview)
+	var shade := ColorRect.new()
+	shade.color = Color(UiTheme.BG_DEEP, 0.7)
+	shade.anchor_left = 0.0
+	shade.anchor_right = 1.0
+	shade.anchor_top = 1.0
+	shade.anchor_bottom = 1.0
+	shade.offset_top = -54
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(shade)
+	var words := UiKit.vbox(0)
+	words.set_anchors_preset(Control.PRESET_FULL_RECT)
+	words.offset_left = 14
+	words.offset_bottom = -6
+	words.alignment = BoxContainer.ALIGNMENT_END
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(words)
+	_preview_cap = UiTheme.caption("Possible battlefield", UiTheme.ACCENT, 12)
+	words.add_child(_preview_cap)
+	_preview_place = UiTheme.display_label("Tokyo", 22)
+	words.add_child(_preview_place)
+	_preview.place_changed.connect(func(place: String) -> void: _preview_place.text = place)
+	_preview.loading.connect(func(place: String) -> void: _preview_place.text = "Scanning %s…" % place.get_slice(" — ", 0))
+	return frame
+
+
+## Once matched: the real battlefield in the preview, and the opponent's
+## characters as type colors (`enemy`: their UnitData; loadouts stay hidden).
+func show_battlefield(section: Dictionary, enemy: Array) -> void:
+	if not section.is_empty() and not TokyoMap.is_sheet(section):
+		_battlefield_known = true
+		_preview_cap.text = "YOUR BATTLEFIELD"
+		_preview_cap.add_theme_color_override("font_color", UiTheme.GOOD)
+		_preview.show_section(section)
+	BasePage.clear(_enemy_box)
+	_enemy_card.visible = not enemy.is_empty()
+	for i in enemy.size():
+		var e := enemy[i] as UnitData
+		if e == null:
+			continue
+		var row := UiKit.hbox(10)
+		_enemy_box.add_child(row)
+		var badge := UiKit.UnitBadge.new("?", UiTheme.DANGER, 34, true)
+		badge.set_colors(UiTheme.unit_colors(e))
+		row.add_child(badge)
+		var t := UiKit.vbox(-2)
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(t)
+		t.add_child(UiKit.bold("Enemy %d" % (i + 1), 15))
+		t.add_child(UiTheme.label("%s type" % UiTheme.unit_type_name(e), 12, UiTheme.unit_color(e)))
+	if _enemy_card.visible:
+		UiKit.stagger_in(_enemy_box.get_children())
+
+
 func open(mode: String, units: Array[UnitData]) -> void:
 	_found = false
+	_battlefield_known = false
+	_preview_cap.text = "POSSIBLE BATTLEFIELD"
+	_preview_cap.add_theme_color_override("font_color", UiTheme.ACCENT)
+	_preview.show_random(randi())
+	BasePage.clear(_enemy_box)
+	_enemy_card.visible = false
 	_elapsed = 0.0
 	_tip_i = randi() % TIPS.size()
 	_tip_t = 0.0
@@ -156,7 +252,7 @@ func open(mode: String, units: Array[UnitData]) -> void:
 		_radar.blip_colors.append(col)
 		var row := UiKit.hbox(10)
 		_squad_box.add_child(row)
-		row.add_child(UiKit.unit_badge(u, 34))
+		row.add_child(UiKit.unit_badge(u, 34, units.find(u)))
 		var n := UiKit.bold(u.unit_name, 15)
 		n.custom_minimum_size = Vector2(76, 0)
 		n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
