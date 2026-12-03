@@ -103,6 +103,26 @@ def _erode(m, n=1):
     return ~_dilate(~m, n)
 
 
+def _dilate_sq(m, n=1):
+    """Dilation by a (2n+1)-cell square: corners stay square (the cross
+    kernel of _dilate cuts inside corners at 45 degrees)."""
+    out = m.copy()
+    for _ in range(n):
+        d = out.copy()
+        d[1:, :] |= out[:-1, :]
+        d[:-1, :] |= out[1:, :]
+        e = d.copy()
+        e[:, 1:] |= d[:, :-1]
+        e[:, :-1] |= d[:, 1:]
+        out = e
+    return out
+
+
+def _close_sq(m, n=1):
+    """Fills notches narrower than 2n cells, keeping corners square."""
+    return ~_dilate_sq(~_dilate_sq(m, n), n)
+
+
 def zone_mask(regions, separator, water, chunks, ids, r0, r1, c0, c1, angle=0.0):
     """The zone's cells within rows r0..r1, cols c0..c1 (see module notes)."""
     nx = regions.shape[1]
@@ -129,10 +149,16 @@ def zone_mask(regions, separator, water, chunks, ids, r0, r1, c0, c1, angle=0.0)
         if len(rr) == 0:
             continue
         touching = bool(touch[rr, cc].any())
-        if it["kind"] != "major":
+        if it["kind"] == "path":
+            # Footpaths are narrow and drawn: in when they touch the zone.
             if touching:
                 mask[rr, cc] = True
             continue
+        # Streets and avenues alike: in only with the zone's land on both
+        # sides. A street along the zone's edge stays out whole, so the
+        # border runs on its curb, never down the carriageway (a street taken
+        # "at full width" was cut back to the land's bounding box half a cell
+        # past the curb: borders ran inside the road).
         both = False
         if touching:
             # Both sides: chosen land within reach left and right of it
@@ -148,20 +174,56 @@ def zone_mask(regions, separator, water, chunks, ids, r0, r1, c0, c1, angle=0.0)
                 both = bool((side[near_line] > 0).any() and (side[near_line] < 0).any())
         take[i] = (rr, cc)
         major_vote[(it["line"], it["seq"])] = both
-    # A stretch of avenue is in or out as a whole: majority of the chunk and
+    # A stretch of road is in or out as a whole: majority of the chunk and
     # its two neighbours on each side along the same road.
+    left_out = np.zeros_like(mask)
+    taken = {}
     for i, (rr, cc) in take.items():
         it = chunks.items[i]
         votes = [major_vote.get((it["line"], it["seq"] + k)) for k in range(-2, 3)]
         votes = [v for v in votes if v is not None]
         if sum(votes) * 2 > len(votes):
-            mask[rr, cc] = True
-    # Nothing past the blocks' own extent: a side street leaving the zone is
-    # cut where the block faces end, not left poking out as a stub.
-    clip = _rect_clip(land, angle)
+            taken[(it["line"], it["seq"])] = i
+        else:
+            left_out[rr, cc] = True
+    # Where a taken road leaves the zone, cut it straight across, where the
+    # zone's land along it ends (the nearer of the two sides). A cut along
+    # the zone's bounding box instead crossed slanted streets diagonally.
+    for (line, seq), i in taken.items():
+        rr, cc = take[i]
+        it = chunks.items[i]
+        nxt = (line, seq + 1) not in taken
+        prv = (line, seq - 1) not in taken
+        if nxt or prv:
+            cx, cz = it["center"]
+            dx, dz = it["dir"]
+            reach = it["half"] + 5.0
+            px = (cc + c0 + 0.5) * RES
+            pz = (rr + r0 + 0.5) * RES
+            along_cells = (px - cx) * dx + (pz - cz) * dz
+            sel = (np.abs(lx - cx) < reach + 6.0) & (np.abs(lz - cz) < reach + 6.0)
+            side = (lx[sel] - cx) * -dz + (lz[sel] - cz) * dx
+            along = (lx[sel] - cx) * dx + (lz[sel] - cz) * dz
+            near_line = np.abs(side) <= reach
+            plus = along[near_line & (side > 0)]
+            minus = along[near_line & (side < 0)]
+            keep = np.ones(len(rr), dtype=bool)
+            if len(plus) and len(minus):
+                if nxt:
+                    keep &= along_cells <= min(plus.max(), minus.max()) + RES * 0.5
+                if prv:
+                    keep &= along_cells >= max(plus.min(), minus.min()) - RES * 0.5
+            left_out[rr[~keep], cc[~keep]] = True
+            rr, cc = rr[keep], cc[keep]
+        mask[rr, cc] = True
+    # Nothing far past the blocks' own extent (footpaths; streets are cut
+    # across above, where the block faces end).
+    clip = _rect_clip(land, angle, pad=4.0)
     mask &= clip
-    mask = _erode(_dilate(mask, 2), 2) & clip   # close small notches
+    mask = _close_sq(mask, 2) & clip   # close small notches (square corners)
     mask = fill_holes(mask)
+    # Closing must not creep back into a road left out (junction corners).
+    mask &= ~(left_out & ~land)
     # Keep the biggest piece.
     labels, count = label_blocks(~mask, min_cells=1)
     if count > 1:
@@ -294,15 +356,47 @@ def split_large(regions, labels, max_cells, chunk_cells, built=None):
     for b in big.tolist():
         m = regions == b
         land = m & (labels >= 0)
-        keys = np.unique(chunk[m])
-        for k in keys[1:]:
-            out[m & (chunk == k)] = nxt
+        # Grid lines through a building are not cut: the chunks either side of
+        # such a line stay one piece (a zone border along the cut would run
+        # through the building).
+        keys = np.unique(chunk[m]).tolist()
+        parent = {k: k for k in keys}
+
+        def find(k):
+            while parent[k] != k:
+                parent[k] = parent[parent[k]]
+                k = parent[k]
+            return k
+
+        blocked_x = set()
+        blocked_z = set()
+        if built is not None:
+            for x in range(chunk_cells, nx, chunk_cells):
+                if (m[:, x - 1] & m[:, x] & (built[:, x - 1] | built[:, x])).any():
+                    blocked_x.add(x)
+            for z in range(chunk_cells, nz, chunk_cells):
+                if (m[z - 1, :] & m[z, :] & (built[z - 1, :] | built[z, :])).any():
+                    blocked_z.add(z)
+        for k in keys:
+            kr, kc = divmod(k, 100000)
+            for nk, line, blocked in ((k + 1, (kc + 1) * chunk_cells, blocked_x),
+                                      (k + 100000, (kr + 1) * chunk_cells, blocked_z)):
+                if nk in parent and line in blocked:
+                    parent[find(nk)] = find(k)
+        roots = sorted({find(k) for k in keys})
+        for root in roots[1:]:
+            members = [k for k in keys if find(k) == root]
+            out[m & np.isin(chunk, members)] = nxt
             nxt += 1
         # Cut lines: grid lines with this block's land on both sides.
         for x in range(chunk_cells, nx, chunk_cells):
+            if x in blocked_x:
+                continue
             both = land[:, x - 1] & land[:, x]
             paths += _runs(both, lambda r, x=x: (x * RES, r * RES))
         for z in range(chunk_cells, nz, chunk_cells):
+            if z in blocked_z:
+                continue
             both = land[z - 1, :] & land[z, :]
             paths += _runs(both, lambda c, z=z: (c * RES, z * RES))
     return out, nxt, paths
@@ -377,14 +471,138 @@ def largest_component_share(mask):
     return int(sizes.max()), int(mask.sum())
 
 
+class BorderCheck:
+    """The game's border rules for a zone outline (the same thresholds as
+    test/map_testbench.gd stage B), so the generator never ships a zone the
+    testbench would flag: a border keeps out of buildings, never runs down a
+    carriageway, and crosses roads squarely.
+
+    roads: [{"cls", "w", "pts"}] (game units); boxes: [{"cx", "cz", "hx", "hz", "a"}]."""
+
+    STEP = 0.25
+    MAX_IN_BUILDING = 0.04
+    MAX_BUILDING_RUN = 2.0
+    BUILDING_DEPTH = 0.4
+    CURB_TOL = 0.35
+    MAX_MID_ROAD_RUN = 2.0
+    OBLIQUE_COS = 0.5
+    PARALLEL_COS = 0.85
+    MAX_OBLIQUE_RUN = 1.5
+    PEDESTRIAN = 5
+
+    def __init__(self, roads, boxes):
+        segs = []
+        for r in roads:
+            if int(r["cls"]) == self.PEDESTRIAN:
+                continue
+            pts = r["pts"]
+            for i in range(len(pts) - 1):
+                segs.append((pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], r["w"] * 0.5))
+        self.segs = np.array(segs, dtype=float).reshape(-1, 5)
+        self.boxes = np.array([(b["cx"], b["cz"], b["hx"], b["hz"], b["a"]) for b in boxes], dtype=float).reshape(-1, 5)
+
+    def samples(self, ring):
+        """(points, unit directions, step lengths) every STEP along the ring."""
+        pts, dirs, lens = [], [], []
+        n = len(ring)
+        for k in range(n):
+            a, b = ring[k], ring[(k + 1) % n]
+            ln = math.hypot(b[0] - a[0], b[1] - a[1])
+            if ln < 1e-9:
+                continue
+            m = max(1, int(ln / self.STEP))
+            d = ((b[0] - a[0]) / ln, (b[1] - a[1]) / ln)
+            for i in range(m):
+                t = (i + 0.5) / m
+                pts.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+                dirs.append(d)
+                lens.append(ln / m)
+        return np.array(pts).reshape(-1, 2), np.array(dirs).reshape(-1, 2), np.array(lens)
+
+    @staticmethod
+    def _longest_run(flags, lens):
+        best = run = 0.0
+        for f, ln in zip(flags.tolist(), lens.tolist()):
+            run = run + ln if f else 0.0
+            best = max(best, run)
+        return best
+
+    def problems(self, ring):
+        """Short reasons the outline breaks a rule ([] when it is fine)."""
+        out = []
+        P, D, L = self.samples(ring)
+        if len(P) == 0:
+            return ["empty"]
+        lo = P.min(axis=0) - 6.0
+        hi = P.max(axis=0) + 6.0
+        # Buildings (shrunk by BUILDING_DEPTH, as TokyoDistrict.built_at).
+        bx = self.boxes
+        if len(bx):
+            near = (bx[:, 0] > lo[0] - 30) & (bx[:, 0] < hi[0] + 30) & (bx[:, 1] > lo[1] - 30) & (bx[:, 1] < hi[1] + 30)
+            bx = bx[near]
+        inb = np.zeros(len(P), dtype=bool)
+        for cx, cz, hx, hz, a in bx.tolist():
+            c, sn = math.cos(a), math.sin(a)
+            dx = P[:, 0] - cx
+            dz = P[:, 1] - cz
+            u = dx * c + dz * sn
+            v = -dx * sn + dz * c
+            inb |= (np.abs(u) <= hx - self.BUILDING_DEPTH) & (np.abs(v) <= hz - self.BUILDING_DEPTH)
+        share = inb.mean()
+        run = self._longest_run(inb, L)
+        if share > self.MAX_IN_BUILDING or run > self.MAX_BUILDING_RUN:
+            out.append("in_building %.1f%% run %.1f" % (share * 100, run))
+        # Roads: inside a carriageway by more than CURB_TOL, and how parallel.
+        sg = self.segs
+        if len(sg):
+            near = (np.maximum(sg[:, 0], sg[:, 2]) > lo[0]) & (np.minimum(sg[:, 0], sg[:, 2]) < hi[0]) \
+                & (np.maximum(sg[:, 1], sg[:, 3]) > lo[1]) & (np.minimum(sg[:, 1], sg[:, 3]) < hi[1])
+            sg = sg[near]
+        best_cos = np.full(len(P), -1.0)
+        inside = np.zeros(len(P), dtype=bool)
+        for ax, az, bx_, bz, half in sg.tolist():
+            ex, ez = bx_ - ax, bz - az
+            ll = ex * ex + ez * ez
+            if ll < 1e-12:
+                continue
+            t = np.clip(((P[:, 0] - ax) * ex + (P[:, 1] - az) * ez) / ll, 0.0, 1.0)
+            dist = np.hypot(P[:, 0] - (ax + t * ex), P[:, 1] - (az + t * ez))
+            hit = dist <= half - self.CURB_TOL
+            if not hit.any():
+                continue
+            ln = math.sqrt(ll)
+            cosv = np.abs(D[:, 0] * ex / ln + D[:, 1] * ez / ln)
+            inside |= hit
+            best_cos = np.where(hit, np.maximum(best_cos, cosv), best_cos)
+        mid = inside & (best_cos >= self.PARALLEL_COS)
+        obl = inside & (best_cos > self.OBLIQUE_COS) & (best_cos < self.PARALLEL_COS)
+        r = self._longest_run(mid, L)
+        if r > self.MAX_MID_ROAD_RUN:
+            out.append("mid_road %.1f" % r)
+        r = self._longest_run(obl, L)
+        if r > self.MAX_OBLIQUE_RUN:
+            out.append("oblique %.1f" % r)
+        return out
+
+
+# A district keeps at least this many zones (the cleanest), so there is
+# variety even where the streets make clean borders rare.
+MIN_CLEAN_ZONES = 10
+
+
 def build_zones(W, H, separator, walkable, noplay, margin, target_area, chunks, water=None, built=None, spacing=12.0,
-                max_zones=60, seed="", log=None, green=None, footprint=None, min_built=0.0, aspect=1.0, aspect_max=1.6):
+                max_zones=60, seed="", log=None, green=None, footprint=None, min_built=0.0, aspect=1.0, aspect_max=1.6,
+                border_check=None):
     """Zones as simplified polygons [[(x, z), ...], ...].
 
     separator: street / water / rail cells (block borders).
     walkable:  open ground (not buildings, water or rail): zones need most of
                theirs connected.
     noplay:    [(x, z, r)] circles a zone must stay clear of.
+    border_check: a BorderCheck. Each zone keeps whichever of its raw and
+               straightened outlines breaks fewer border rules, and clean
+               zones are preferred (MIN_CLEAN_ZONES), so the testbench's border
+               checks hold wherever the streets allow.
     margin:    keep zones this far from the district edge (scenery around).
     aspect:    the proportions zones aim for (long side / short side);
     aspect_max: zones longer than this are dropped.
@@ -537,16 +755,40 @@ def build_zones(W, H, separator, walkable, noplay, margin, target_area, chunks, 
             rejected["shape"] += 1
             continue
         ring = [(x + c0 * RES, z + r0 * RES) for x, z in ring]
+        raw = despike(ring)
         ring = straighten(ring, [zone_angle] + street_angles(chunks, (bx0 + bx1) / 2, (bz0 + bz1) / 2, reach=60.0))
         ring = despike(ring)
+        bad = []
+        if border_check is not None:
+            bad = border_check.problems(ring)
+            if bad:
+                # The renderer's zone shader takes at most 64 corners
+                # (TokyoCity.ZONE_MAX): fit the raw outline under that first.
+                tol = 0.3
+                while len(raw) > 60 and tol < 1.5:
+                    raw = geom.rdp_ring(raw, tol)
+                    tol += 0.1
+                bad_raw = border_check.problems(raw) if len(raw) <= 60 else bad + ["corners"]
+                if len(bad_raw) < len(bad):
+                    ring, bad = raw, bad_raw
         zc = geom.centroid(ring)
         _, _, hx, hz, _ = geom.min_area_rect(ring)
         if max(hx, hz) > aspect_max * min(hx, hz):
             rejected["aspect"] += 1
             continue
+        for b_ in bad:
+            key_ = "border_" + b_.split(" ")[0]
+            rejected[key_] = rejected.get(key_, 0) + 1
         rect = geom.area(ring) / max(1e-6, 4.0 * hx * hz)
-        zones.append({"ring": ring, "area": float(mask.sum() * RES * RES), "center": zc, "rect": rect})
+        zones.append({"ring": ring, "area": float(mask.sum() * RES * RES), "center": zc, "rect": rect, "bad": len(bad)})
     found = len(zones)
+    # Zones whose borders break no rule first; the others only when a district
+    # would otherwise have too few to play on (then the least bad ones).
+    clean = [z for z in zones if z["bad"] == 0]
+    if len(clean) >= MIN_CLEAN_ZONES:
+        zones = clean
+    else:
+        zones = sorted(zones, key=lambda z: (z["bad"], -z["rect"]))[:max(MIN_CLEAN_ZONES, len(clean))]
     # Prefer the squarest zones: keep those filling most of their rectangle,
     # relaxing the bar only as far as needed to cover the district.
     # Winding districts settle for fewer zones rather than ragged ones.
