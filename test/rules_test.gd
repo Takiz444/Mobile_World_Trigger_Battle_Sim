@@ -1,6 +1,6 @@
 extends Node
 ## Headless tests for the game rules: continuous geometry and routes, plan
-## timing (the 6-second turn, Stamina), the turn engine (movement, collisions,
+## timing (the 3-second turn, Stamina), the turn engine (movement, collisions,
 ## attacks, shields, triggers, simultaneity), vision and fog, spawns, map
 ## sections, plan / squad validation, and the server's rating and saves.
 ##
@@ -109,7 +109,7 @@ func _test_timing() -> void:
 	(busy.lane(0, TurnPlan.ACT_LANE)[0] as PlanAction).target_unit = 0
 	for a in busy.lane(0, TurnPlan.ACT_LANE):
 		(a as PlanAction).target_unit = 0
-	_check(busy.unit_error(ms, UnitState.new(data, 0, Vector2(4, 10)), 0).contains("longer"), "a lane can't run past the 6-second turn")
+	_check(busy.unit_error(ms, UnitState.new(data, 0, Vector2(4, 10)), 0).contains("longer"), "a lane can't run past the 3-second turn")
 	var lost := TurnPlan.new([plain])
 	lost.add(0, _point("Move", Vector2(500, 10)))
 	_check(lost.unit_error(ms, us, 0) != "", "an unreachable move makes the plan invalid")
@@ -149,6 +149,29 @@ func _test_movement() -> void:
 	TurnEngine.new().resolve(ms, p0, _plan_for(ms, 1))
 	var want := (Vector2(4, 20) - a.pos).angle()
 	_check(absf(angle_difference(a.facing, want)) < 0.05, "Look keeps the character watching a point while it moves")
+
+	# A gap before a move (its block dragged along the lane) holds the
+	# character still for that long, and counts toward the lane's time.
+	ms = _arena()
+	_duel(ms, Vector2(4, 10), Vector2(18, 20), 1, 1)
+	a = ms.teams[0][0]
+	p0 = _plan_for(ms, 0)
+	var delayed := _point("Move", Vector2(8, 10))
+	delayed.delay = 0.5
+	p0.add(0, delayed)
+	var gap_sched := p0.move_schedule(ms, a, 0)
+	_check(is_equal_approx(float(gap_sched[0]["start"]), 0.5), "a gap before a move delays its start")
+	_check(is_equal_approx(p0.move_used(ms, a, 0), 0.5 + 4.0 / TurnPlan.speed(a.unit_data)),
+		"the gap counts toward the lane's time")
+	var held := a.pos
+	var gap_engine := TurnEngine.new()
+	gap_engine.begin(ms, p0, _plan_for(ms, 1))
+	while gap_engine.time < 0.45:
+		gap_engine.step()
+	_check(a.pos.distance_to(held) < 0.01, "the character stands still during the gap")
+	while gap_engine.time < 0.9:
+		gap_engine.step()
+	_check(a.pos.distance_to(held) > 0.05, "and then walks")
 
 	# Lead Bullet weight: no moving.
 	ms = _arena()
@@ -335,7 +358,7 @@ func _test_building_levels() -> void:
 	var on_roof := Vector2(box.position.x + 1.5, mid.y)
 	# The turn ends at 1/2, 1/3 and 1/6 of the way through a jump onto the
 	# roof, and of a jump off it.
-	for hold in [5.7, 5.8, 5.9]:
+	for hold in [TurnPlan.TURN_SECONDS - 0.3, TurnPlan.TURN_SECONDS - 0.2, TurnPlan.TURN_SECONDS - 0.1]:
 		for up in [true, false]:
 			ms = _arena(_block(6, 7, 6, 9, 3))
 			geo = ms.geometry()
@@ -525,6 +548,23 @@ func _test_triggers() -> void:
 	engine.resolve(ms, p0b, p1)
 	_check(ms.teams[1][0].trion_hp == FULL - TriggerLibrary.USE_COST["Bagworm"] and ms.teams[1][0].stealth_active, "Bagworm hides a character beyond the reveal range")
 	_check(Visibility.enemy_states(ms, 0)[ms.teams[1][0]] == Visibility.State.HIDDEN, "a Bagworm user is off radar")
+
+	# Radar: a blip holds its ghost offset for one 0.5 s beat, then re-rolls
+	# (it used to twitch on every simulation tick / replay frame).
+	ms = _arena()
+	_duel(ms, Vector2(4, 10), Vector2(18, 20), 1, 1)
+	ms.teams[0][0].facing = 0.0
+	var ping_at := func(t: float) -> Array:
+		for r in Visibility.encode_view(ms, 0, 7, false, t)["units"]:
+			if int((r as Dictionary).get("vis", -1)) == Visibility.State.RADAR:
+				return (r as Dictionary)["ping"]
+		return []
+	var beat_a: Array = ping_at.call(0.0)
+	var beat_a_late: Array = ping_at.call(Visibility.PING_SECONDS * 0.8)
+	var beat_b: Array = ping_at.call(Visibility.PING_SECONDS)
+	var beat_b_late: Array = ping_at.call(Visibility.PING_SECONDS * 1.8)
+	_check(not beat_a.is_empty() and beat_a == beat_a_late and beat_b == beat_b_late and beat_a != beat_b,
+		"a radar blip holds its ghost offset for 0.5 s and then re-rolls")
 
 	# Attacks never miss: whoever moves, stands on a wire, or fires what,
 	# a shot that can be taken lands.
@@ -734,7 +774,7 @@ func _test_plan_codec() -> void:
 	var shot := PlanAction.new(TriggerLibrary.get_card("Asteroid"))
 	shot.target_unit = 0
 	plan.add(0, shot)
-	plan.add(0, _hold("Shield", 2.0))
+	plan.add(0, _hold("Shield", 0.5))   # Asteroid + Shield + Look still fit 3 s
 	plan.add(0, _point("Look", Vector2(12, 10)))
 	var round := PlanCodec.decode_plan_checked(JSON.parse_string(JSON.stringify(PlanCodec.encode_plan(plan))), units, ms, ms.teams[0])
 	_check(str(round["error"]) == "" and (round["plan"] as TurnPlan).lane(0, TurnPlan.ACT_LANE).size() == 3
@@ -761,6 +801,22 @@ func _test_plan_codec() -> void:
 		var d: Dictionary = base.duplicate(true)
 		(cases[label] as Callable).call(d)
 		_check(str(PlanCodec.decode_plan_checked(d, units, ms, ms.teams[0])["error"]) != "", label)
+	# Sliding a block along its lane (a gap before it) keeps the plan valid,
+	# travels in JSON, and is rejected when it would run past the turn.
+	var slid := base.duplicate(true)
+	slid["units"][0]["act"][0]["delay"] = 0.2
+	var slid_round := PlanCodec.decode_plan_checked(slid, units, ms, ms.teams[0])
+	var slid_plan: TurnPlan = slid_round["plan"]
+	_check(str(slid_round["error"]) == "" and slid_plan != null
+		and is_equal_approx((slid_plan.lane(0, TurnPlan.ACT_LANE)[0] as PlanAction).delay, 0.2)
+		and is_equal_approx(float(slid_plan.act_schedule(0)[0]["start"]), 0.2),
+		"a gap before an action survives the round trip and delays it")
+	for bad in [-1.0, TurnPlan.TURN_SECONDS + 1.0]:
+		var bad_gap := base.duplicate(true)
+		bad_gap["units"][0]["act"][0]["delay"] = bad
+		_check(str(PlanCodec.decode_plan_checked(bad_gap, units, ms, ms.teams[0])["error"]) != "",
+			"rejects a gap of %s s" % str(bad))
+
 	var auto: Dictionary = base.duplicate(true)
 	auto["units"][0]["act"][0].erase("unit")
 	var auto_round := PlanCodec.decode_plan_checked(auto, units, ms, ms.teams[0])

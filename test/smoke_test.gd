@@ -97,10 +97,10 @@ func _plan_simple_turn() -> void:
 	_check(plan.is_all_valid(ms, _controller._player_states), "a simple walk-and-shield plan is valid")
 
 
-## Round 2+: the plan from the bug report (Assassin: a move, two blade
-## strikes, two waits) is fine, but a forgotten unaimed attack on another
-## character used to grey out Submit with no explanation. Now Submit names
-## the problem, jumps to it, and a second press goes without it.
+## Round 2+: the plan from the bug report (a move, a blade strike, a wait in
+## a 3 s turn) is fine, but a forgotten unaimed attack on another character
+## used to grey out Submit with no explanation. Now Submit names the problem,
+## jumps to it, and a second press goes without it.
 func _check_submit_feedback() -> void:
 	var tl := TimelineUI.new()
 	_layer.add_child(tl)
@@ -133,14 +133,17 @@ func _check_submit_feedback() -> void:
 			mv.set_point(dest, 0)
 			plan.add(alive, mv)
 			break
+	# One blade strike + one wait is what a 3 s Actions lane fits.
 	for card_name in ["Kogetsu", "Scorpion"]:
 		var card := TriggerLibrary.get_card(card_name)
-		if plan.get_available_actions(alive).has(card):
+		if plan.get_available_actions(alive).has(card) and plan.lane(alive, TurnPlan.ACT_LANE).is_empty():
 			var hit := PlanAction.new(card)
 			hit.target_unit = 0
 			plan.add(alive, hit)
-	for _w in 2:
-		plan.add(alive, PlanAction.new(TriggerLibrary.get_wait_card()), TurnPlan.ACT_LANE)
+	if plan.lane(alive, TurnPlan.ACT_LANE).is_empty():
+		tl.queue_free()
+		return
+	plan.add(alive, PlanAction.new(TriggerLibrary.get_wait_card()), TurnPlan.ACT_LANE)
 	tl.plan_edited()
 	_check(tl.squad_problem().is_empty() and not tl._submit_button.disabled, "round 2: the reported plan can be submitted")
 	var submitted := [0]
@@ -190,6 +193,12 @@ func _check_planning_ui() -> void:
 	_check(a.point.distance_to(dest) < 0.02, "an impossible spot is refused (the old target stays)")
 	_timeline._on_card_tapped(TriggerLibrary.get_look_card())
 	_check(plan.lane(0, TurnPlan.ACT_LANE).size() == 1, "Look goes in the Actions lane")
+	# Dragging the block along its lane slides it later (a gap before it).
+	_timeline._on_block_dragged(TurnPlan.ACT_LANE, 0, 0.3)
+	_check(is_equal_approx(plan.lane(0, TurnPlan.ACT_LANE)[0].delay, 0.3)
+		and is_equal_approx(float(plan.act_schedule(0)[0]["start"]), 0.3),
+		"dragging a block along its lane sets the gap before it")
+	_timeline._on_block_dragged(TurnPlan.ACT_LANE, 0, 0.0)
 	_timeline._add_wait(TurnPlan.MOVE_LANE)
 	_check(plan.lane(0, TurnPlan.MOVE_LANE).size() == 2, "+ Wait adds a pause to the chosen lane")
 	_timeline._on_block_remove(TurnPlan.MOVE_LANE, 1)

@@ -1,10 +1,10 @@
 {
-  "agent1_act_s": 5.41,
-  "agent1_path_s": 2.95,
-  "agent2_act_s": 6.0,
-  "agent2_path_s": 3.55,
-  "agent3_act_s": 5.75,
-  "agent3_path_s": 2.94,
+  "agent1_act_s": 3.0,
+  "agent1_path_s": 2.96,
+  "agent2_act_s": 3.0,
+  "agent2_path_s": 2.57,
+  "agent3_act_s": 3.0,
+  "agent3_path_s": 2.59,
   "drag_route_points_0": 22,
   "drag_route_points_1": 22,
   "drag_route_points_2": 22,
@@ -12,17 +12,17 @@
   "hp_after_turn1": [
     [
       "T0.Unit 1",
-      129,
+      75,
       false
     ],
     [
       "T0.Unit 2",
-      135,
+      120,
       false
     ],
     [
       "T0.Unit 3",
-      132,
+      120,
       false
     ],
     [
@@ -32,7 +32,7 @@
     ],
     [
       "T1.Unit 2",
-      135,
+      117,
       false
     ],
     [
@@ -43,14 +43,14 @@
   ],
   "logical": [
     390.0,
-    847.0
+    845.0
   ],
-  "open_share": 0.56,
-  "resolve_ms": 4616,
+  "open_share": 0.59,
+  "resolve_ms": 2350,
   "section": [
-    "akihabara",
-    84,
-    120,
+    "ikebukuro",
+    191,
+    99,
     30,
     30
   ],
@@ -65,7 +65,7 @@
   ],
   "time_scale_after_resolve": 1.0,
   "window": [
-    460,
+    461,
     1000
   ]
 }

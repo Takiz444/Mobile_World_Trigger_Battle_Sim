@@ -93,6 +93,8 @@ static func encode_action(a: PlanAction) -> Dictionary:
 		d["unit"] = a.target_unit
 	if a.uses_hold():
 		d["hold"] = snappedf(a.hold, 0.01)
+	if a.delay > 0.0:
+		d["delay"] = snappedf(a.delay, 0.01)
 	return d
 
 
@@ -133,6 +135,8 @@ static func _decode_action(d: Dictionary) -> PlanAction:
 		a.target_unit = int(d["unit"])
 	if _is_number(d.get("hold")):
 		a.hold = float(d["hold"])
+	if _is_number(d.get("delay")):
+		a.delay = maxf(0.0, float(d["delay"]))
 	return a
 
 
@@ -315,6 +319,11 @@ static func decode_plan_checked(d: Dictionary, units: Array[UnitData], ms: Match
 					if not _finite_number(hold) or float(hold) < TurnPlan.MIN_HOLD - 0.001 or float(hold) > TurnPlan.TURN_SECONDS + 0.001:
 						return _bad("%s: malformed hold time" % where)
 					a.hold = float(hold)
+				if item.has("delay"):
+					var delay: Variant = item["delay"]
+					if not _finite_number(delay) or float(delay) < -0.001 or float(delay) > TurnPlan.TURN_SECONDS + 0.001:
+						return _bad("%s: malformed gap" % where)
+					a.delay = maxf(0.0, float(delay))
 				if a.needs_target():
 					return _bad("%s: %s has no target" % [where, card.card_name])
 				plan.add(u, a, lane_id)

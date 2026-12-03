@@ -53,7 +53,9 @@ static func _plan_unit(plan: TurnPlan, truth: MatchState, turn: int, i: int, u: 
 		if u.pos.distance_to(goal_pos) > want + 0.5:
 			var path := geo.nav_path(u.pos, ground_near(geo, goal_pos))
 			if path.size() >= 2:
-				var dest := along(path, maxf(0.0, geo.path_length(path) - want), TurnPlan.speed(data) * 4.5)
+				# Walk at most 3/4 of the turn, so the move always fits it.
+				var dest := along(path, maxf(0.0, geo.path_length(path) - want),
+					TurnPlan.speed(data) * TurnPlan.TURN_SECONDS * 0.75)
 				if dest.distance_to(u.pos) > 0.5 and geo.ground_ok(dest):
 					var mv := PlanAction.new(TriggerLibrary.get_move_card())
 					mv.set_point(dest, 0)

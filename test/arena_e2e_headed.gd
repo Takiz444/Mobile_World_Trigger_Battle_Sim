@@ -3,7 +3,7 @@ extends Node
 ## viewport pointer events (press / motion / release at on-screen positions):
 ##   1. turn starts with agent 1 planned (larger, ringed)
 ##   2. drag from agent 1 draws its path (hand floats while drawing)
-##   3. a card dragged onto the map; more cards tapped until the 6 s lane is
+##   3. a card dragged onto the map; more cards tapped until the 3 s lane is
 ##      full and the next agent comes up on its own
 ##   4. same for agents 2 and 3, then the turn plays (hit-stop / shake / pop-ups)
 ##   5. back to planning for turn 2
