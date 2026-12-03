@@ -47,6 +47,10 @@ const PALETTES := {
 ## character.
 const CUTAWAY_RADIUS := 2.6
 
+## Height (m) of the Trion wall on the zone border: above the facades that
+## line most borders, so it reads from any angle.
+const WALL_HEIGHT := 12.0
+
 ## Zone mask resolution (pixels per unit).
 const MASK_PPU := 4.0
 
@@ -303,6 +307,14 @@ func _build_solids_physics(layout: CityLayout) -> void:
 	add_child(body)
 
 
+## Roof level of layout building `index` (the first shapes of the Solids
+## body are the buildings, in layout order), or 0 for anything else.
+func building_floors(index: int) -> int:
+	if index < 0 or index >= _picks.size() or _picks[index] == null:
+		return 0
+	return int((_picks[index] as Node).get_meta(&"floors", 0))
+
+
 ## Taps: a thin body on every roof (meta floors / index, as CityBoard.pick
 ## expects) and a body over every sealed solid (floors -1: nobody stands
 ## there).
@@ -425,9 +437,9 @@ func _hide_signs(b: Dictionary) -> void:
 # --- Boundary -------------------------------------------------------------------
 
 ## The simulation boundary along the zone's edge: a red line on the ground
-## and a low translucent red curtain rising from it, so the edge reads from
-## any angle and through the gaps between buildings. (Everything outside is
-## shaded out by the city shaders.)
+## and the Trion wall standing on it (_build_wall), so the edge reads from
+## any angle, through the gaps between buildings and at street level in
+## first person. (Everything outside is shaded out by the city shaders.)
 func _build_frame() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
@@ -438,8 +450,6 @@ func _build_frame() -> void:
 	var st := LowPoly.begin()
 	var gy := HexCoord.GROUND_Y
 	var line := Color(2.2, 0.18, 0.12, 1.0)
-	var foot := Color(0.9, 0.05, 0.04, 0.3)
-	var top := Color(0.9, 0.05, 0.04, 0.0)
 	var w := 0.16
 	var ring := PackedVector2Array()
 	for p in zone:
@@ -452,29 +462,57 @@ func _build_frame() -> void:
 	for k in n:
 		var a := ring[k]
 		var b := ring[(k + 1) % n]
-		var nrm := (b - a).normalized().orthogonal()
-		var inward := nrm if Geometry2D.is_point_in_polygon((a + b) * 0.5 + nrm * 0.05, ring) else -nrm
 		# One clean band on the ground just inside the edge, mitred at the
 		# corners so the line runs straight and unbroken.
 		var ia := inner[k]
 		var ib := inner[(k + 1) % n]
 		LowPoly.face(st, [Vector3(a.x, gy + 0.05, a.y), Vector3(b.x, gy + 0.05, b.y),
 			Vector3(ib.x, gy + 0.05, ib.y), Vector3(ia.x, gy + 0.05, ia.y)], line, Vector3.UP)
-		# Curtain: fades out upward.
-		var h := 0.65
-		var verts := [Vector3(a.x, gy, a.y), Vector3(b.x, gy, b.y), Vector3(b.x, gy + h, b.y), Vector3(a.x, gy + h, a.y)]
-		var cols := [foot, foot, top, top]
-		for t in [[0, 1, 2], [0, 2, 3]]:
-			for idx in t:
-				st.set_color(cols[idx])
-				st.set_normal(Vector3(inward.x, 0, inward.y))
-				st.add_vertex(verts[idx])
 	var mi := MeshInstance3D.new()
 	mi.name = "Boundary"
 	mi.mesh = st.commit()
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	_build_wall(ring)
+
+
+## The Trion wall standing on the zone border (zone_wall.gdshader: glyph
+## rain, a rising scan band, a pulsing seam at its foot). UV.x runs in metres
+## along the border so the glyph columns flow on round every corner.
+func _build_wall(ring: PackedVector2Array) -> void:
+	var n := ring.size()
+	if n < 2:
+		return
+	var gy := HexCoord.GROUND_Y
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var along := 0.0
+	for k in n:
+		var a := ring[k]
+		var b := ring[(k + 1) % n]
+		var len := a.distance_to(b)
+		if len < 0.001:
+			continue
+		var nrm := (b - a).normalized().orthogonal()
+		var verts := [Vector3(a.x, gy, a.y), Vector3(b.x, gy, b.y),
+			Vector3(b.x, gy + WALL_HEIGHT, b.y), Vector3(a.x, gy + WALL_HEIGHT, a.y)]
+		var uvs := [Vector2(along, 0.0), Vector2(along + len, 0.0), Vector2(along + len, 1.0), Vector2(along, 1.0)]
+		for idx in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(Vector3(nrm.x, 0.0, nrm.y))
+			st.set_uv(uvs[idx])
+			st.add_vertex(verts[idx])
+		along += len
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://levels/board/zone_wall.gdshader")
+	mat.set_shader_parameter("height", WALL_HEIGHT)
+	var wall := MeshInstance3D.new()
+	wall.name = "TrionWall"
+	wall.mesh = st.commit()
+	wall.material_override = mat
+	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Never a tap target or a sight blocker: it is drawn only.
+	add_child(wall)
 
 
 ## `ring` moved `w` inward at every corner (mitre joints, capped so a sharp

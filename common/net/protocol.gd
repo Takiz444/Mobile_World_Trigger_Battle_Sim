@@ -40,8 +40,12 @@ extends RefCounted
 ##     (TriggerCard.trion_use_cost) and standard Trion is rebalanced for
 ##     the x3 hits (see TriggerLibrary.STANDARD_TRION_HP). Older clients
 ##     would predict different Trion, so they must update.
-const VERSION := 14
-const MIN_SUPPORTED := 14
+## 15: battle zones rebuilt (borders keep to curbs, cross streets squarely
+##     and keep out of buildings); "map" zone indices point at different
+##     zones, so older clients must update. A roof spot must be inside the
+##     zone at every probe point (CityGeometry.level_ok), as the floor is.
+const VERSION := 15
+const MIN_SUPPORTED := 15
 
 
 static func is_supported(client_version: int, min_supported: int = MIN_SUPPORTED) -> bool:

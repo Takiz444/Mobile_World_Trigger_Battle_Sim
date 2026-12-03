@@ -2,14 +2,21 @@ class_name MapPreview
 extends SubViewportContainer
 ## A slowly orbiting 3D view of a Tokyo battle zone, drawn by the same
 ## TokyoCity renderer as the battle board, in its own little world (a
-## SubViewport): the queue screen's "where you might fight" while searching,
-## and the real battlefield once a match is found.
+## SubViewport): the queue screen's "where you might fight" while searching
+## and the real battlefield once a match is found, the match-found splash,
+## and a hosted room's "waiting for your friend".
+##
+## Building a zone takes a few hundred milliseconds (more on the Web), so
+## show_section waits two frames first (the screen that holds the preview
+## is already drawn when the build stalls) and nothing rebuilds on a timer.
 ##
 ## In the pixel look the world renders at 1/PixelToon.PIXEL_SIZE resolution
 ## and is upscaled unsmoothed, like the board.
 
 ## Shown under the view: "Shibuya — Scramble Crossing".
 signal place_changed(place: String)
+## A zone started building (`place`: its name).
+signal loading(place: String)
 
 ## Degrees per second the camera circles the zone.
 const ORBIT_DEG_SEC := 9.0
@@ -66,6 +73,13 @@ func show_section(s: Dictionary) -> void:
 	if lay == null:
 		return
 	_busy = true
+	loading.emit(TokyoMap.place_name(s))
+	if is_inside_tree():
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if not is_inside_tree():
+			_busy = false
+			return
 	if _city != null and is_inside_tree():
 		var out := create_tween()
 		out.tween_property(self, "modulate:a", 0.0, FADE_SEC)

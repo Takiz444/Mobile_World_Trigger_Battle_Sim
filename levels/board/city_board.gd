@@ -39,6 +39,9 @@ var _pressed := false
 ## Screen position of the tap being reported by point_selected (INF otherwise),
 ## so listeners can also hit-test what is drawn there (e.g. a character's body).
 var last_tap_screen := Vector2.INF
+## Whether the tap point_selected reports landed on a building's wall (see
+## pick); only meaningful while point_selected is being emitted.
+var last_tap_wall := false
 ## The point point_selected reports for a tap that misses the board.
 const OFF_BOARD := Vector2(100000, 100000)
 var _hover := Vector2.INF
@@ -95,25 +98,35 @@ func _unhandled_input(event: InputEvent) -> void:
 			if hit.is_empty():
 				hit = { "point": OFF_BOARD, "level": 0, "building": -1 }
 			last_tap_screen = event.position
+			last_tap_wall = bool(hit.get("wall", false))
 			point_selected.emit(hit["point"], int(hit["level"]), int(hit["building"]))
 			last_tap_screen = Vector2.INF
+			last_tap_wall = false
 
 
-## What lies under screen position `screen`: {point, level, building} — a
-## roof if one is in the way, else the street — or {} off the board.
+## What lies under screen position `screen`: {point, level, building, wall?}
+## — a roof if one is in the way, else a building's wall (`wall` true, the
+## point just inside it, `level` its roof: from street level, and in first
+## person, walls are all there is to tap), else the street — or {} off the
+## board.
 func pick(screen: Vector2) -> Dictionary:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return {}
 	var origin := cam.project_ray_origin(screen)
 	var normal := cam.project_ray_normal(screen)
+	var space := get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.create(origin, origin + normal * 10000.0)
 	query.collision_mask = PICK_LAYER
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var hit := space.intersect_ray(query)
+	var wall := _wall_hit(space, origin, normal)
 	if not hit.is_empty() and (hit["collider"] as Object).has_meta(&"floors"):
 		var p: Vector3 = hit["position"]
 		var col: Object = hit["collider"]
-		return { "point": Vector2(p.x, p.z), "level": int(col.get_meta(&"floors")), "building": int(col.get_meta(&"index")) }
+		if wall.is_empty() or origin.distance_to(p) <= float(wall["dist"]) + 0.05:
+			return { "point": Vector2(p.x, p.z), "level": int(col.get_meta(&"floors")), "building": int(col.get_meta(&"index")) }
+	if not wall.is_empty():
+		return { "point": wall["point"], "level": wall["level"], "building": wall["building"], "wall": true }
 	# The street plane.
 	if absf(normal.y) < 1e-6:
 		return {}
@@ -125,6 +138,26 @@ func pick(screen: Vector2) -> Dictionary:
 	if _bounds.has_area() and not _bounds.has_point(p2):
 		return {}
 	return { "point": p2, "level": 0, "building": -1 }
+
+
+## The first building wall (TokyoCity vision solids, which match the rules
+## exactly) along a ray, or {}: {point (just inside the wall), level (its
+## roof), building (layout index), dist}.
+func _wall_hit(space: PhysicsDirectSpaceState3D, origin: Vector3, normal: Vector3) -> Dictionary:
+	if _tokyo == null:
+		return {}
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + normal * 10000.0)
+	query.collision_mask = TokyoCity.COLLISION_LAYER
+	var hit := space.intersect_ray(query)
+	if hit.is_empty():
+		return {}
+	var index := int(hit.get("shape", -1))
+	var floors := _tokyo.building_floors(index)
+	if floors <= 0:
+		return {}   # a sealed solid or an elevated deck: not a building
+	var p: Vector3 = (hit["position"] as Vector3) + Vector3(normal.x, 0.0, normal.z).normalized() * 0.05
+	return { "point": Vector2(p.x, p.z), "level": floors, "building": index,
+		"dist": origin.distance_to(hit["position"]) }
 
 
 # --- Map ------------------------------------------------------------------------

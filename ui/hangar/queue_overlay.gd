@@ -1,8 +1,8 @@
 class_name QueueOverlay
 extends Control
 ## Ranked search, full screen: a slowly orbiting 3D preview of a Tokyo battle
-## zone (MapPreview: a different possible battlefield every few seconds,
-## then the real one once a match is found), the radar with the search clock,
+## zone (MapPreview: one possible battlefield per search, then the real one
+## once a match is found), the radar with the search clock,
 ## who else is searching, your squad, the opponent's character types once
 ## found, rotating tips while you wait, and Cancel. When an opponent is found
 ## the radar flashes green.
@@ -18,8 +18,6 @@ const TIPS := [
 	["Lead Bullet", "A Lead Bullet hit weighs the target down so it can't move for a while."],
 ]
 const TIP_SEC := 5.0
-## Seconds each possible battlefield is shown while searching.
-const PREVIEW_SEC := 9.0
 
 var hub: HangarUI
 var _radar: BaseFx.Radar
@@ -41,7 +39,6 @@ var _found := false
 var _preview: MapPreview
 var _preview_cap: Label
 var _preview_place: Label
-var _preview_t := 0.0
 var _battlefield_known := false
 var _enemy_card: Control
 var _enemy_box: VBoxContainer
@@ -193,6 +190,7 @@ func _build_preview() -> Control:
 	_preview_place = UiTheme.display_label("Tokyo", 22)
 	words.add_child(_preview_place)
 	_preview.place_changed.connect(func(place: String) -> void: _preview_place.text = place)
+	_preview.loading.connect(func(place: String) -> void: _preview_place.text = "Scanning %s…" % place.get_slice(" — ", 0))
 	return frame
 
 
@@ -227,7 +225,6 @@ func show_battlefield(section: Dictionary, enemy: Array) -> void:
 func open(mode: String, units: Array[UnitData]) -> void:
 	_found = false
 	_battlefield_known = false
-	_preview_t = 0.0
 	_preview_cap.text = "POSSIBLE BATTLEFIELD"
 	_preview_cap.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_preview.show_random(randi())
@@ -313,11 +310,6 @@ func _process(delta: float) -> void:
 	if not _found:
 		_elapsed += delta
 	_clock.text = HangarUI.clock(_elapsed)
-	if not _battlefield_known:
-		_preview_t += delta
-		if _preview_t >= PREVIEW_SEC:
-			_preview_t = 0.0
-			_preview.show_random(randi())
 	_tip_t += delta
 	if _tip_t >= TIP_SEC:
 		_tip_t = 0.0

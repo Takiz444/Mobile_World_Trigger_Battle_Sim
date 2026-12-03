@@ -11,6 +11,7 @@ extends Node
 ## splash, enemy types shown). fp: the first character tapped on the board,
 ## seen from its eyes; walk: mid-replay, overview zoomed on a walking figure.
 ## `turns` plays that many empty local turns first (the enemy AI advances).
+## The last argument can also be `border`: a stretch of the zone border.
 
 const FRAMES := 45
 
@@ -67,7 +68,7 @@ func _ready() -> void:
 				var splash := MatchFoundOverlay.new()
 				hangar.add_child(splash)
 				splash.play({ "mode": "RANKED · LIVE", "opponent": "Opponent", "note": "40 s turns · fog of war",
-					"enemy": _sample_enemy() }, hangar.units)
+					"enemy": _sample_enemy(), "map": TokyoMap.random_section(11) }, hangar.units)
 				for _i in 40:
 					await get_tree().process_frame
 			_:
@@ -104,6 +105,15 @@ func _ready() -> void:
 			var u: UnitState = ctl._player_states[0]
 			cam.screen_offset_px = Vector2.ZERO
 			cam.recenter(Vector3(u.pos.x + 1.0, 0, u.pos.y - 0.5))
+			(main.get_node("UILayer") as CanvasLayer).visible = false
+		elif args.size() > 4 and args[4] == "border":
+			# A stretch of the zone border (its first corner), HUD hidden.
+			var ctl := main.get_node("MatchController") as MatchController
+			var zone: PackedVector2Array = ctl._ms.layout.zone if ctl._ms.layout != null else PackedVector2Array()
+			cam.screen_offset_px = Vector2.ZERO
+			if zone.size() > 1:
+				var at := zone[0].lerp(zone[1], 0.3)
+				cam.recenter(Vector3(at.x, 0, at.y))
 			(main.get_node("UILayer") as CanvasLayer).visible = false
 		elif args.size() > 4 and args[4] == "center":
 			var board := main.get_node("CityBoard") as CityBoard

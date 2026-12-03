@@ -377,9 +377,11 @@ func start_practice() -> void:
 		return
 	MatchSession.mode = MatchSession.Mode.LOCAL
 	MatchSession.live = false
-	# The Training AI fields the sample squad (MatchController).
+	# The battlefield is picked now so the splash can show it; the Training
+	# AI fields the sample squad (MatchController).
+	MatchSession.local_seed = randi() & 0x7FFFFFFF
 	_launch({ "mode": "PRACTICE · VS AI", "opponent": "Training AI", "note": "Offline · no clock",
-		"enemy": TriggerLibrary.sample_units() })
+		"enemy": TriggerLibrary.sample_units(), "map": TokyoMap.random_section(MatchSession.local_seed) })
 
 
 ## The guided 3-turn tutorial match on the compact courtyard (no account).
@@ -479,7 +481,8 @@ func join_room(code: String) -> void:
 	MatchSession.live_url = _conn.live_url
 	var scout := await _scout_match()
 	_launch({ "mode": "FRIENDLY · ROOM %s" % id, "opponent": "Your friend",
-		"note": "Live turns" if MatchSession.live else "Turns can wait", "enemy": scout.get("enemy", []) })
+		"note": "Live turns" if MatchSession.live else "Turns can wait", "enemy": scout.get("enemy", []),
+		"map": scout.get("map", {}) })
 
 
 ## Ranked matchmaking in `mode` ("live" or "async"): connects, ensures an
@@ -518,7 +521,7 @@ func find_ranked(mode: String, guest_name: String) -> void:
 	var acc := account()
 	_launch({ "mode": "RANKED · %s" % ("LIVE" if MatchSession.live else "SLOW MATCH"),
 		"opponent": "Opponent", "note": "%s · fog of war" % ("%d s turns" % Ladder.LIVE_TURN_SEC if MatchSession.live else "Turns over hours"),
-		"rank": str(acc.get("arena", "")), "enemy": scout.get("enemy", []) })
+		"rank": str(acc.get("arena", "")), "enemy": scout.get("enemy", []), "map": scout.get("map", {}) })
 
 
 ## What a matched player may know before the battle: the battlefield and the

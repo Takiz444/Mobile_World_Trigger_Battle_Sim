@@ -20,7 +20,8 @@ func _init() -> void:
 
 
 ## `info`: {mode, opponent, note, rank?, enemy?: Array of UnitData (their
-## types are shown, not their loadouts)}.
+## types are shown, not their loadouts), map?: the battlefield (TokyoMap
+## section; shown as an orbiting 3D preview)}.
 func play(info: Dictionary, units: Array[UnitData]) -> void:
 	add_child(BaseFx.backdrop())
 	var flash := ColorRect.new()
@@ -54,7 +55,25 @@ func play(info: Dictionary, units: Array[UnitData]) -> void:
 	var theirs := _side(str(info.get("opponent", "Opponent")).to_upper(), units, true, enemy)
 	sides.add_child(theirs)
 
-	var note := UiTheme.label("%s  ·  Deploying to Tokyo…" % str(info.get("note", "")), 15, UiTheme.TEXT_DIM)
+	# The battlefield, built before the choreography starts (a build stalls a
+	# few hundred ms: better before the slam than in the middle of it).
+	var map: Dictionary = info.get("map", {}) if info.get("map") is Dictionary else {}
+	var where := ""
+	if not map.is_empty() and not TokyoMap.is_sheet(map):
+		var frame := UiKit.card(UiTheme.BG_DEEP, Color(UiTheme.ACCENT, 0.45), 12, 0)
+		frame.custom_minimum_size = Vector2(640, 200)
+		frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		frame.clip_contents = true
+		col.add_child(frame)
+		var preview := MapPreview.new()
+		frame.add_child(preview)
+		where = TokyoMap.place_name(map)
+		modulate.a = 0.0
+		await preview.show_section(map)
+		if not is_inside_tree():
+			return
+	var note := UiTheme.label("%s  ·  Deploying to %s…" % [str(info.get("note", "")),
+		where if where != "" else "Tokyo"], 15, UiTheme.TEXT_DIM)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(note)
 	var bar_box := CenterContainer.new()

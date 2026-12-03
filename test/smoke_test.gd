@@ -52,6 +52,7 @@ func _run() -> void:
 	await _check_physics_matches_rules()
 	_check_planning_ui()
 	await _check_first_person()
+	_check_jump_landing()
 
 	for turn in range(3):
 		if _controller._overlay.visible:
@@ -340,6 +341,49 @@ func _check_physics_matches_rules() -> void:
 
 func _ray_clear(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> bool:
 	return space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, CityBuildings.COLLISION_LAYER)).is_empty()
+
+
+## Grasshopper: tapping a building (its roof's middle, or a wall from the
+## street) lands on that roof within reach; a street tap past reach is
+## shortened to the farthest legal spot instead of refused.
+func _check_jump_landing() -> void:
+	var geo := _controller._ms.geometry()
+	var unit := _timeline.get_current_unit()
+	var u: UnitState = _controller._player_states[unit]
+	var a := PlanAction.new(TriggerLibrary.get_card("Grasshopper"))
+	var plan := _timeline.get_plan()
+	var lane := plan.lane(unit, TurnPlan.MOVE_LANE)
+	lane.clear()
+	lane.append(a)
+	# The nearest building whose roof is within reach of the character.
+	var pick := -1
+	var best := INF
+	for i in geo.rects.size():
+		var box: Dictionary = geo.rects[i]
+		var near := CityBox.clamp_inside(box, u.pos, 0.3)
+		var d := near.distance_to(u.pos)
+		if d < CityGeometry.JUMP_RANGE - 0.5 and d < best and geo.level_ok(near, int(box["floors"])):
+			best = d
+			pick = i
+	if pick == -1:
+		print("  skip: no roof within reach of %s" % u.unit_data.unit_name)
+	else:
+		var box: Dictionary = geo.rects[pick]
+		var roof := int(box["floors"])
+		var centre: Vector2 = box["c"]
+		var got := _controller._jump_landing(a, centre, roof, 0)
+		_check(got.has("pos") and int(got["level"]) == roof and (got["pos"] as Vector2).distance_to(u.pos) <= CityGeometry.JUMP_RANGE
+			and geo.rect_at(got["pos"]) != -1,
+			"jump: tapping a roof's middle lands on that roof, within reach (%s)" % str(got.get("why", "ok")))
+		_board.last_tap_wall = true
+		var wall := _controller._jump_landing(a, CityBox.clamp_inside(box, u.pos, 0.05), roof, 0)
+		_board.last_tap_wall = false
+		_check(wall.has("pos") and int(wall["level"]) == roof, "jump: tapping a building's wall lands on its roof")
+	var far := u.pos + Vector2.from_angle(u.facing) * 12.0
+	var shortened := _controller._jump_landing(a, far, 0, -1)
+	_check(not shortened.has("pos") or (shortened["pos"] as Vector2).distance_to(u.pos) <= CityGeometry.JUMP_RANGE,
+		"jump: a street tap past reach lands within reach (or says why not)")
+	lane.clear()
 
 
 ## Tapping a character takes the camera into its eyes and Esc brings the
