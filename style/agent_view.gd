@@ -118,6 +118,7 @@ func _draw() -> void:
 	_floor(cols, rows, cx, floor_y)
 	_pad(cx, floor_y, lift)
 	_motes(cx, floor_y)
+	_sparkles(cx, floor_y)
 	_orbit_cubes(false, lift)
 	_sprite(lift)
 	_held_cubes(lift)
@@ -139,6 +140,10 @@ func _r(x: float, y: float, w: float = 1.0, h: float = 1.0) -> Rect2:
 func _beam(cols: int, cx: float, floor_y: int) -> void:
 	var blue := DosStyle.c(DosStyle.BLUE)
 	var scan := DosStyle.c(DosStyle.LBLUE)
+	var aura := int(_look.get("aura", -1))
+	if aura >= 0:
+		# A skin's stage: its scan lines in the skin's colour.
+		scan = DosStyle.c(DosStyle.tones(aura).x)
 	var drift := int(_t * 5.0)
 	const FADE := 2       # dithered columns each side, rows at the top
 	for y in floor_y:
@@ -211,15 +216,43 @@ func _ellipse(cx: float, cy: float, rx: float, ry: float, col: Color, filled: bo
 			draw_rect(_r(x, cy + dy - run + 1.0, 1, run), col)
 
 
-## Trion motes rising in the beam (deterministic, not random).
+## Trion motes rising in the beam (deterministic, not random). A skin's
+## aura colours them; Sakura's petals drift down instead, swaying.
 func _motes(cx: float, floor_y: int) -> void:
-	for i in 12:
+	var aura := int(_look.get("aura", -1))
+	var tone := DosStyle.tones(aura) if aura >= 0 else Vector2i(DosStyle.LCYAN, DosStyle.CYAN)
+	var petals := bool(_look.get("petals", false))
+	for i in (16 if aura >= 0 else 12):
 		var h1 := fposmod(sin(i * 12.9898) * 43758.5453, 1.0)
 		var h2 := fposmod(sin(i * 78.233) * 12345.678, 1.0)
 		var speed := 3.0 + h2 * 5.0
-		var y := floor_y - fposmod(_t * speed + h1 * floor_y, float(floor_y))
-		var x := cx - 16.0 + h1 * 32.0 + sin(_t * 1.3 + i) * 1.0
-		draw_rect(_r(x, y), DosStyle.c(DosStyle.LCYAN if i % 3 == 0 else DosStyle.CYAN))
+		var fall := fposmod(_t * speed + h1 * floor_y, float(floor_y))
+		var y := fall if petals else floor_y - fall
+		var x := cx - 16.0 + h1 * 32.0 + sin(_t * (2.1 if petals else 1.3) + i) * (2.5 if petals else 1.0)
+		var col := DosStyle.c(tone.x if i % 3 == 0 else tone.y)
+		draw_rect(_r(x, y), col)
+		if petals and i % 2 == 0:
+			draw_rect(_r(x + 1.0, y), col)   # a petal is two pixels wide
+
+
+## Rarer skins: four-point stars twinkling around the character, each on
+## its own beat (deterministic).
+func _sparkles(cx: float, floor_y: int) -> void:
+	if not bool(_look.get("sparkle", false)) or _rebuild < 1.0:
+		return
+	var aura := int(_look.get("aura", DosStyle.YELLOW))
+	var spots := [Vector2(-19, 10), Vector2(17, 6), Vector2(-14, 30), Vector2(20, 26), Vector2(-21, 44), Vector2(15, 41)]
+	for k in spots.size():
+		var phase := fposmod(_t * 0.9 + k * 0.37, 1.0)
+		if phase > 0.45:
+			continue
+		var p: Vector2 = Vector2(cx, _canvas.y) + spots[k]
+		var big := phase > 0.12 and phase < 0.3
+		var col := DosStyle.c(DosStyle.WHITE if big else aura)
+		draw_rect(_r(p.x, p.y), col)
+		if big:
+			for o in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+				draw_rect(_r(p.x + o.x, p.y + o.y), DosStyle.c(aura))
 
 
 ## Grasshopper: a short hop every few seconds. Art pixels up.
@@ -328,7 +361,7 @@ func _glint(lift: int) -> void:
 
 ## A blink every few seconds: the eyes shut to a line.
 func _blink(lift: int) -> void:
-	if _rebuild < 1.0 or fposmod(_t, 3.7) > 0.13:
+	if _rebuild < 1.0 or fposmod(_t, 3.7) > 0.13 or bool(_look.get("visor", false)):
 		return
 	for e in PixelAgent.EYES:
 		var x := _canvas.x + e.x

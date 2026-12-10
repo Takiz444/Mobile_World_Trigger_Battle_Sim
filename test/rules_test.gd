@@ -26,6 +26,7 @@ func _ready() -> void:
 	_test_attacks()
 	_test_shields()
 	_test_triggers()
+	_test_shop_triggers()
 	_test_trion_spend()
 	_test_simultaneity()
 	_test_visibility()
@@ -590,6 +591,115 @@ func _test_triggers() -> void:
 	p0.add(0, _point("Spider", Vector2(14, 10)))
 	TurnEngine.new().resolve(ms, p0, _plan_for(ms, 1))
 	_check(ms.wires.size() == 1 and (ms.wires[0]["pos"] as Vector2).distance_to(Vector2(7, 10)) < 0.01, "Spider wires go only within reach")
+
+
+## The Shop's triggers (ShopCatalog.TRIGGERS): each one's trick.
+func _test_shop_triggers() -> void:
+	for card_name in ShopCatalog.TRIGGERS:
+		_check(TriggerLibrary.get_card(card_name) != null, "shop trigger %s is in the library" % card_name)
+
+	# Senku: a blade that reaches 2.5 hexes; Kogetsu can't from there.
+	var ms := _arena()
+	_duel(ms, Vector2(5, 10), Vector2(8.5, 10), 0, 1)
+	var senku_hp := _fire(ms, "Senku")
+	ms = _arena()
+	_duel(ms, Vector2(5, 10), Vector2(8.5, 10), 0, 1)
+	var kogetsu_hp := _fire(ms, "Kogetsu")
+	_check(senku_hp < FULL and kogetsu_hp == FULL, "Senku slashes from 3.5 m where Kogetsu can't (%d / %d)" % [senku_hp, kogetsu_hp])
+
+	# Meteora: the blast also hits an enemy next to the target (half a
+	# hit), not one further away.
+	ms = _arena()
+	var data := TestUnits.legacy()
+	ms.setup_team(0, _typed([UnitState.new(data[1], 0, Vector2(5, 10), 0.0)]))
+	ms.setup_team(1, _typed([UnitState.new(data[1], 1, Vector2(10, 10), PI),
+		UnitState.new(data[1], 1, Vector2(11.3, 10), PI), UnitState.new(data[1], 1, Vector2(10, 16), PI)]))
+	_fire(ms, "Meteora")
+	var hit_dmg: int = FULL - ms.teams[1][0].trion_hp
+	var blast_dmg: int = FULL - ms.teams[1][1].trion_hp
+	_check(hit_dmg > 0 and blast_dmg > 0 and blast_dmg < hit_dmg and ms.teams[1][2].trion_hp == FULL,
+		"Meteora's blast hits a bystander for less (%d vs %d) and misses one 6 m off" % [blast_dmg, hit_dmg])
+
+	# Starmaker: no damage, but the target is in sight through anything
+	# until the mark wears off.
+	ms = _arena()
+	_duel(ms, Vector2(5, 10), Vector2(10, 10), 1, 1)
+	_check(_fire(ms, "Starmaker") == FULL and ms.teams[1][0].mark_time > 0.0, "Starmaker marks without damage")
+	var marked: UnitState = ms.teams[1][0]
+	marked.pos = Vector2(26, 26)
+	marked.facing = 0.0
+	_check(Visibility.spotted(ms, 0, marked), "a marked enemy is in sight far out of view")
+	marked.mark_time = 0.0
+	_check(not Visibility.spotted(ms, 0, marked), "the mark wears off")
+
+	# Chameleon: invisible to eyes (radar still shows it) until an enemy is
+	# right next to it; attacking ends it.
+	ms = _arena()
+	_duel(ms, Vector2(4, 10), Vector2(11, 10), 1, 1)
+	var p1 := _plan_for(ms, 1)
+	p1.add(0, PlanAction.new(TriggerLibrary.get_card("Chameleon")))
+	TurnEngine.new().resolve(ms, _plan_for(ms, 0), p1)
+	var ghost: UnitState = ms.teams[1][0]
+	_check(ghost.cloaked and Visibility.enemy_states(ms, 0)[ghost] == Visibility.State.RADAR,
+		"Chameleon hides a character in plain view (radar only)")
+	ghost.pos = Vector2(5.5, 10)
+	_check(Visibility.enemy_states(ms, 0)[ghost] == Visibility.State.SIGHT, "Chameleon is seen from right next to it")
+	ms = _arena()
+	_duel(ms, Vector2(4, 10), Vector2(11, 10), 1, 1)
+	p1 = _plan_for(ms, 1)
+	p1.add(0, PlanAction.new(TriggerLibrary.get_card("Chameleon")))
+	var shot := PlanAction.new(TriggerLibrary.get_card("Asteroid"))
+	shot.target_unit = 0
+	p1.add(0, shot)
+	TurnEngine.new().resolve(ms, _plan_for(ms, 0), p1)
+	_check(not ms.teams[1][0].cloaked and ms.teams[0][0].trion_hp < FULL, "attacking ends Chameleon")
+
+	# Teleporter: stays put while it charges, then is at the far spot.
+	ms = _arena()
+	_duel(ms, Vector2(5, 10), Vector2(20, 20), 1, 1)
+	var p0 := _plan_for(ms, 0)
+	p0.add(0, _point("Teleporter", Vector2(10, 10)))
+	_check(TurnPlan.lane_for(TriggerLibrary.get_card("Teleporter")) == TurnPlan.MOVE_LANE
+		and p0.unit_error(ms, ms.teams[0][0], 0) == "", "Teleporter goes in the Movement lane")
+	var engine := TurnEngine.new()
+	engine.begin(ms, p0, _plan_for(ms, 1))
+	while engine.time < CityGeometry.TELEPORT_TIME * 0.5:
+		engine.step()
+	_check(ms.teams[0][0].pos.distance_to(Vector2(5, 10)) < 0.01, "a teleport doesn't slide through the gap")
+	while not engine.done():
+		engine.step()
+	_check(ms.teams[0][0].pos.distance_to(Vector2(10, 10)) < 0.01, "a teleport lands on its spot")
+	var far := _plan_for(ms, 0)
+	far.add(0, _point("Teleporter", ms.teams[0][0].pos + Vector2(CityGeometry.TELEPORT_RANGE + 1.0, 0)))
+	_check(far.unit_error(ms, ms.teams[0][0], 0) != "", "Teleporter can't reach past its range")
+
+	# Thruster: a street dash much faster than walking, with a range cap.
+	ms = _arena()
+	_duel(ms, Vector2(5, 10), Vector2(20, 22), 1, 1)
+	var walk := _plan_for(ms, 0)
+	walk.add(0, _point("Move", Vector2(13, 10)))
+	var dash := _plan_for(ms, 0)
+	dash.add(0, _point("Thruster", Vector2(13, 10)))
+	var t_walk := walk.move_used(ms, ms.teams[0][0], 0)
+	var t_dash := dash.move_used(ms, ms.teams[0][0], 0)
+	_check(t_dash > 0.0 and absf(t_walk / t_dash - CityGeometry.DASH_BOOST) < 0.05,
+		"Thruster dashes %.1fx as fast as walking (%.2f s vs %.2f s)" % [CityGeometry.DASH_BOOST, t_dash, t_walk])
+	var long_dash := _plan_for(ms, 0)
+	long_dash.add(0, _point("Thruster", Vector2(5, 10) + Vector2(0, CityGeometry.DASH_RANGE + 2.0)))
+	_check(long_dash.unit_error(ms, ms.teams[0][0], 0) != "", "Thruster can't dash past its range")
+	TurnEngine.new().resolve(ms, dash, _plan_for(ms, 1))
+	_check(ms.teams[0][0].pos.distance_to(Vector2(13, 10)) < 0.01, "a dash arrives")
+
+	# Snapshots carry the new state (client/server desync checks).
+	ms = _arena()
+	_duel(ms, Vector2(5, 10), Vector2(10, 10), 1, 1)
+	ms.teams[1][0].cloaked = true
+	ms.teams[1][0].mark_time = 2.5
+	var snap: Dictionary = JSON.parse_string(JSON.stringify(PlanCodec.encode_state(ms)))
+	var copy := _clone(ms)
+	PlanCodec.apply_state(copy, snap)
+	_check(copy.teams[1][0].cloaked and is_equal_approx(copy.teams[1][0].mark_time, 2.5) and PlanCodec.state_matches(copy, snap),
+		"state snapshots carry Chameleon and Starmaker marks")
 
 
 func _test_simultaneity() -> void:

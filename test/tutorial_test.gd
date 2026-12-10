@@ -14,6 +14,9 @@ var _failed := 0
 
 func _ready() -> void:
 	SquadStore.persist = false
+	Wallet.persist = false   # nor the player's coins
+	WalletClient.offline = true   # and never claim coins from a real server
+	HangarUI.offline = true
 	SquadStore.reset_tutorial_progress_for_test()
 	_run.call_deferred()
 

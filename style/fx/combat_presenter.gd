@@ -97,6 +97,8 @@ func present(events: Array) -> void:
 		match int(ev["phase"]):
 			CombatEvent.Phase.STATE:
 				_present_state(ev, fx, sfx)
+			CombatEvent.Phase.MOVEMENT:
+				_present_move(ev, fx, sfx)
 			CombatEvent.Phase.DEFENSE:
 				if on_board(actor):
 					fx.shield_flash(units_view.chest_pos(actor), Vector3.ZERO, DosStyle.BLOCK, true)
@@ -104,7 +106,8 @@ func present(events: Array) -> void:
 				if actor != null and target != null and actor != target and actor.team != target.team:
 					attacks.append(ev)
 			CombatEvent.Phase.RESOLUTION:
-				if target != null and (int(ev["damage"]) > 0 or str(ev["message"]).contains("weighed down")):
+				if target != null and (int(ev["damage"]) > 0 or str(ev["message"]).contains("weighed down") \
+						or str(ev["message"]).contains("is marked")):
 					results.append(ev)
 	if attacks.is_empty() and results.is_empty():
 		return
@@ -154,6 +157,11 @@ func present(events: Array) -> void:
 		var from_dir := Vector3.ZERO
 		if not shot.is_empty():
 			from_dir = (shot["from"] as Vector3) - at
+		if damage <= 0 and str(ev["message"]).contains("is marked"):
+			fx.ring(at, DosStyle.c(DosStyle.YELLOW), 1.3, false, Vector3.UP)
+			sfx.icon(units_view.head_pos(target), "Starmaker", 1.0)
+			sfx.popup(units_view.head_pos(target) + Vector3(0, 0.3, 0), "MARKED", DosStyle.ACTIVE, 2 if punch else 1)
+			continue
 		if damage <= 0:
 			fx.weight_drop(at, DosStyle.c(DosStyle.DGRAY), DosStyle.INK)
 			sfx.popup(units_view.head_pos(target), "WEIGHTED", DosStyle.DIM, 2 if punch else 1)
@@ -203,6 +211,8 @@ func _shot(ev: Dictionary) -> Dictionary:
 		"actor": actor, "target": target, "card": card, "art": art, "melee": melee,
 		"from": units_view.chest_pos(actor), "to": units_view.chest_pos(target),
 		"missed": message.contains("misses"),
+		# Caught in a Meteora / Tomahawk blast (no shot of its own).
+		"splash": message.contains(" blast for "),
 		"blocked": message.contains("shields stopped") and not message.contains("shields stopped 0)"),
 		"core": DosStyle.c(int(art["core"])), "edge": DosStyle.c(int(art["edge"])),
 	}
@@ -215,14 +225,23 @@ func _wind_up(shot: Dictionary, fx: BoardFx, sfx: ScreenFx) -> void:
 	var core: Color = shot["core"]
 	var edge: Color = shot["edge"]
 	var recipe := str(shot["art"]["fx"])
+	if shot["splash"]:
+		return
 	units_view.play_windup(actor, to, shot["melee"], ATTACK_DELAY)
 	var aim := from + (to - from).normalized() * 0.4 + Vector3(0, 0.15, 0)
 	match recipe:
 		"blade_heavy":
 			if punch:
 				sfx.focus_lines(from, core, ATTACK_DELAY + 0.1)
-		"cubes", "cubes_curve", "cubes_homing":
+		"cubes", "cubes_curve", "cubes_homing", "cubes_blast", "cubes_curve_blast":
 			fx.charge(from + Vector3(0, 0.55, 0), core, edge, 3, ATTACK_DELAY)
+		"tracer":
+			fx.charge(from + Vector3(0, 0.55, 0), core, edge, 1, ATTACK_DELAY)
+			sfx.glint(aim, DosStyle.ACTIVE)
+		"blade_long":
+			sfx.focus_lines(from, core, ATTACK_DELAY + 0.1)
+		"beam_quick":
+			sfx.glint(aim, DosStyle.ACTIVE)
 		"cube_heavy":
 			fx.charge(from + Vector3(0, 0.55, 0), core, edge, 2, ATTACK_DELAY)
 		"beam":
@@ -241,8 +260,31 @@ func _release(shot: Dictionary, fx: BoardFx, _sfx: ScreenFx) -> float:
 	var core: Color = shot["core"]
 	var edge: Color = shot["edge"]
 	var missed: bool = shot["missed"]
+	if shot["splash"]:
+		# The blast reaches bystanders a beat after the main shot lands.
+		_later(0.32, func() -> void: fx.explosion(to, core, edge, 0.6))
+		return 0.34
 	units_view.play_attack(actor, to, shot["melee"])
 	match str(shot["art"]["fx"]):
+		"blade_long":
+			# Senku: the blade stretches out — a wide arc and its echo.
+			fx.slash_arc(to, to - from, core, edge, 1.5, -20.0)
+			fx.slash_arc(to, to - from, edge, DosStyle.INK, 1.7, -12.0, 0.05)
+			fx.slash_arc(to, to - from, core, edge, 1.2, 25.0, 0.1)
+			return 0.1
+		"beam_quick":
+			return fx.beam(from, to, core, edge, false, missed)
+		"cubes_blast", "cubes_curve_blast":
+			var mode := "curve" if str(shot["art"]["fx"]) == "cubes_curve_blast" else "straight"
+			var t := fx.volley(from + Vector3(0, 0.55, 0), to, core, edge, 4, mode, missed)
+			if not missed:
+				_later(t, func() -> void:
+					fx.explosion(to, core, edge)
+					if camera != null:
+						camera.shake(0.35))
+			return t
+		"tracer":
+			return fx.volley(from + Vector3(0, 0.55, 0), to, core, edge, 1, "homing", missed)
 		"blade_heavy":
 			fx.slash_arc(to, to - from, core, edge, 0.95, -38.0)
 			fx.slash_arc(to, to - from, edge, DosStyle.INK, 1.1, -30.0, 0.05)
@@ -273,6 +315,30 @@ func _release(shot: Dictionary, fx: BoardFx, _sfx: ScreenFx) -> float:
 	return fx.volley(from, to, core, edge, 3, "straight", missed)
 
 
+## Runs `f` after `seconds` (scaled time, so hit-stop slows it too), unless
+## this presenter is gone by then.
+func _later(seconds: float, f: Callable) -> void:
+	get_tree().create_timer(maxf(0.0, seconds)).timeout.connect(func() -> void:
+		if is_inside_tree():
+			f.call())
+
+
+## Moves with a trigger of their own: Teleporter blinks out, Thruster kicks.
+func _present_move(ev: Dictionary, fx: BoardFx, sfx: ScreenFx) -> void:
+	var actor: UnitState = ev["actor"]
+	if not on_board(actor):
+		return
+	var message: String = ev["message"]
+	if message.contains("(Teleporter)"):
+		var card := TriggerLibrary.get_card("Teleporter")
+		fx.blink(units_view.chest_pos(actor), DosStyle.core_color(card), DosStyle.edge_color(card))
+		sfx.icon(units_view.head_pos(actor), "Teleporter", 0.6)
+	elif message.contains("(Thruster)"):
+		var card := TriggerLibrary.get_card("Thruster")
+		fx.thrust(units_view.chest_pos(actor), DosStyle.core_color(card), DosStyle.edge_color(card))
+		sfx.icon(units_view.head_pos(actor), "Thruster", 0.6)
+
+
 ## Non-attack actions: Trion spending, stealth, wires, Look, fizzles.
 func _present_state(ev: Dictionary, fx: BoardFx, sfx: ScreenFx) -> void:
 	var actor: UnitState = ev["actor"]
@@ -287,6 +353,11 @@ func _present_state(ev: Dictionary, fx: BoardFx, sfx: ScreenFx) -> void:
 	elif message.contains("Bagworm"):
 		fx.cloak(units_view.chest_pos(actor), DosStyle.core_color(TriggerLibrary.get_card("Bagworm")))
 		sfx.icon(head, "Bagworm")
+	elif message.contains("Chameleon"):
+		var card := TriggerLibrary.get_card("Chameleon")
+		fx.cloak(units_view.chest_pos(actor), DosStyle.core_color(card))
+		fx.blink(units_view.chest_pos(actor), DosStyle.core_color(card), DosStyle.edge_color(card))
+		sfx.icon(head, "Chameleon")
 	elif message.contains("strings a Spider"):
 		fx.ground_pulse(units_view.chest_pos(actor) - Vector3(0, 0.9, 0), DosStyle.c(DosStyle.YELLOW))
 		sfx.icon(head, "Spider")

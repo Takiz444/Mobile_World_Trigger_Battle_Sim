@@ -285,6 +285,15 @@ class UnitBadge extends Control:
 		tooltip_text = "%s · %s" % [u.unit_name, UiTheme.unit_type_name(u)]
 		queue_redraw()
 
+	## A picture (a profile icon, ShopArt.icon_texture) in a ring of `c`;
+	## null falls back to the text.
+	func set_face(tex: Texture2D, c: Color) -> void:
+		face = tex
+		color = c
+		colors = []
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		queue_redraw()
+
 	## An enemy known only by its type: "?" in a dashed ring of its
 	## category color(s) (split on a tie).
 	func set_colors(cols: Array[Color], t: String = "?") -> void:

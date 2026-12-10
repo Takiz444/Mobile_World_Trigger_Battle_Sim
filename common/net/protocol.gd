@@ -47,8 +47,14 @@ extends RefCounted
 ## 16: 5-second turns (TurnPlan.TURN_SECONDS; Lead Bullet 2.5 s, live
 ##     replay window 6 s) and timeline gaps (PlanAction.delay, from main's
 ##     battle-phase update). Older clients plan and predict different turns.
-const VERSION := 16
-const MIN_SUPPORTED := 16
+## 17: eight new triggers (Senku, Lightning, Meteora, Starmaker, Tomahawk,
+##     Thruster, Teleporter, Chameleon: splash, marks, cloaking, dashes and
+##     teleports, carried in views and state snapshots as "cloak" / "mark"),
+##     character skins in squads ("skin"), and the server-held wallet
+##     (/account/wallet, /account/reward, /shop/buy, /shop/wear; matches
+##     report "coins"). Older clients resolve turns differently.
+const VERSION := 17
+const MIN_SUPPORTED := 17
 
 
 static func is_supported(client_version: int, min_supported: int = MIN_SUPPORTED) -> bool:

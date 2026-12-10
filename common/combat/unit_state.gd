@@ -16,8 +16,12 @@ var facing: float = 0.0
 var trion_hp: int
 var is_bailed: bool = false
 var stealth_active: bool = false   # Bagworm
+## Chameleon: unseen by enemy eyes (this turn, until it attacks).
+var cloaked: bool = false
 ## Seconds left weighed down by Lead Bullet (no moving, no dodging).
 var weight_time: float = 0.0
+## Seconds left marked by Starmaker (the other team sees it through walls).
+var mark_time: float = 0.0
 
 # Client-side fog of war (never read by the engine): how the local player
 # currently perceives this unit, and its radar ghost position.

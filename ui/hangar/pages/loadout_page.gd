@@ -4,7 +4,8 @@ extends BasePage
 ## browse triggers by category (middle; each card shows what it would do to
 ## the Trion budget), read the details, see the character holding it (a
 ## try-on, AgentView) and equip (right). Tap-first so it works the same with
-## a finger and a mouse.
+## a finger and a mouse. Shop triggers not bought yet show their price and a
+## lock; the detail column unlocks one in place (Wallet) or opens the Shop.
 
 const FILTERS: Array[String] = ["all", "attacker", "shooter", "sniper", "utility"]
 
@@ -164,6 +165,12 @@ func _fit_columns() -> void:
 
 
 func open(opts: Dictionary) -> void:
+	if opts.has("pick"):
+		# From the Shop: show that trigger, in a slot it fits.
+		_picked = TriggerLibrary.get_card(str(opts["pick"]))
+		if _picked != null and _slot_is_sub and not _picked.is_dual_slot_compatible:
+			_slot_is_sub = false
+		_filter = 0
 	if opts.has("slot"):
 		var s: Array = opts["slot"]
 		_slot_is_sub = bool(s[0])
@@ -303,7 +310,14 @@ func _trigger_card(u: UnitData, card: TriggerCard, cat: String) -> Control:
 	line.add_child(UiKit.spacer())
 	var state := _fit(u, card)
 	var tag: Label
-	if state == "main_only":
+	if state == "locked":
+		var price := CoinCounter.new(int(ShopCatalog.TRIGGERS[card.card_name]["price"]), 16, 14,
+			ShopArt.rarity_color(ShopCatalog.Rarity.LEGENDARY))
+		price.tooltip_text = "Unlock in the Shop"
+		tag = null
+		line.add_child(UiKit.hud_icon_rect("lock", 14, UiTheme.TEXT_FAINT))
+		line.add_child(price)
+	elif state == "main_only":
 		tag = UiTheme.label("Main only", 12, UiTheme.TEXT_FAINT)
 	elif state == "over":
 		tag = UiTheme.label("Over budget", 12, UiTheme.DANGER)
@@ -312,16 +326,22 @@ func _trigger_card(u: UnitData, card: TriggerCard, cat: String) -> Control:
 	else:
 		var delta := _delta(u, card)
 		tag = UiTheme.display_label(("+%d T" % delta) if delta >= 0 else ("%d T" % delta), 14, UiTheme.TEXT)
-	line.add_child(tag)
+	if tag != null:
+		line.add_child(tag)
 	if state == "main_only" or state == "over":
 		c.modulate = Color(1, 1, 1, 0.55)
+	elif state == "locked":
+		c.modulate = Color(1, 1, 1, 0.8)
 	return c
 
 
-## Whether `card` fits the selected slot: "ok", "equipped", "main_only", "over".
+## Whether `card` fits the selected slot: "ok", "equipped", "locked" (not
+## bought yet), "main_only", "over".
 func _fit(u: UnitData, card: TriggerCard) -> String:
 	if u.get_slot(_slot_is_sub, _slot_index) == card:
 		return "equipped"
+	if not Wallet.owns_trigger(card.card_name):
+		return "locked"
 	if _slot_is_sub and not card.is_dual_slot_compatible:
 		return "main_only"
 	if not u.can_assign_slot(card, _slot_is_sub, _slot_index):
@@ -383,6 +403,7 @@ func _refresh_detail() -> void:
 	_equip.visible = true
 	_equip.disabled = fit != "ok"
 	_equip.text = ("Equip to %s" % slot_name) if slot_card == null else ("Swap into %s" % slot_name)
+	_reason.add_theme_color_override("font_color", UiTheme.DANGER)
 	match fit:
 		"equipped":
 			_equip.text = "Equipped in %s" % slot_name
@@ -391,6 +412,15 @@ func _refresh_detail() -> void:
 			_reason.text = "%s can't go in a sub slot: pick M1-M4." % _picked.card_name
 		"over":
 			_reason.text = "Over budget: %d / %d Trion. Free up %d T first." % [after, u.max_trion_capacity, after - u.max_trion_capacity]
+		"locked":
+			var price := int(ShopCatalog.TRIGGERS[_picked.card_name]["price"])
+			_equip.disabled = false
+			_equip.text = "Unlock for %d coins" % price
+			_reason.text = "" if Wallet.balance() >= price else \
+				"You have %d coins: win battles to earn %d more." % [Wallet.balance(), price - Wallet.balance()]
+			_reason.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+			if Wallet.balance() < price:
+				_equip.text = "Open the Shop"
 		_:
 			_reason.text = ""
 
@@ -419,6 +449,23 @@ static func _plain_role(card: TriggerCard) -> String:
 
 func _on_equip() -> void:
 	var u := _unit()
+	if _picked != null and not Wallet.owns_trigger(_picked.card_name):
+		var id := ShopCatalog.trigger_id(_picked.card_name)
+		if Wallet.cant_buy(id) != "":
+			hub.go("shop", { "item": id })
+			return
+		_equip.disabled = true
+		var err := await hub.buy_item(id)
+		_equip.disabled = false
+		if not is_inside_tree():
+			return
+		if err != "":
+			UiKit.shake(_equip)
+			hub.go("shop", { "item": id })
+			return
+		refresh()
+		UiKit.pop(_equip, 1.06)
+		return
 	if _picked == null or not u.can_assign_slot(_picked, _slot_is_sub, _slot_index):
 		UiKit.shake(_equip)
 		return

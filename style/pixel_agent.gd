@@ -67,7 +67,7 @@ static func kind_of(card: TriggerCard) -> int:
 		TriggerCard.CardType.STEALTH:
 			return Kind.CLOAK
 		TriggerCard.CardType.UTILITY:
-			return Kind.JUMP if card.jump else Kind.WIRE
+			return Kind.JUMP if (card.jump or card.dash or card.teleport) else Kind.WIRE
 	return Kind.NONE
 
 
@@ -99,6 +99,7 @@ static func hand_index(slots: Array, focus: int = -1) -> int:
 static func with_slot(u: UnitData, slot_is_sub: bool, index: int, card: TriggerCard) -> UnitData:
 	var v := UnitData.new()
 	v.unit_name = u.unit_name
+	v.skin = u.skin
 	v.main_trigger_slots = u.main_trigger_slots.duplicate()
 	v.sub_trigger_slots = u.sub_trigger_slots.duplicate()
 	v.ensure_slot_arrays()
@@ -106,10 +107,17 @@ static func with_slot(u: UnitData, slot_is_sub: bool, index: int, card: TriggerC
 	return v
 
 
+## A copy of `u` wearing skin `key` (the Shop's preview; `u` is untouched).
+static func wearing(u: UnitData, key: String) -> UnitData:
+	var v := with_slot(u, false, 0, u.get_slot(false, 0))
+	v.skin = key
+	return v
+
+
 ## The look of unit `u`: see compose. `variant`: the character's squad
 ## position (hair). `focus`: (side 0 main / 1 sub, slot) to hold, or x < 0.
 static func for_unit(u: UnitData, variant: int, focus := Vector2i(-1, -1)) -> Dictionary:
-	return compose(u.main_trigger_slots, u.sub_trigger_slots, UiTheme.unit_color(u), variant, focus)
+	return compose(u.main_trigger_slots, u.sub_trigger_slots, UiTheme.unit_color(u), variant, focus, u.skin)
 
 
 ## Head-and-shoulders crop of the character (HEADSHOT px square, centred on
@@ -179,8 +187,14 @@ static func headshot(u: UnitData, variant: int = -1) -> ImageTexture:
 ##           (held false) carry their index and count
 ##   glints  Array of PackedVector2Array: blade / barrel lines a glint runs along
 ##   jump    Grasshopper equipped (the character hops)
+##   aura    palette index of the skin's stage glow (-1: the standard stage)
+##   sparkle / petals   the skin's stage extras (AgentView)
+##   visor   the eyes are covered (AgentView doesn't blink them)
 ##   key     changes whenever anything drawn changes
-static func compose(main: Array, sub: Array, suit_color: Color, variant: int, focus := Vector2i(-1, -1)) -> Dictionary:
+## `skin`: a ShopCatalog skin key (ShopArt.SKIN_LOOKS dresses it); "" is
+## the standard suit in the unit's colour.
+static func compose(main: Array, sub: Array, suit_color: Color, variant: int, focus := Vector2i(-1, -1),
+		skin: String = "") -> Dictionary:
 	var a := _Canvas.new()
 	var sides: Array = [main, sub]
 	var hands: Array[int] = [
@@ -227,6 +241,18 @@ static func compose(main: Array, sub: Array, suit_color: Color, variant: int, fo
 	var suit := DosStyle.c(tone.x)
 	var suit_dark := DosStyle.c(tone.y)
 	var hair := HAIR[posmod(variant, HAIR.size())]
+	var trim := DosStyle.c(TRIM)
+	var dress := ShopArt.skin_look(skin)
+	if not dress.is_empty():
+		var s: Array = dress.get("suit", [-1, -1])
+		if int(s[0]) >= 0:
+			suit = DosStyle.c(int(s[0]))
+			suit_dark = DosStyle.c(int(s[1]))
+		if int(dress.get("trim", -1)) >= 0:
+			trim = DosStyle.c(int(dress["trim"]))
+		var hc: Array = dress.get("hair", [-1, -1])
+		if int(hc[0]) >= 0:
+			hair = Vector2i(int(hc[0]), int(hc[1]))
 	var glints: Array[PackedVector2Array] = []
 
 	# Behind the body: cape, slung rifles.
@@ -236,13 +262,18 @@ static func compose(main: Array, sub: Array, suit_color: Color, variant: int, fo
 		_slung_rifle(a, slung[k], k == 1)
 	if posmod(variant, HAIR.size()) == 2:
 		_long_hair_back(a, DosStyle.c(hair.x))
-	_body(a, suit, suit_dark)
+	var accessory := str(dress.get("accessory", ""))
+	var accent := DosStyle.c(int(dress.get("accent", DosStyle.WHITE)))
+	if accessory == "scarf":
+		_scarf_tail(a, accent)
+	_body(a, suit, suit_dark, trim)
 	for side in 2:
 		if sheath[side] != null:
 			_sheath(a, side)
-	_arms(a, suit, suit_dark)
+	_arms(a, suit, suit_dark, trim)
 	_head(a)
 	_hair(a, posmod(variant, HAIR.size()), DosStyle.c(hair.x), DosStyle.c(hair.y))
+	_accessory(a, accessory, accent)
 	if cloak:
 		a.sym(19, 19, 19, DosStyle.c(DosStyle.LMAGENTA))   # cape clasps
 	if wire:
@@ -282,16 +313,16 @@ static func compose(main: Array, sub: Array, suit_color: Color, variant: int, fo
 	if jump:
 		a.sym(47, 18, 22, DosStyle.c(DosStyle.LGREEN))
 
-	var key := "%d|%d|%d|%d" % [hash(a.img.get_data()), cubes.size(), hash(str(cubes)), int(jump)]
+	var key := "%d|%d|%d|%d|%s" % [hash(a.img.get_data()), cubes.size(), hash(str(cubes)), int(jump), skin]
 	return { "image": a.img, "hands": hands, "held": held, "cubes": cubes, "glints": glints,
-		"jump": jump, "key": key }
+		"jump": jump, "key": key, "aura": int(dress.get("aura", -1)), "sparkle": bool(dress.get("sparkle", false)),
+		"petals": bool(dress.get("petals", false)), "visor": accessory == "visor" }
 
 
 # --- Body ----------------------------------------------------------------------
 
-static func _body(a: _Canvas, suit: Color, suit_dark: Color) -> void:
+static func _body(a: _Canvas, suit: Color, suit_dark: Color, trim: Color) -> void:
 	var ink := DosStyle.INK
-	var trim := DosStyle.c(TRIM)
 	# Boots: dark grey on a black sole (black would vanish into the shadow).
 	a.sym(48, 18, 22, DosStyle.c(DosStyle.DGRAY))
 	for y in range(49, 51):
@@ -331,12 +362,12 @@ static func _body(a: _Canvas, suit: Color, suit_dark: Color) -> void:
 	a.sym(20, 16, 17, trim)
 
 
-static func _arms(a: _Canvas, suit: Color, suit_dark: Color) -> void:
+static func _arms(a: _Canvas, suit: Color, suit_dark: Color, trim: Color) -> void:
 	a.sym(20, 14, 15, suit)
 	for y in range(21, 31):
 		a.sym(y, 13, 15, suit)
 		a.px(34, y, suit_dark)
-	a.sym(31, 13, 15, DosStyle.c(TRIM))
+	a.sym(31, 13, 15, trim)
 	for side in 2:
 		_hand(a, side)
 	a.px(34, 32, DosStyle.c(SKIN_SHADE))
@@ -403,6 +434,80 @@ static func _hair(a: _Canvas, style: int, hair: Color, hi: Color) -> void:
 				a.sym(y, 16, 16, hair)
 			a.rect(20, 5, 23, 5, hi)
 			a.rect(16, 11, 16, 13, hi)
+
+
+# --- Skin accessories ------------------------------------------------------------
+
+## A skin's headgear / neckwear (ShopArt.SKIN_LOOKS accessory), drawn over
+## the head and hair before the ink outline. The head spans x 17..30 and
+## rows 4..17; the eyes are rows 12..13.
+static func _accessory(a: _Canvas, kind: String, accent: Color) -> void:
+	var ink := DosStyle.INK
+	var white := DosStyle.c(DosStyle.WHITE)
+	match kind:
+		"visor":
+			# A glowing band over the eyes with a shine on its upper edge.
+			a.rect(17, 11, 30, 13, accent)
+			a.rect(17, 11, 30, 11, DosStyle.c(DosStyle.tones(DosStyle.nearest(accent)).y))
+			a.rect(19, 12, 21, 12, white)
+			a.px(16, 12, ink)
+			a.px(31, 12, ink)
+		"scarf":
+			# Wrapped around the neck; the tail is drawn behind the body.
+			a.sym(18, 19, 23, accent)
+			a.sym(19, 18, 23, accent)
+			a.rect(26, 20, 29, 20, accent)
+			a.rect(20, 19, 21, 19, DosStyle.c(DosStyle.tones(DosStyle.nearest(accent)).y))
+		"headband":
+			a.rect(17, 8, 30, 9, accent)
+			a.rect(23, 8, 24, 9, white)        # the plate
+			a.rect(31, 9, 33, 9, accent)       # tails
+			a.rect(32, 10, 35, 10, accent)
+			a.px(36, 11, accent)
+		"headset":
+			# Band over the crown, ear cup, and a mic toward the mouth.
+			a.rect(17, 3, 30, 3, DosStyle.c(DosStyle.DGRAY))
+			a.rect(15, 10, 16, 14, DosStyle.c(DosStyle.DGRAY))
+			a.rect(15, 11, 15, 13, accent)
+			a.line(Vector2i(16, 15), Vector2i(20, 16), DosStyle.c(DosStyle.DGRAY))
+			a.px(21, 16, accent)
+		"flower":
+			# A five-petal blossom pinned over one ear.
+			var c := Vector2i(28, 5)
+			for o in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(1, 1)]:
+				a.px(c.x + o.x, c.y + o.y, DosStyle.c(DosStyle.LMAGENTA))
+			a.px(c.x, c.y, DosStyle.c(DosStyle.YELLOW))
+			a.px(c.x, c.y + 1, accent)
+		"horns":
+			# Trion horns: from the temples, curving up and out, bright tips.
+			for side in 2:
+				var sx := -1 if side == 0 else 1
+				var base := Vector2i(19 if side == 0 else 28, 4)
+				a.line(base, base + Vector2i(sx * 2, -3), DosStyle.c(DosStyle.DGRAY))
+				a.px(base.x + sx, base.y, DosStyle.c(DosStyle.DGRAY))
+				a.px(base.x + sx * 2, base.y - 3, accent)
+				a.px(base.x + sx * 3, base.y - 4, accent)
+		"crown":
+			# A crown of light on the hair: band, three points, a jewel.
+			a.rect(19, 3, 28, 3, accent)
+			a.rect(19, 2, 28, 2, DosStyle.c(DosStyle.BROWN))
+			for x in [19, 23, 24, 28]:
+				a.px(x, 1, accent)
+			for x in [19, 28]:
+				a.px(x, 0, white)
+			a.px(23, 0, accent)
+			a.px(24, 0, accent)
+			a.rect(23, 2, 24, 2, DosStyle.c(DosStyle.LRED))
+
+
+## The scarf's tail, fluttering out behind one shoulder (under the body).
+static func _scarf_tail(a: _Canvas, accent: Color) -> void:
+	var dark := DosStyle.c(DosStyle.tones(DosStyle.nearest(accent)).y)
+	var pts := [Vector2i(30, 19), Vector2i(32, 20), Vector2i(34, 21), Vector2i(36, 21), Vector2i(38, 22)]
+	for p in pts:
+		a.rect(p.x, p.y, p.x + 1, p.y + 1, accent)
+	a.px(39, 24, dark)
+	a.px(37, 23, dark)
 
 
 static func _long_hair_back(a: _Canvas, hair: Color) -> void:

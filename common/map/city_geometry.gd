@@ -44,6 +44,13 @@ const INSIDE_DEPTH := 0.35
 ## Grasshopper jump reach (metres; two old hexes) and duration.
 const JUMP_RANGE := 3.5
 const JUMP_TIME := 0.6
+## Teleporter reach (metres) and how long the blink takes (the character
+## stays put while it charges, then is at the far spot).
+const TELEPORT_RANGE := 6.0
+const TELEPORT_TIME := 0.8
+## Thruster: how much faster than walking, and the longest dash (street).
+const DASH_BOOST := 2.5
+const DASH_RANGE := 9.0
 ## Spatial index cell size (metres).
 const INDEX_CELL := 4.0
 
@@ -437,6 +444,47 @@ func jump_route(a: Vector2, la: int, b: Vector2, lb: int) -> Dictionary:
 		"apex": jump_apex(a, la, b, lb) }] }
 
 
+## A Teleporter blink from (a, la) to (b, lb): within TELEPORT_RANGE, from
+## and to the street or a roof (walls in between don't matter). {ok,
+## segments}: one timed segment marked `blink` (TurnEngine keeps the
+## character at the start until it is done, then at the end).
+func teleport_route(a: Vector2, la: int, b: Vector2, lb: int) -> Dictionary:
+	var fail := { "ok": false, "segments": [] }
+	if not level_ok(a, la) or not level_ok(b, lb) or a.distance_to(b) > TELEPORT_RANGE + 0.001:
+		return fail
+	if is_inside(a, la) or is_inside(b, lb):
+		return fail   # no blinking into or out of a closed floor
+	if a.distance_to(b) < 0.001 and la == lb:
+		return fail
+	return { "ok": true, "segments": [{ "from": a, "to": b, "l0": la, "l1": lb, "fixed": TELEPORT_TIME, "blink": true }] }
+
+
+## A Thruster dash from a to b along the street: the walking route, each
+## segment marked with `boost` (TurnPlan.segment_time divides by it). Only
+## on the street and up to DASH_RANGE of route. {ok, segments}.
+func dash_route(a: Vector2, la: int, b: Vector2, lb: int) -> Dictionary:
+	var fail := { "ok": false, "segments": [] }
+	if la != 0 or lb != 0:
+		return fail
+	var r := route(a, 0, b, 0)
+	if not bool(r["ok"]) or float(route_cost(r["segments"])["walk"]) > DASH_RANGE + 0.001:
+		return fail
+	var segs: Array = []
+	for s in r["segments"]:
+		var d: Dictionary = (s as Dictionary).duplicate()
+		d["boost"] = DASH_BOOST
+		segs.append(d)
+	return { "ok": true, "segments": segs }
+
+
+## Where a character is `f` (0..1) of the way through segment `s`: along the
+## line, except a blink (teleport), which is at the start until it is done.
+static func segment_pos(s: Dictionary, f: float) -> Vector2:
+	if s.has("blink"):
+		return s["to"] if f >= 1.0 - 1e-9 else s["from"]
+	return (s["from"] as Vector2).lerp(s["to"], clampf(f, 0.0, 1.0))
+
+
 ## The level a jump flies at: high enough to clear everything under its
 ## path (the start, the landing, and any building in between), so a
 ## character in the air is never drawn, seen or shot at inside a wall.
@@ -460,7 +508,8 @@ static func segment_level(s: Dictionary, f: float) -> int:
 	return int(s["l0"])
 
 
-## Total walking distance and fixed time of a route.
+## Total walking distance and fixed time of a route. A boosted (Thruster)
+## walk counts as distance / boost: the walk it takes the time of.
 static func route_cost(segments: Array) -> Dictionary:
 	var walk := 0.0
 	var fixed := 0.0
@@ -468,7 +517,7 @@ static func route_cost(segments: Array) -> Dictionary:
 		if float(s["fixed"]) > 0.0:
 			fixed += float(s["fixed"])
 		else:
-			walk += (s["from"] as Vector2).distance_to(s["to"])
+			walk += (s["from"] as Vector2).distance_to(s["to"]) / float(s.get("boost", 1.0))
 	return { "walk": walk, "fixed": fixed }
 
 

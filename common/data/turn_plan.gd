@@ -77,7 +77,7 @@ static func lane_for(card: TriggerCard) -> int:
 
 
 static func is_move_card(card: TriggerCard) -> bool:
-	return card != null and (card.card_type == TriggerCard.CardType.MOVE or card.jump)
+	return card != null and (card.card_type == TriggerCard.CardType.MOVE or card.jump or card.dash or card.teleport)
 
 
 ## Whether `card` may go in `lane_id` (Wait fits both).
@@ -182,7 +182,7 @@ func move_schedule(ms: MatchState, us: UnitState, unit: int) -> Array:
 		elif not a.has_point:
 			e["ok"] = false
 		else:
-			var r := geo.jump_route(p, lvl, a.point, a.level) if a.card.jump else geo.route(p, lvl, a.point, a.level)
+			var r := _route_for(geo, a.card, p, lvl, a.point, a.level)
 			if not bool(r["ok"]):
 				e["ok"] = false
 			else:
@@ -197,6 +197,18 @@ func move_schedule(ms: MatchState, us: UnitState, unit: int) -> Array:
 		e["end"] = t
 		out.append(e)
 	return out
+
+
+## The route `card` takes from (p, lvl) to (to, to_level): a Grasshopper
+## jump, a Teleporter blink, a Thruster dash, or a walk.
+static func _route_for(geo: CityGeometry, card: TriggerCard, p: Vector2, lvl: int, to: Vector2, to_level: int) -> Dictionary:
+	if card.jump:
+		return geo.jump_route(p, lvl, to, to_level)
+	if card.teleport:
+		return geo.teleport_route(p, lvl, to, to_level)
+	if card.dash:
+		return geo.dash_route(p, lvl, to, to_level)
+	return geo.route(p, lvl, to, to_level)
 
 
 func move_used(ms: MatchState, us: UnitState, unit: int) -> float:
@@ -224,7 +236,7 @@ static func position_at(schedule: Array, us: UnitState, t: float, data: UnitData
 			var dur := segment_time(s, data)
 			if local <= dur:
 				var f := local / maxf(dur, 0.0001)
-				var at: Vector2 = (s["from"] as Vector2).lerp(s["to"], f)
+				var at: Vector2 = CityGeometry.segment_pos(s, f)
 				var dir: Vector2 = (s["to"] as Vector2) - (s["from"] as Vector2)
 				return { "pos": at, "level": CityGeometry.segment_level(s, f),
 					"moving_dir": dir.normalized() if dir.length() > 0.001 else Vector2.ZERO }
@@ -237,7 +249,7 @@ static func position_at(schedule: Array, us: UnitState, t: float, data: UnitData
 static func segment_time(s: Dictionary, data: UnitData) -> float:
 	if float(s["fixed"]) > 0.0:
 		return float(s["fixed"]) / data.tempo
-	return (s["from"] as Vector2).distance_to(s["to"]) / speed(data)
+	return (s["from"] as Vector2).distance_to(s["to"]) / (speed(data) * float(s.get("boost", 1.0)))
 
 
 # --- Validation -----------------------------------------------------------------
@@ -279,7 +291,9 @@ func unit_problem(ms: MatchState, us: UnitState, unit: int) -> Dictionary:
 
 
 static func _label(card: TriggerCard) -> String:
-	return "Jump" if card.jump else card.card_name
+	if card.jump:
+		return "Jump"
+	return card.card_name
 
 
 ## Makes the plan submittable as it stands: drops actions that were never

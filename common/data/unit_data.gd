@@ -21,6 +21,8 @@ const MAX_SUB_SLOTS: int = 4
 @export var talent_hp: int = 0
 @export var talent_atk: int = 0
 @export var sub_trigger_slots: Array[TriggerCard] = []    # Max 4
+## Outfit (ShopCatalog.SKINS key; "" = the standard suit). Cosmetic only.
+@export var skin: String = ""
 
 
 func get_total_trion_cost() -> int:

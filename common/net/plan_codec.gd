@@ -15,7 +15,7 @@ static func encode_squad(units: Array[UnitData]) -> Array:
 
 
 static func encode_unit(u: UnitData) -> Dictionary:
-	return {
+	var d := {
 		"name": u.unit_name,
 		"trion_hp": u.base_trion_hp,
 		"mobility": u.mobility_rating,
@@ -26,6 +26,10 @@ static func encode_unit(u: UnitData) -> Dictionary:
 		"main": _names(u.main_trigger_slots),
 		"sub": _names(u.sub_trigger_slots),
 	}
+	# Only when worn, so squads without skins encode exactly as before.
+	if u.skin != "":
+		d["skin"] = u.skin
+	return d
 
 
 static func decode_squad(arr: Array) -> Array[UnitData]:
@@ -48,6 +52,8 @@ static func decode_unit(d: Dictionary) -> UnitData:
 	u.main_trigger_slots = _cards(d.get("main", []))
 	u.sub_trigger_slots = _cards(d.get("sub", []))
 	u.ensure_slot_arrays()
+	var skin: Variant = d.get("skin", "")
+	u.skin = skin if skin is String and ShopCatalog.is_skin(skin) else ""
 	return u
 
 
@@ -193,6 +199,9 @@ static func _validate_unit(d: Dictionary) -> String:
 			return "name must be 1-%d plain characters" % NameRules.UNIT_NAME_MAX
 		if not NameRules.is_allowed(d["name"]):
 			return "name is not allowed"
+	# Skins are cosmetic but shown to the opponent: only known ones.
+	if d.has("skin") and (not (d["skin"] is String) or not ShopCatalog.is_skin(d["skin"])):
+		return "unknown skin"
 	# Stats a client sends must be exactly what its talents give.
 	var derived := UnitData.new()
 	derived.talent_stamina = int(talents.get("stamina", 0))
@@ -358,7 +367,9 @@ static func encode_state(ms: MatchState) -> Dictionary:
 			"hp": u.trion_hp,
 			"bailed": u.is_bailed,
 			"stealth": u.stealth_active,
+			"cloak": u.cloaked,
 			"weight": u.weight_time,
+			"mark": u.mark_time,
 		})
 	var wires: Array = []
 	for w in ms.wires:
@@ -380,7 +391,9 @@ static func apply_state(ms: MatchState, d: Dictionary) -> void:
 		u.trion_hp = int(row.get("hp", u.trion_hp))
 		u.is_bailed = bool(row.get("bailed", u.is_bailed))
 		u.stealth_active = bool(row.get("stealth", u.stealth_active))
+		u.cloaked = bool(row.get("cloak", false))
 		u.weight_time = float(row.get("weight", 0.0))
+		u.mark_time = float(row.get("mark", 0.0))
 	ms.wires.clear()
 	for w in d.get("wires", []):
 		if w is Array and w.size() >= 3:

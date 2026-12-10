@@ -48,10 +48,37 @@ enum CardType { MOVE, MELEE, RANGED, SHIELD, UTILITY, STEALTH }
 @export var jump: bool = false
 ## Bonus hit chance (unused: attacks never miss).
 @export var accuracy_bonus: float = 0.0
-## Special on-hit effect: "weight" (Lead Bullet) roots the target.
+## Special on-hit effect: "weight" (Lead Bullet) roots the target; "mark"
+## (Starmaker) tags it so the shooter's team sees it through walls.
 @export var effect: String = ""
+## Melee reach in metres (Senku: a blade extended by Trion). 0 = the
+## standard TurnEngine.MELEE_RANGE.
+@export var reach: float = 0.0
+## Explosive (Meteora, Tomahawk): other enemies within this many metres of
+## the target, on its level, take half a hit from the blast. 0 = none.
+@export var splash: float = 0.0
+## Optical camouflage (Chameleon): unseen by enemy eyes until they stand
+## right next to you or you attack (radar still shows you).
+@export var invisible: bool = false
+## Dash (Thruster): a street move at CityGeometry.DASH_BOOST x walking
+## speed, up to CityGeometry.DASH_RANGE metres.
+@export var dash: bool = false
+## Teleport (Teleporter): vanish and reappear at a spot within
+## CityGeometry.TELEPORT_RANGE, walls in between or not.
+@export var teleport: bool = false
 ## Basic action every character has (Move, Look, Wait).
 @export var free_action: bool = false
+
+
+## How far this card strikes in melee (metres).
+func melee_reach() -> float:
+	return reach if reach > 0.0 else TurnEngine.MELEE_RANGE
+
+
+## Whether this card goes to a picked spot in one leap (Grasshopper,
+## Teleporter) rather than along a walked route.
+func is_leap() -> bool:
+	return jump or teleport
 
 
 ## Human-readable summary for tooltips.
@@ -92,11 +119,25 @@ func trait_text() -> String:
 		parts.append("jump up to %.1f m, onto rooftops" % CityGeometry.JUMP_RANGE)
 	if effect == "weight":
 		parts.append("weighs the target down: no moving for %.0f s" % TurnEngine.WEIGHT_SECONDS)
+	if effect == "mark":
+		parts.append("marks the target: your team sees it through walls for %.0f s" % TurnEngine.MARK_SECONDS)
+	if reach > 0.0:
+		parts.append("long reach: slashes up to %.1f m away" % reach)
+	if splash > 0.0:
+		parts.append("explodes: enemies within %.1f m of the target take half damage" % splash)
+	if invisible:
+		parts.append("invisible to enemy eyes until you attack or they come within %.1f m (radar still shows you)" % Visibility.CLOAK_REVEAL_RANGE)
+	if dash:
+		parts.append("dash along the street at %.1fx speed, up to %.0f m" % [CityGeometry.DASH_BOOST, CityGeometry.DASH_RANGE])
+	if teleport:
+		parts.append("blink to a spot up to %.1f m away, through walls, onto roofs" % CityGeometry.TELEPORT_RANGE)
 	match card_name:
 		"Shield":
 			parts.append("hold as long as you like; standing still = Full Guard all round")
 		"Bagworm":
 			parts.append("hidden from radar until you attack (this turn)")
+		"Lightning":
+			parts.append("the fastest rifle: light hits, rapid fire")
 		"Spider":
 			parts.append("string a wire up to %.0f m away: your team gets +defense on it" % TurnEngine.SPIDER_RANGE)
 		"Look":

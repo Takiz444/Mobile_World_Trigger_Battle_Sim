@@ -47,6 +47,9 @@ func _ready() -> void:
 	# hangar:<page> (squad, loadout, presets) or hangar:queue / hangar:found.
 	if args.size() > 1 and args[1].begins_with("hangar:"):
 		SquadStore.persist = false
+		Wallet.persist = false   # nor the player's coins
+		WalletClient.offline = true   # and never claim coins from a real server
+		HangarUI.offline = true
 		PresetStore.persist = false
 		var hangar := load("res://ui/hangar/hangar.tscn").instantiate() as HangarUI
 		get_tree().root.add_child.call_deferred(hangar)

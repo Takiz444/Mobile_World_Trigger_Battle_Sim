@@ -1,0 +1,286 @@
+class_name Wallet
+extends RefCounted
+## The player's coins and what they bought.
+##
+## The truth lives on the server, in the player's account (MatchServer:
+## POST /account/wallet, /shop/buy, /shop/wear, /account/reward). Matches the
+## server runs pay there directly; practice matches claim a capped reward.
+## This class is two things:
+##
+##   1. The rules, as static functions on a wallet dictionary, run by both
+##      the server (on the account) and the client (on its copy):
+##        { coins, owned: [item ids], icon, earned }
+##      plus, server-side only, `rewards` (match key -> coins paid, so a
+##      match pays once) and the practice-claim counter.
+##   2. The device's copy for the UI (static vars, like SquadStore: no
+##      Autoload), refreshed from the server by WalletClient and cached to
+##      user://wallet.json (+ localStorage on Web) so the Shop opens at once.
+##      Spending always goes through the server; the copy never mints coins.
+
+const PATH := "user://wallet.json"
+const WEB_KEY := "trion_tactics_wallet"
+## Match keys remembered per account (a match shown twice pays once).
+const REWARDS_MAX := 60
+## Practice / arena matches (not run by the server) pay at most this many
+## times per UTC day; the tutorial pays once per account.
+const PRACTICE_DAILY := 10
+
+## Tests set this false so they never read or write the player's save.
+static var persist := true
+static var coins := 0
+static var owned: Array[String] = []
+static var icon := ""
+static var earned := 0
+## Whether the copy has been confirmed by the server this session.
+static var synced := false
+static var _loaded := false
+
+## Change listeners: callables taking no arguments.
+static var _listeners: Array[Callable] = []
+
+
+# --- Rules (shared by server and client) ------------------------------------------
+
+## A new player's wallet: the starting coins, nothing bought.
+static func fresh() -> Dictionary:
+	return { "coins": ShopCatalog.STARTING_COINS, "owned": [], "icon": ShopCatalog.DEFAULT_ICON, "earned": 0,
+		"rewards": {}, "practice_day": "", "practice_count": 0, "tutorial_paid": false }
+
+
+## `d` as a well-formed wallet: drops anything malformed or no longer for
+## sale, never negative. Anything that isn't a wallet becomes fresh().
+static func clean(d: Variant) -> Dictionary:
+	if not (d is Dictionary) or not PlanCodec._is_number(d.get("coins")):
+		return fresh()
+	var w := fresh()
+	w["coins"] = maxi(0, int(d["coins"]))
+	w["earned"] = maxi(0, int(d["earned"])) if PlanCodec._is_number(d.get("earned")) else 0
+	var list: Array = []
+	for id in (d.get("owned") if d.get("owned") is Array else []):
+		if id is String and not ShopCatalog.item(id).is_empty() and not list.has(id):
+			list.append(id)
+	w["owned"] = list
+	var worn: Variant = d.get("icon", "")
+	w["icon"] = worn if worn is String and (worn == ShopCatalog.DEFAULT_ICON or list.has(ShopCatalog.icon_id(worn))) \
+		else ShopCatalog.DEFAULT_ICON
+	var rewards := {}
+	if d.get("rewards") is Dictionary:
+		for k in d["rewards"]:
+			if PlanCodec._is_number(d["rewards"][k]):
+				rewards[str(k)] = int(d["rewards"][k])
+	w["rewards"] = rewards
+	w["practice_day"] = str(d.get("practice_day", ""))
+	w["practice_count"] = maxi(0, int(d["practice_count"])) if PlanCodec._is_number(d.get("practice_count")) else 0
+	w["tutorial_paid"] = d.get("tutorial_paid") == true
+	return w
+
+
+## What the owner's client is shown (no server bookkeeping).
+static func view(w: Dictionary, today := "") -> Dictionary:
+	var used := int(w.get("practice_count", 0)) if str(w.get("practice_day", "")) == today else 0
+	return { "coins": int(w["coins"]), "owned": (w["owned"] as Array).duplicate(), "icon": str(w["icon"]),
+		"earned": int(w["earned"]), "practice_left": maxi(0, PRACTICE_DAILY - used),
+		"tutorial_paid": bool(w.get("tutorial_paid", false)) }
+
+
+## Whether wallet `w` holds item `id` (starter triggers and the default
+## skin / icon always count).
+static func has_item(w: Dictionary, id: String) -> bool:
+	if id.begins_with("trigger:") and ShopCatalog.is_starter(id.substr(8)):
+		return true
+	if id == ShopCatalog.skin_id(ShopCatalog.DEFAULT_SKIN) or id == ShopCatalog.icon_id(ShopCatalog.DEFAULT_ICON):
+		return true
+	return (w.get("owned", []) as Array).has(id)
+
+
+## Why `w` can't buy item `id` ("" = it can).
+static func why_not(w: Dictionary, id: String) -> String:
+	var it := ShopCatalog.item(id)
+	if it.is_empty():
+		return "Not for sale."
+	if has_item(w, id):
+		return "Already yours."
+	if int(w.get("coins", 0)) < int(it["price"]):
+		return "Need %d more coins." % (int(it["price"]) - int(w.get("coins", 0)))
+	return ""
+
+
+## Buys item `id` into `w`. Returns "" on success, else why not.
+static func buy_into(w: Dictionary, id: String) -> String:
+	var why := why_not(w, id)
+	if why != "":
+		return why
+	w["coins"] = int(w["coins"]) - int(ShopCatalog.item(id)["price"])
+	(w["owned"] as Array).append(id)
+	return ""
+
+
+## Wears profile icon `key` ("" = initials). Returns "" or why not.
+static func wear_in(w: Dictionary, key: String) -> String:
+	if key != ShopCatalog.DEFAULT_ICON and ShopCatalog.icon(key).is_empty():
+		return "Not a profile icon."
+	if not has_item(w, ShopCatalog.icon_id(key)):
+		return "Buy it in the Shop first."
+	w["icon"] = key
+	return ""
+
+
+## Pays `amount` into `w` once per `key`. Returns the coins paid (0 when
+## the key was already paid).
+static func pay_into(w: Dictionary, amount: int, key: String) -> int:
+	var rewards: Dictionary = w["rewards"]
+	if amount <= 0 or rewards.has(key):
+		return 0
+	rewards[key] = amount
+	while rewards.size() > REWARDS_MAX:
+		rewards.erase(rewards.keys()[0])
+	w["coins"] = int(w["coins"]) + amount
+	w["earned"] = int(w["earned"]) + amount
+	return amount
+
+
+## Why the (encoded, validated) `squad` can't be played by the owner of
+## `w` ({} = no account: starter triggers only, no skins). "" = it can.
+static func squad_error(w: Dictionary, squad: Array) -> String:
+	for i in squad.size():
+		var u: Variant = squad[i]
+		if not (u is Dictionary):
+			continue
+		for slot_list in [u.get("main", []), u.get("sub", [])]:
+			for n in (slot_list if slot_list is Array else []):
+				if n is String and n != "" and not has_item(w, ShopCatalog.trigger_id(n)):
+					return "unit %d: %s isn't unlocked (Shop)" % [i, n]
+		var skin: Variant = u.get("skin", "")
+		if skin is String and skin != ShopCatalog.DEFAULT_SKIN and not has_item(w, ShopCatalog.skin_id(skin)):
+			return "unit %d: the %s skin isn't yours (Shop)" % [i, skin]
+	return ""
+
+
+## The UTC day ("YYYY-MM-DD") practice claims are counted in.
+static func day_of(unix: float) -> String:
+	return Time.get_date_string_from_unix_time(int(unix))
+
+
+# --- The device's copy ----------------------------------------------------------------
+
+static func ensure_loaded() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	if not _load():
+		_take(fresh())
+
+
+## Back to a new player's wallet (tests, signing out).
+static func reset() -> void:
+	_take(fresh())
+	synced = false
+	_loaded = true
+	save()
+	_notify()
+
+
+## Takes the server's view of the wallet (Wallet.view) as the truth.
+static func apply(d: Variant) -> void:
+	if not (d is Dictionary):
+		return
+	_take(clean(d))
+	synced = true
+	_loaded = true
+	save()
+	_notify()
+
+
+static func as_dict() -> Dictionary:
+	return { "coins": coins, "owned": Array(owned), "icon": icon, "earned": earned }
+
+
+static func balance() -> int:
+	ensure_loaded()
+	return coins
+
+
+static func owns(id: String) -> bool:
+	ensure_loaded()
+	return has_item(as_dict(), id)
+
+
+## Whether the player may equip trigger `card_name` (starter or bought).
+static func owns_trigger(card_name: String) -> bool:
+	return owns(ShopCatalog.trigger_id(card_name))
+
+
+static func owns_skin(key: String) -> bool:
+	return owns(ShopCatalog.skin_id(key))
+
+
+static func owns_icon(key: String) -> bool:
+	return owns(ShopCatalog.icon_id(key))
+
+
+## Why item `id` can't be bought right now ("" = it can, as far as this
+## copy knows; the server has the last word).
+static func cant_buy(id: String) -> String:
+	ensure_loaded()
+	return why_not(as_dict(), id)
+
+
+static func _take(w: Dictionary) -> void:
+	coins = int(w["coins"])
+	var list: Array[String] = []
+	for id in w["owned"]:
+		list.append(str(id))
+	owned = list
+	icon = str(w["icon"])
+	earned = int(w["earned"])
+
+
+# --- Change listeners ------------------------------------------------------------------
+
+## Calls `f` (no arguments) after every change. Use a bound method: those
+## on freed objects are dropped automatically.
+static func listen(f: Callable) -> void:
+	_listeners.append(f)
+
+
+static func _notify() -> void:
+	var live: Array[Callable] = []
+	for f in _listeners:
+		if f.is_valid():
+			live.append(f)
+	_listeners = live
+	for f in live:
+		f.call()
+
+
+# --- Saving the copy ---------------------------------------------------------------------
+
+static func save() -> void:
+	if not persist:
+		return
+	var text := JSON.stringify(as_dict())
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(text)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval(
+			"(function(){ try { window.localStorage.setItem(%s, %s); } catch (e) {} })()" % [JSON.stringify(WEB_KEY), JSON.stringify(text)],
+			true)
+
+
+static func _load() -> bool:
+	if not persist:
+		return false
+	var text := ""
+	if OS.has_feature("web"):
+		var res: Variant = JavaScriptBridge.eval(
+			"(function(){ try { return window.localStorage.getItem(%s) || ''; } catch (e) { return ''; } })()" % JSON.stringify(WEB_KEY),
+			true)
+		text = res if res is String else ""
+	if text == "" and FileAccess.file_exists(PATH):
+		text = FileAccess.get_file_as_string(PATH)
+	var parsed: Variant = JSON.parse_string(text) if text != "" else null
+	if not (parsed is Dictionary):
+		return false
+	_take(clean(parsed))
+	return true

@@ -850,6 +850,7 @@ func _refresh_squad_only() -> void:
 func _show_over(winner: int) -> void:
 	_phase = Phase.OVER
 	_refresh_top()
+	var result := "win" if winner == _team else ("draw" if winner == MatchRunner.DRAW else "loss")
 	if winner == _team:
 		_hud.show_result("VICTORY", "Turn %d · %s" % [_turn, TokyoMap.place_name(_ms.section)], ArenaHUD.ACTIVE)
 	elif winner == MatchRunner.DRAW:
@@ -858,6 +859,10 @@ func _show_over(winner: int) -> void:
 		_hud.show_result("DEFEAT", "Turn %d" % _turn, ArenaHUD.RED)
 	if _camera != null:
 		_camera.shake(0.6)
+	# Coins live on the server account: an arena match claims practice coins.
+	var got := await WalletClient.settle(self, result, "practice")
+	if is_inside_tree():
+		_hud.show_reward(int(got.get("paid", 0)), str(got.get("note", "")))
 
 
 func _exit() -> void:

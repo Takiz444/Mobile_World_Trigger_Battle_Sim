@@ -79,6 +79,16 @@ static func sample_cards() -> Dictionary:
 			"Bagworm": make_card("Bagworm", 0.6, 10, TriggerCard.CardType.STEALTH, true, 0),
 			"Grasshopper": _traits(make_card("Grasshopper", CityGeometry.JUMP_TIME, 15, TriggerCard.CardType.UTILITY, true, 0), { "jump": true }),
 			"Spider": make_card("Spider", 1.2, 15, TriggerCard.CardType.UTILITY, true, 0),
+			# Shop triggers (ShopCatalog): bought with coins, then equipped
+			# like any other. Same budget rules; each brings its own trick.
+			"Senku": _traits(make_card("Senku", 2.2, 20, melee, false, 7), { "reach": 2.5 * HEX }),
+			"Lightning": _traits(make_card("Lightning", 0.9, 15, ranged, false, 3), { "attack_range": 10 * HEX }),
+			"Meteora": _traits(make_card("Meteora", 2.0, 20, ranged, false, 5), { "attack_range": 4 * HEX, "splash": 2.0 }),
+			"Starmaker": _traits(make_card("Starmaker", 1.0, 10, ranged, true, 0), { "attack_range": 6 * HEX, "effect": "mark" }),
+			"Tomahawk": _traits(make_card("Tomahawk", 2.6, 25, ranged, false, 5), { "attack_range": 5 * HEX, "curved": true, "splash": 2.0 }),
+			"Thruster": _traits(make_card("Thruster", 0.0, 15, TriggerCard.CardType.UTILITY, true, 0), { "dash": true }),
+			"Teleporter": _traits(make_card("Teleporter", CityGeometry.TELEPORT_TIME, 20, TriggerCard.CardType.UTILITY, true, 0), { "teleport": true }),
+			"Chameleon": _traits(make_card("Chameleon", 0.8, 15, TriggerCard.CardType.STEALTH, true, 0), { "invisible": true }),
 		}
 		for card_name in USE_COST:
 			(_catalog[card_name] as TriggerCard).trion_use_cost = USE_COST[card_name]
@@ -94,6 +104,7 @@ const USE_COST := {
 	"Asteroid": 9, "Viper": 9, "Hound": 9, "Lead Bullet": 6,
 	"Egret": 12, "Ibis": 18,
 	"Bagworm": 6, "Spider": 3,
+	"Senku": 12, "Lightning": 6, "Meteora": 12, "Starmaker": 6, "Tomahawk": 15, "Chameleon": 12,
 }
 
 

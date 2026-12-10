@@ -25,6 +25,9 @@ var _shots: Array = []
 
 
 func _ready() -> void:
+	Wallet.persist = false   # never touch the player's coins
+	WalletClient.offline = true   # and never claim coins from a real server
+	HangarUI.offline = true
 	if DisplayServer.get_name() == "headless":
 		push_error("arena_e2e_headed must run headed")
 		get_tree().quit(2)

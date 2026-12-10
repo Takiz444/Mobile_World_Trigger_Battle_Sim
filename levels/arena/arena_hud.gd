@@ -63,6 +63,8 @@ var _drag_proxy: CardView
 var _result: Control
 var _result_title: Label
 var _result_sub: Label
+var _reward: CoinCounter
+var _reward_note: Label
 var _floating := false
 var _float_tween: Tween
 
@@ -200,6 +202,14 @@ func _build_result() -> void:
 	_result_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_result_title)
 	box.add_child(_result_sub)
+	_reward = CoinCounter.new(0, 32, 24, ACTIVE)
+	_reward.alignment = BoxContainer.ALIGNMENT_CENTER
+	_reward.visible = false
+	box.add_child(_reward)
+	_reward_note = _label("", 12, TEXT)
+	_reward_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_reward_note.visible = false
+	box.add_child(_reward_note)
 	var again := _flat_button("REMATCH", 18)
 	again.custom_minimum_size = Vector2(200, 52)
 	again.pressed.connect(func() -> void: rematch_pressed.emit())
@@ -362,6 +372,19 @@ func show_result(title: String, sub: String, color: Color) -> void:
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(_result, "modulate:a", 1.0, 0.25)
 	tw.tween_property(_result_title, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Coins the match paid, counting up under the result (0 hides the row).
+## Counts up the coins the match paid; `note` says why it paid none.
+func show_reward(coins: int, note := "") -> void:
+	_reward_note.text = note
+	_reward_note.visible = coins <= 0 and note != ""
+	_reward.visible = coins > 0
+	_reward.set_value(0, false)
+	if coins > 0:
+		get_tree().create_timer(0.4).timeout.connect(func() -> void:
+			if is_inside_tree():
+				_reward.set_value(coins))
 
 
 func hide_result() -> void:

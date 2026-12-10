@@ -19,6 +19,9 @@ extends RefCounted
 ## An enemy no friendly character sees shows as a Radar Signal: a ghost ping
 ## offset a few metres (presence only). An enemy with Bagworm active is off
 ## radar and only revealed within STEALTH_REVEAL_RANGE (or when it attacks).
+## An enemy with Chameleon active is invisible to eyes (radar still shows
+## it) unless a friend that would see it is within CLOAK_REVEAL_RANGE. An
+## enemy marked by Starmaker (mark_time) is in sight wherever it is.
 
 enum State { SIGHT, RADAR, HIDDEN }
 
@@ -35,6 +38,7 @@ const MAX_ELEVATION_LEVELS := 4
 const WINDOW_REACH := 1.4
 const SAME_ROOM_RANGE := 1.0 * HEX
 const STEALTH_REVEAL_RANGE := 3.0 * HEX
+const CLOAK_REVEAL_RANGE := 1.5 * HEX
 ## Radar ghost offset range (metres from the true position).
 const PING_MIN := 1.5
 const PING_MAX := 3.5
@@ -165,13 +169,18 @@ static func enemy_states(ms: MatchState, team: int) -> Dictionary:
 		if enemy.is_bailed:
 			out[enemy] = State.SIGHT
 			continue
+		if enemy.mark_time > 0.0:
+			out[enemy] = State.SIGHT
+			continue
 		var seen := false
 		var near := false
 		for i in friends.size():
 			var friend: UnitState = friends[i]
-			if friend.pos.distance_to(enemy.pos) <= STEALTH_REVEAL_RANGE:
+			var d := friend.pos.distance_to(enemy.pos)
+			if d <= STEALTH_REVEAL_RANGE:
 				near = true
-			if not seen and sees_position(ms, friend, enemy.pos, enemy.level, profiles[i]):
+			if not seen and (not enemy.cloaked or d <= CLOAK_REVEAL_RANGE) \
+					and sees_position(ms, friend, enemy.pos, enemy.level, profiles[i]):
 				seen = true
 		if enemy.stealth_active:
 			out[enemy] = State.SIGHT if (near and seen) else (State.RADAR if near else State.HIDDEN)
@@ -232,7 +241,9 @@ static func encode_view(ms: MatchState, team: int, salt: int, fog_wires: bool = 
 					"hp": u.trion_hp,
 					"bailed": u.is_bailed,
 					"stealth": u.stealth_active,
+					"cloak": u.cloaked,
 					"weight": snappedf(u.weight_time, 0.01),
+					"mark": snappedf(u.mark_time, 0.01),
 					"shield": u.shield_active,
 				})
 			State.RADAR:
@@ -270,7 +281,9 @@ static func apply_view(ms: MatchState, view: Dictionary, offboard: Vector2) -> v
 				u.trion_hp = int(row.get("hp", u.trion_hp))
 				u.is_bailed = bool(row.get("bailed", false))
 				u.stealth_active = bool(row.get("stealth", false))
+				u.cloaked = bool(row.get("cloak", false))
 				u.weight_time = float(row.get("weight", 0.0))
+				u.mark_time = float(row.get("mark", 0.0))
 				u.shield_active = bool(row.get("shield", false))
 			State.RADAR:
 				var ping: Array = row.get("ping", [0, 0])

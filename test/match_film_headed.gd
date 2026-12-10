@@ -49,6 +49,9 @@ func _ready() -> void:
 			_seed = int(a.trim_prefix("seed="))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR + "runs/"))
 	SquadStore.persist = false
+	Wallet.persist = false   # nor the player's coins
+	WalletClient.offline = true   # and never claim coins from a real server
+	HangarUI.offline = true
 	SquadStore.reset_to_defaults()
 	seed(_seed)
 	_arena = load("res://levels/arena/arena.tscn").instantiate()

@@ -376,8 +376,8 @@ func _pixel_card(card: TriggerCard, k: int) -> PixelCard:
 	pc.custom_minimum_size = PIXEL_CARD_SIZE
 	pc.tooltip_text = card.describe()
 	pc.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	if TurnPlan.is_move_card(card) and not card.jump:
-		pc.chip_text = "%.1fM/S" % TurnPlan.speed(data)
+	if TurnPlan.is_move_card(card) and not card.is_leap():
+		pc.chip_text = "%.1fM/S" % (TurnPlan.speed(data) * (CityGeometry.DASH_BOOST if card.dash else 1.0))
 	pc.tapped.connect(func(c: TriggerCard) -> void: _on_pixel_card_tapped(pc, c))
 	return pc
 

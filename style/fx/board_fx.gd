@@ -316,6 +316,29 @@ func shield_flash(at: Vector3, toward: Vector3, color: Color, full: bool = false
 	tw.tween_callback(dome.queue_free)
 
 
+## Meteora / Tomahawk: an explosion of Trion cubes at `at` — a flash of
+## debris, a ring rolling out along the ground and one standing up.
+func explosion(at: Vector3, core: Color, edge: Color, size: float = 1.0) -> void:
+	pixel_burst(at, core, edge, roundi(18 * size), 4.2 * size)
+	_particles(at, DosStyle.c(DosStyle.YELLOW), roundi(10 * size), 3.0 * size, 0.3, Vector3.UP, 180.0, -6.0, 0.12)
+	ring(at - Vector3(0, 0.85, 0), core, 2.4 * size, true)
+	ring(at, edge, 1.6 * size, false, Vector3.UP)
+
+
+## Teleporter: a column of pixels collapsing where the character was.
+func blink(at: Vector3, core: Color, edge: Color) -> void:
+	_particles(at, core, 14, 0.6, 0.45, Vector3.UP, 20.0, 3.0, 0.1)
+	_particles(at, edge, 8, 1.6, 0.35, Vector3.UP, 120.0, 0.0, 0.08)
+	ring(at - Vector3(0, 0.85, 0), core, 1.1, true)
+
+
+## Thruster: an exhaust kick behind a dashing character.
+func thrust(at: Vector3, core: Color, edge: Color) -> void:
+	_particles(at - Vector3(0, 0.6, 0), core, 10, 2.4, 0.3, Vector3.UP, 140.0, -2.0, 0.09)
+	_particles(at - Vector3(0, 0.6, 0), edge, 6, 1.4, 0.4, Vector3.UP, 160.0, -1.0, 0.07)
+	ground_pulse(at - Vector3(0, 0.9, 0), core, 0.7)
+
+
 ## Bagworm: the body dissolves into rising checker pixels.
 func cloak(at: Vector3, color: Color) -> void:
 	_particles(at, color, 12, 1.2, 0.6, Vector3.UP, 50.0, 1.5, 0.1)

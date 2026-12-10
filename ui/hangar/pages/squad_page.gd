@@ -118,6 +118,11 @@ func build() -> void:
 	_banner_sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_banner_sub.custom_minimum_size.x = 80
 	bt.add_child(_banner_sub)
+	var outfit := UiKit.outline_button("Outfit", ShopArt.rarity_color(ShopCatalog.Rarity.EPIC))
+	outfit.tooltip_text = "Change this character's skin in the Shop"
+	outfit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	outfit.pressed.connect(func() -> void: hub.go("shop", { "tab": "skin", "unit": hub.current_unit }))
+	brow.add_child(outfit)
 	var to_loadout := Button.new()
 	to_loadout.text = "Edit loadout"
 	to_loadout.size_flags_vertical = Control.SIZE_SHRINK_CENTER

@@ -6,6 +6,7 @@ extends Control
 ##   Squad    per-character talents, Trion breakdown, and triggers
 ##   Loadout  fill the 8-slot Trigger Holder (4 Main + 4 Sub) slot by slot
 ##   Presets  save and apply whole squads
+##   Shop     spend battle coins on triggers, skins and profile icons
 ##   Profile  (its own scene) rank, history, account
 ## Ranked search runs in a full-screen radar overlay; any match start plays
 ## a short "match found" splash before the battle scene loads.
@@ -13,12 +14,13 @@ extends Control
 ## This script owns the squad being edited and all the online actions; the
 ## pages (ui/hangar/pages/) draw it and call back in here.
 
-const PAGES: Array[String] = ["home", "squad", "loadout", "presets"]
+const PAGES: Array[String] = ["home", "squad", "loadout", "presets", "shop"]
 const NAV := [
 	{ "id": "home", "label": "Home", "icon": "home" },
 	{ "id": "squad", "label": "Squad", "icon": "squad" },
 	{ "id": "loadout", "label": "Loadout", "icon": "loadout" },
 	{ "id": "presets", "label": "Presets", "icon": "presets" },
+	{ "id": "shop", "label": "Shop", "icon": "shop" },
 	{ "id": "profile", "label": "Profile", "icon": "profile" },
 ]
 const SIDEBAR_W := 212.0
@@ -36,6 +38,7 @@ var _nav_pill: Panel
 var _player_badge: UiKit.UnitBadge
 var _player_name: Label
 var _player_rank: Label
+var _coins: CoinCounter
 var _sign_in_btn: Button
 var _delete_btn: Button
 var _delete_armed_at := -1
@@ -43,6 +46,8 @@ var _queue: QueueOverlay
 var _searching := false
 var _search_mode := ""
 var _busy := false
+## Tests and screenshots: open without talking to any server.
+static var offline := false
 ## Matches still running on the server for this account (resume banner).
 var resumable: Array = []
 
@@ -63,6 +68,9 @@ func _ready() -> void:
 		u.ensure_slot_arrays()
 	_build()
 	go("home", {}, false)
+	if offline:
+		return
+	await refresh_wallet()
 	_check_resumable()
 
 
@@ -90,6 +98,8 @@ func _build() -> void:
 				page = LoadoutPage.new()
 			"presets":
 				page = PresetsPage.new()
+			"shop":
+				page = ShopPage.new()
 		page.hub = self
 		page.set_anchors_preset(Control.PRESET_FULL_RECT)
 		page.offset_left = 26
@@ -106,6 +116,13 @@ func _build() -> void:
 	add_child(_queue)
 	_queue.cancel_pressed.connect(func() -> void: _searching = false)
 	_refresh_player_chip()
+	Wallet.listen(_on_wallet)
+
+
+func _on_wallet() -> void:
+	if is_inside_tree():
+		_coins.set_value(Wallet.balance())
+		_refresh_player_chip()
 
 
 func _build_sidebar() -> Control:
@@ -141,8 +158,15 @@ func _build_sidebar() -> Control:
 	logo.add_child(UiTheme.display_label("TACTICS", 26, UiTheme.TEXT, 3))
 	var tag := UiTheme.label("3v3 tactics · Tokyo", 12, UiTheme.TEXT_FAINT)
 	col.add_child(tag)
+	# Coins: tap to open the Shop.
+	var purse := UiKit.HoverCard.new(ShopArt.rarity_color(ShopCatalog.Rarity.LEGENDARY), Color(0.05, 0.075, 0.13, 0.9), 10, 6)
+	purse.tooltip_text = "Your coins: win battles to earn more, spend them in the Shop"
+	purse.pressed.connect(func() -> void: go("shop"))
+	col.add_child(purse)
+	_coins = CoinCounter.new(Wallet.balance(), 32, 22)
+	purse.add_child(_coins)
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 18)
+	gap.custom_minimum_size = Vector2(0, 8)
 	col.add_child(gap)
 
 	# Nav buttons over a highlight pill that slides to the open page.
@@ -339,6 +363,53 @@ func is_signed_in() -> bool:
 	return AccountStore.is_signed_in(account())
 
 
+# --- Wallet (coins live on the server account: WalletClient) ---------------------
+
+## Connects quietly and asks the server for the wallet. Without an account
+## here yet, shows a new player's wallet (a first purchase or match makes
+## the guest account).
+func refresh_wallet() -> void:
+	var url := ServerConfig.default_url() if not ServerConfig.allow_custom_server() else MatchSession.server_url
+	if url == "" or AccountStore.load_for(url).is_empty():
+		if not Wallet.synced:
+			Wallet.reset()
+		return
+	if _conn.server_url != url or not _conn.is_online():
+		await _conn.connect_to(url)
+	if is_inside_tree() and _conn.is_online():
+		await WalletClient.refresh(_conn.backend)
+
+
+## Buys Shop item `id` on the server. "" on success, else why not.
+func buy_item(id: String) -> String:
+	if _busy:
+		return "One moment…"
+	_busy = true
+	var why := ""
+	if not await _connect_server():
+		why = _conn.last_error if _conn.status == GameConnection.Status.OUTDATED \
+			else "Can't reach the server: coins and Shop items live on your account."
+	else:
+		why = await WalletClient.buy(_conn.backend, id, "Player%04d" % (randi() % 10000))
+		_refresh_player_chip()
+	_busy = false
+	return why
+
+
+## Wears profile icon `key` ("" = initials). "" on success, else why not.
+func wear_icon(key: String) -> String:
+	if _busy:
+		return "One moment…"
+	_busy = true
+	var why := ""
+	if not await _connect_server():
+		why = "Can't reach the server."
+	else:
+		why = await WalletClient.wear(_conn.backend, key)
+	_busy = false
+	return why
+
+
 func _refresh_player_chip() -> void:
 	var saved := account()
 	var name_text := str(saved.get("name", ""))
@@ -346,6 +417,8 @@ func _refresh_player_chip() -> void:
 		name_text = "Guest"
 	_player_name.text = name_text
 	_player_badge.set_look(UiTheme.initials(name_text), UiTheme.ACCENT)
+	if Wallet.icon != ShopCatalog.DEFAULT_ICON:
+		_player_badge.set_face(ShopArt.icon_texture(Wallet.icon), ShopArt.rarity_color(int(ShopCatalog.icon(Wallet.icon).get("rarity", 0))))
 	if saved.has("trophies"):
 		var best := int(saved.get("best_trophies", saved["trophies"]))
 		_player_rank.text = "%d trophies · %s" % [int(saved["trophies"]), str(saved.get("arena", Ladder.arena_name(best)))]
@@ -375,6 +448,7 @@ func status(text: String, is_error := true) -> void:
 func start_practice() -> void:
 	if _searching or _busy:
 		return
+	MatchSession.ranked = false
 	MatchSession.mode = MatchSession.Mode.LOCAL
 	MatchSession.live = false
 	# The battlefield is picked now so the splash can show it; the Training
@@ -388,6 +462,7 @@ func start_practice() -> void:
 func start_tutorial() -> void:
 	if _searching or _busy:
 		return
+	MatchSession.ranked = false
 	MatchSession.mode = MatchSession.Mode.LOCAL
 	MatchSession.live = false
 	MatchSession.tutorial = true
@@ -398,6 +473,7 @@ func start_tutorial() -> void:
 func start_arena() -> void:
 	if _searching or _busy:
 		return
+	MatchSession.ranked = false
 	MatchSession.mode = MatchSession.Mode.LOCAL
 	MatchSession.live = false
 	UiTheme.change_scene(get_tree(), "res://levels/arena/arena.tscn")
@@ -427,6 +503,7 @@ func _connect_server() -> bool:
 
 func _prepare_online_squad() -> void:
 	MatchSession.mode = MatchSession.Mode.ONLINE
+	MatchSession.ranked = false
 	MatchSession.squad = SquadStore.get_squad().duplicate()
 	for u in MatchSession.squad:
 		u.ensure_slot_arrays()
@@ -507,6 +584,7 @@ func find_ranked(mode: String, guest_name: String) -> void:
 			status(_conn.last_error)
 		return
 	MatchSession.live = str(ticket.get("mode", mode)) == "live"
+	MatchSession.ranked = true
 	MatchSession.live_url = str(ticket.get("live_url", ""))
 	MatchSession.match_id = str(ticket["match_id"])
 	MatchSession.team = int(ticket["team"])
@@ -638,6 +716,7 @@ func resume_match() -> void:
 			pick = m
 			break
 	_prepare_online_squad()
+	MatchSession.ranked = bool(pick.get("ranked", false))
 	MatchSession.live = str(pick.get("mode", "async")) == "live"
 	MatchSession.live_url = str(pick.get("live_url", _conn.live_url))
 	MatchSession.match_id = str(pick.get("match_id", ""))

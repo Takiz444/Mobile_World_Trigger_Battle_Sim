@@ -84,6 +84,9 @@ var _surrender_armed_until := 0
 # Match-over / waiting overlay
 var _overlay: Control
 var _result_label: Label
+var _reward_row: HBoxContainer
+var _reward_coins: CoinCounter
+var _reward_note: Label
 var _turn_info: Label
 var _btn_row: HBoxContainer
 var _rematch_btn: Button
@@ -513,7 +516,7 @@ func _place_point(a: PlanAction, p: Vector2, level: int, building: int) -> void:
 	var us := _player_states[unit]
 	var geo := _ms.geometry()
 	var target_level := 0
-	if a.card.jump:
+	if a.card.is_leap():
 		var landing := _jump_landing(a, p, level, building)
 		if not str(landing.get("why", "")).is_empty():
 			_timeline.flash(landing["why"])
@@ -528,11 +531,11 @@ func _place_point(a: PlanAction, p: Vector2, level: int, building: int) -> void:
 		target_level = level
 		# Tapping the same building again goes down to its ground floor (Move
 		# only; buildings have just a ground floor and a roof).
-		if not a.card.jump and building >= 0 and a.has_point and a.level > 1 \
+		if not a.card.is_leap() and building >= 0 and a.has_point and a.level > 1 \
 				and geo.rect_at(a.point) == geo.rect_at(p) and geo.rect_at(p) != -1:
 			target_level = 1
 		if not geo.level_ok(p, target_level):
-			_timeline.flash(_cant_stand_text(p, target_level, a.card.jump))
+			_timeline.flash(_cant_stand_text(p, target_level, a.card.is_leap()))
 			return
 	else:
 		target_level = 0
@@ -546,7 +549,7 @@ func _place_point(a: PlanAction, p: Vector2, level: int, building: int) -> void:
 		for e in plan.move_schedule(_ms, us, unit):
 			if e["action"] == a and not bool(e["ok"]):
 				_restore(a, old)
-				_timeline.flash("Can't get there%s." % (" (jumps reach %.1f m)" % CityGeometry.JUMP_RANGE if a.card.jump else ""))
+				_timeline.flash("Can't get there%s." % _reach_note(a.card))
 				return
 		if plan.move_used(_ms, us, unit) > TurnPlan.TURN_SECONDS + TurnPlan.TIME_EPSILON:
 			var need := plan.move_used(_ms, us, unit)
@@ -554,6 +557,27 @@ func _place_point(a: PlanAction, p: Vector2, level: int, building: int) -> void:
 			_timeline.flash("Too far for this turn (needs %.1f s of %.0f)." % [need, TurnPlan.TURN_SECONDS])
 			return
 	_timeline.plan_edited()
+
+
+## Why a leap or dash can't get somewhere, in words (" (...)" or "").
+static func _reach_note(card: TriggerCard) -> String:
+	if card.jump:
+		return " (jumps reach %.1f m)" % CityGeometry.JUMP_RANGE
+	if card.teleport:
+		return " (Teleporter reaches %.1f m)" % CityGeometry.TELEPORT_RANGE
+	if card.dash:
+		return " (Thruster dashes up to %.0f m along the street)" % CityGeometry.DASH_RANGE
+	return ""
+
+
+## How far a leap card reaches, and its route (Grasshopper or Teleporter).
+static func _leap_reach(card: TriggerCard) -> float:
+	return CityGeometry.TELEPORT_RANGE if card.teleport else CityGeometry.JUMP_RANGE
+
+
+func _leap_ok(card: TriggerCard, a: Vector2, la: int, b: Vector2, lb: int) -> bool:
+	var geo := _ms.geometry()
+	return bool((geo.teleport_route(a, la, b, lb) if card.teleport else geo.jump_route(a, la, b, lb))["ok"])
 
 
 ## Where a Grasshopper jump aimed at (p, level, building) lands: {pos, level}
@@ -573,7 +597,8 @@ func _jump_landing(a: PlanAction, p: Vector2, level: int, building: int) -> Dict
 			start = e["from_pos"]
 			start_level = int(e["from_level"])
 			break
-	var reach := CityGeometry.JUMP_RANGE - 0.02
+	var reach := _leap_reach(a.card) - 0.02
+	var verb := "Teleports reach" if a.card.teleport else "jumps reach"
 	var ri := geo.rect_at(p)
 	if ri != -1 and (building >= 0 or level > 0 or _board.last_tap_wall or geo.floors_at(p) > 0):
 		var box: Dictionary = geo.rects[ri]
@@ -582,8 +607,8 @@ func _jump_landing(a: PlanAction, p: Vector2, level: int, building: int) -> Dict
 		var at_tap := CityBox.clamp_inside(box, p, inset)
 		var nearest := CityBox.clamp_inside(box, start, inset)
 		if start.distance_to(nearest) > reach:
-			return { "why": "That roof is %.1f m away: jumps reach %.1f m. Get closer first." % [
-				start.distance_to(nearest), CityGeometry.JUMP_RANGE] }
+			return { "why": "That roof is %.1f m away: %s %.1f m. Get closer first." % [
+				start.distance_to(nearest), verb.to_lower(), _leap_reach(a.card)] }
 		# The farthest point toward the tap still in reach (the roof is convex).
 		var lo := 0.0
 		var hi := 1.0
@@ -597,7 +622,7 @@ func _jump_landing(a: PlanAction, p: Vector2, level: int, building: int) -> Dict
 		else:
 			lo = 1.0
 		for q in [nearest.lerp(at_tap, lo), nearest]:
-			if geo.level_ok(q, roof) and geo.jump_route(start, start_level, q, roof)["ok"]:
+			if geo.level_ok(q, roof) and _leap_ok(a.card, start, start_level, q, roof):
 				return { "pos": q, "level": roof }
 		return { "why": "Can't land on that roof from here." }
 	if p == CityBoard.OFF_BOARD:
@@ -610,9 +635,9 @@ func _jump_landing(a: PlanAction, p: Vector2, level: int, building: int) -> Dict
 		var q := start + dir * (reach - 0.1 * k)
 		if q.distance_to(start) < 0.3:
 			break
-		if geo.level_ok(q, 0) and geo.jump_route(start, start_level, q, 0)["ok"]:
+		if geo.level_ok(q, 0) and _leap_ok(a.card, start, start_level, q, 0):
 			return { "pos": q, "level": 0 }
-	return { "why": "Too far: jumps reach %.1f m." % CityGeometry.JUMP_RANGE }
+	return { "why": "Too far: %s %.1f m." % [verb.to_lower(), _leap_reach(a.card)] }
 
 
 ## Why a spot can't be a move target, in words.
@@ -658,7 +683,7 @@ static func _auto_hint(a: PlanAction) -> String:
 ## reach with a shot at it. -1 when none.
 func _predict_auto(a: PlanAction, pos: Vector2, lvl: int) -> int:
 	var melee := a.card.card_type == TriggerCard.CardType.MELEE
-	var reach := TurnEngine.MELEE_RANGE if melee else a.card.attack_range
+	var reach := a.card.melee_reach() if melee else a.card.attack_range
 	var best := -1
 	var best_d := INF
 	for i in _enemy_states.size():
@@ -1021,9 +1046,11 @@ func _draw_reach(a: PlanAction, pos: Vector2, lvl: int, color: Color) -> void:
 		return
 	var reach := 0.0
 	if a.is_attack():
-		reach = TurnEngine.MELEE_RANGE if a.card.card_type == TriggerCard.CardType.MELEE else a.card.attack_range
-	elif a.card.jump:
-		reach = CityGeometry.JUMP_RANGE
+		reach = a.card.melee_reach() if a.card.card_type == TriggerCard.CardType.MELEE else a.card.attack_range
+	elif a.card.is_leap():
+		reach = _leap_reach(a.card)
+	elif a.card.dash:
+		reach = CityGeometry.DASH_RANGE
 	elif a.card.card_name == "Spider":
 		reach = TurnEngine.SPIDER_RANGE
 	if reach > 0.0:
@@ -1067,7 +1094,7 @@ func _update_prediction(a: PlanAction, u: UnitState, pos: Vector2, lvl: int) -> 
 	if a == null or not a.is_attack():
 		return
 	var melee := a.card.card_type == TriggerCard.CardType.MELEE
-	var reach := TurnEngine.MELEE_RANGE if melee else a.card.attack_range
+	var reach := a.card.melee_reach() if melee else a.card.attack_range
 	var damage := TurnEngine.hit_damage(u.unit_data.attack_rating + a.card.power, 0.0)
 	var text := ""
 	# Ibis aimed at a building.
@@ -1408,6 +1435,20 @@ func _build_overlay(ui_layer: CanvasLayer) -> void:
 	_wait_map.visible = false
 	vbox.add_child(_wait_map)
 
+	# Coins this match paid (Wallet), counting up under the result.
+	_reward_row = HBoxContainer.new()
+	_reward_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_reward_row.add_theme_constant_override("separation", 14)
+	_reward_row.visible = false
+	vbox.add_child(_reward_row)
+	_reward_coins = CoinCounter.new(0, 32, 30)
+	_reward_row.add_child(_reward_coins)
+	_reward_note = Label.new()
+	_reward_note.add_theme_font_size_override("font_size", 16)
+	_reward_note.modulate = Color(0.8, 0.85, 0.9)
+	_reward_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_reward_row.add_child(_reward_note)
+
 	_btn_row = HBoxContainer.new()
 	_btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_btn_row.add_theme_constant_override("separation", 16)
@@ -1476,6 +1517,35 @@ func _show_match_over(winner: int) -> void:
 	_event_log.add_message(
 		"Match over — %s!" % ("Draw" if draw else ("Victory" if won else "Defeat")),
 		Color(0.4, 0.95, 0.5) if won else Color(1.0, 0.4, 0.4))
+	_pay_out("draw" if draw else ("win" if won else "loss"))
+
+
+## Shows the match's coins on the result panel and counts them up. Coins
+## live on the server account: an online match was paid when it ended; a
+## practice match or the tutorial claims (WalletClient.settle).
+func _pay_out(result: String) -> void:
+	var kind := "tutorial" if _tutorial_mode else "practice"
+	var got := await WalletClient.settle(self, result, kind, MatchSession.match_id if _online else "")
+	if not is_inside_tree():
+		return
+	var paid := int(got.get("paid", 0))
+	var note := str(got.get("note", ""))
+	if paid <= 0:
+		if note != "":
+			_reward_row.visible = true
+			_reward_coins.visible = false
+			_reward_note.text = note
+		return
+	var title: String = "Tutorial bonus" if _tutorial_mode else {"win": "Victory", "draw": "Draw", "loss": "Good fight"}[result]
+	_reward_row.visible = true
+	_reward_coins.visible = true
+	_reward_coins.set_value(0, false)
+	_reward_note.text = "%s  ·  +%d coins  ·  %s in the bank" % [title, paid, CoinCounter._fmt(Wallet.balance())]
+	_event_log.add_message("+%d coins" % paid, Color(1.0, 1.0, 0.33))
+	# Count up once the panel has faded in.
+	get_tree().create_timer(0.35).timeout.connect(func() -> void:
+		if is_inside_tree():
+			_reward_coins.set_value(paid))
 
 
 # --- Live Mode ----------------------------------------------------------------

@@ -1474,13 +1474,13 @@ func _world_pos(u: UnitState) -> Vector3:
 	return Vector3(u.pos.x, HexCoord.GROUND_Y + u.level * HexCoord.FLOOR_HEIGHT, u.pos.y)
 
 
-## Opaque body normally; translucent only while Bagworm is active (opaque
-## bodies avoid sorting artifacts against tiles and buildings).
+## Opaque body normally; translucent only while Bagworm or Chameleon is
+## active (opaque bodies avoid sorting artifacts against tiles and buildings).
 func _apply_body_style(u: UnitState) -> void:
 	for m in _body_materials.get(u, []):
 		var mat: StandardMaterial3D = m
 		mat.albedo_color = _shade(u, mat)
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if u.stealth_active else BaseMaterial3D.TRANSPARENCY_DISABLED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if (u.stealth_active or u.cloaked) else BaseMaterial3D.TRANSPARENCY_DISABLED
 
 
 ## Radar Signal marker: a pulsing team-colored ring with a "?" — presence
@@ -1538,10 +1538,12 @@ func _facing_yaw(facing: float) -> float:
 	return atan2(fwd.x, fwd.z)
 
 
-## A part's color with stealth applied (semi-transparent under Bagworm).
+## A part's color with stealth applied (semi-transparent under Bagworm,
+## a faint shimmer under Chameleon).
 func _shade(u: UnitState, mat: StandardMaterial3D) -> Color:
 	var base: Color = _base_colors.get(mat, Color(1, 1, 1))
-	return Color(base.r, base.g, base.b, 0.35 if u.stealth_active else 1.0)
+	var alpha := 0.18 if u.cloaked else (0.35 if u.stealth_active else 1.0)
+	return Color(base.r, base.g, base.b, alpha)
 
 
 func _kill_tween(dict: Dictionary, key: Variant) -> void:

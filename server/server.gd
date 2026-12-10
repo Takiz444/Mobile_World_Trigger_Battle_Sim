@@ -125,6 +125,17 @@ extends Node
 ##                top_move, mvp, takedowns, damage, squad, badges}]
 ## Older records gain the new fields with zeroes when they load.
 ##
+## Wallets (coins and the Shop): every account holds `wallet` (Wallet.clean:
+## coins, owned item ids, worn icon, lifetime earned, paid match keys,
+## practice-claim counter). The rules are Wallet's static functions, shared
+## with the client. Every match the server records pays each account in it
+## (ShopCatalog.reward: win > draw > loss, + a ranked bonus) once, keyed by
+## match id; practice matches the client ran alone claim through
+## /account/reward, capped at Wallet.PRACTICE_DAILY a UTC day (the tutorial
+## pays once). /shop/buy and /shop/wear spend and dress; a squad that uses a
+## shop trigger or skin is accepted (create / join / queue) only from an
+## account that owns it.
+##
 ## Each player receives a secret token on create/join. Submissions are
 ## attributed to a team by token only, and GET returns only what that team
 ## may know (Visibility): its own units, enemies in sight, radar pings for
@@ -205,6 +216,7 @@ const MAX_HASH_JOBS := 4
 ## Auth0 requests in flight at once; more gets 503.
 const MAX_AUTH_JOBS := 16
 const LIMIT_RESET := [10, 3600]
+const LIMIT_REWARD := [60, 3600]
 const EMAIL_MAX := 254
 ## Plan actions that say nothing about a player's style (favorite move).
 const PLAIN_ACTIONS: Array[String] = ["Move", "Wait"]
@@ -416,6 +428,16 @@ func _dispatch(method: String, path: String, body: Dictionary, ip: String, beare
 		return _delete_account(_with_cred(body, "secret", bearer))
 	if method == "POST" and path == "/account/matches":
 		return _account_matches(_with_cred(body, "secret", bearer))
+	if method == "POST" and path == "/account/wallet":
+		return _wallet(_with_cred(body, "secret", bearer))
+	if method == "POST" and path == "/account/reward":
+		if _limited(ip, "reward", LIMIT_REWARD):
+			return _err(429, "too many rewards claimed; try again later")
+		return _claim_reward(_with_cred(body, "secret", bearer))
+	if method == "POST" and path == "/shop/buy":
+		return _shop_buy(_with_cred(body, "secret", bearer))
+	if method == "POST" and path == "/shop/wear":
+		return _shop_wear(_with_cred(body, "secret", bearer))
 	if method == "POST" and path == "/admin/season/reset":
 		return _season_reset(_with_cred(body, "admin_key", bearer))
 	if method == "GET" and path.begins_with("/account/"):
@@ -491,6 +513,9 @@ func _create_match(body: Dictionary) -> Dictionary:
 	var err := PlanCodec.validate_squad(squad)
 	if err != "":
 		return _err(400, "invalid squad: %s" % err)
+	err = _squad_owner_error(squad, body)
+	if err != "":
+		return _err(403, "locked: %s" % err)
 	var open_matches := 0
 	for other in _matches.values():
 		if other["ms"] == null:
@@ -539,6 +564,7 @@ func _new_match(squad: Array, seed: int, ranked := false, mode := "async") -> Di
 		"ranked": ranked,
 		"rating_change": [0, 0],
 		"trophy_change": [0, 0],
+		"coins": [0, 0],
 		"ms": null,
 		"plans": [null, null],
 		"submitted": [false, false],
@@ -599,6 +625,9 @@ func _join_match(id: String, body: Dictionary) -> Dictionary:
 	var err := PlanCodec.validate_squad(squad)
 	if err != "":
 		return _err(400, "invalid squad: %s" % err)
+	err = _squad_owner_error(squad, body)
+	if err != "":
+		return _err(403, "locked: %s" % err)
 	var token := _seat_second(m, squad)
 	_attach_player(m, 1, body)
 	_save()
@@ -677,6 +706,7 @@ func _get_match(id: String, token: String, since := 0) -> Dictionary:
 		"players": _player_names(m),
 		"rating_change": m.get("rating_change", [0, 0]),
 		"trophy_change": m.get("trophy_change", [0, 0]),
+		"coins": m.get("coins", [0, 0]),
 	}
 	var team := _team_for_token(m, token)
 	if team == -1:
@@ -762,6 +792,7 @@ func _end_match(m: Dictionary, winner: int, reason: String) -> void:
 			"reason": reason,
 			"rating_change": m.get("rating_change", [0, 0]),
 			"trophy_change": m.get("trophy_change", [0, 0]),
+			"coins": m.get("coins", [0, 0]),
 		})
 
 
@@ -1047,6 +1078,8 @@ func _normalize_account(a: Dictionary) -> Dictionary:
 	a["move_counts"] = moves
 	a["history"] = (a["history"] as Array).filter(func(e: Variant) -> bool: return e is Dictionary) \
 		if a.get("history") is Array else []
+	# Coins and the Shop (accounts from before the Shop start fresh).
+	a["wallet"] = Wallet.clean(a.get("wallet"))
 	return a
 
 
@@ -1081,6 +1114,7 @@ func _serialize(m: Dictionary) -> Dictionary:
 		"ranked": m.get("ranked", false),
 		"rating_change": m.get("rating_change", [0, 0]),
 		"trophy_change": m.get("trophy_change", [0, 0]),
+		"coins": m.get("coins", [0, 0]),
 		"history": m["history"],
 		"tally": m.get("tally", []),
 		"state": PlanCodec.encode_state(m["ms"]) if m["ms"] != null else null,
@@ -1135,6 +1169,7 @@ func _deserialize(d: Dictionary) -> Dictionary:
 		"ranked": bool(d.get("ranked", false)),
 		"rating_change": [int(d.get("rating_change", [0, 0])[0]), int(d.get("rating_change", [0, 0])[1])],
 		"trophy_change": [int(d.get("trophy_change", [0, 0])[0]), int(d.get("trophy_change", [0, 0])[1])],
+		"coins": [int(d.get("coins", [0, 0])[0]), int(d.get("coins", [0, 0])[1])],
 		"history": d["history"],
 		"tally": BattleTally.from_json(d.get("tally"), ms) if ms != null else [],
 	}
@@ -1418,7 +1453,7 @@ func _profile(body: Dictionary) -> Dictionary:
 func _session_body(acc: Dictionary, secret: String) -> Dictionary:
 	return { "player_id": acc["id"], "secret": secret, "name": acc["name"], "email": acc["email"],
 		"rating": roundi(float(acc["rating"])), "trophies": acc["trophies"],
-		"arena": Ladder.arena_name(int(acc["best_trophies"])) }
+		"arena": Ladder.arena_name(int(acc["best_trophies"])), "wallet": _wallet_view(acc) }
 
 
 ## The player's own profile: ranks, totals, favorite move and character,
@@ -1489,6 +1524,7 @@ func _profile_body(acc: Dictionary) -> Dictionary:
 			"win_rate": float(recent_record["win"]) / recent.size() if not recent.is_empty() else 0.0,
 		},
 		"badges": Achievements.board(acc, acc["badges"]),
+		"wallet": _wallet_view(acc),
 	}
 
 
@@ -1689,6 +1725,12 @@ func _record_history(m: Dictionary, winner: int, reason: String) -> void:
 		var result := "draw"
 		if winner == 0 or winner == 1:
 			result = "win" if winner == seat else "loss"
+		# Coins: once per match per account, more for a win.
+		var paid := Wallet.pay_into(acc["wallet"], ShopCatalog.reward(result, bool(m.get("ranked", false))),
+			"match:%s" % m["id"])
+		if not (m.get("coins") is Array) or (m["coins"] as Array).size() != 2:
+			m["coins"] = [0, 0]
+		m["coins"][seat] = paid
 		var st: Dictionary = acc["stats"]
 		st["played"] = int(st["played"]) + 1
 		match result:
@@ -1753,6 +1795,7 @@ func _record_history(m: Dictionary, winner: int, reason: String) -> void:
 			"units_left": [standing[seat], standing[1 - seat]],
 			"trophy_change": int(m.get("trophy_change", [0, 0])[seat]),
 			"rating_change": int(m.get("rating_change", [0, 0])[seat]),
+			"coins": paid,
 			"trophies": int(acc["trophies"]),
 			"top_move": top_move,
 			"mvp": str((units[mvp] as UnitState).unit_data.unit_name) if mvp >= 0 else "",
@@ -1963,6 +2006,9 @@ func _enqueue(body: Dictionary) -> Dictionary:
 	var err := PlanCodec.validate_squad(squad)
 	if err != "":
 		return _err(400, "invalid squad: %s" % err)
+	err = Wallet.squad_error(_accounts[pid]["wallet"], squad)
+	if err != "":
+		return _err(403, "locked: %s" % err)
 
 	# One search per player: end any other search of ours.
 	for t in _tickets.values():
@@ -2210,7 +2256,111 @@ static func _same(a: String, b: String) -> bool:
 func _public_account(a: Dictionary) -> Dictionary:
 	return { "player_id": a["id"], "name": a["name"], "rating": roundi(float(a["rating"])), "trophies": a["trophies"],
 		"best_trophies": a["best_trophies"], "arena": Ladder.arena_name(int(a["best_trophies"])),
-		"wins": a["wins"], "losses": a["losses"], "draws": a["draws"] }
+		"wins": a["wins"], "losses": a["losses"], "draws": a["draws"], "icon": a["wallet"]["icon"] }
+
+
+# --- Wallet and Shop ------------------------------------------------------------
+
+func _wallet_view(acc: Dictionary) -> Dictionary:
+	return Wallet.view(acc["wallet"], Wallet.day_of(Time.get_unix_time_from_system()))
+
+
+## Why `squad` can't be played by the account in `body` (player_id +
+## secret; none or wrong = starter triggers only). "" = it can.
+func _squad_owner_error(squad: Array, body: Dictionary) -> String:
+	var pid := str(body.get("player_id", ""))
+	var w: Dictionary = _accounts[pid]["wallet"] if pid != "" and _authed(pid, str(body.get("secret", ""))) else {}
+	return Wallet.squad_error(w, squad)
+
+
+## The account's wallet. With `match_id`, also what that match paid it.
+func _wallet(body: Dictionary) -> Dictionary:
+	var pid := str(body.get("player_id", ""))
+	if not _authed(pid, str(body.get("secret", ""))):
+		return _err(403, "invalid player credentials")
+	var acc: Dictionary = _accounts[pid]
+	var out := { "wallet": _wallet_view(acc) }
+	var mid: Variant = body.get("match_id")
+	if mid is String and mid != "":
+		out["reward"] = int((acc["wallet"]["rewards"] as Dictionary).get("match:%s" % mid, 0))
+	return _ok(out)
+
+
+## A practice match the client ran alone (vs the AI, the arena, the
+## tutorial): `kind` "practice" pays ShopCatalog.reward(result) at most
+## Wallet.PRACTICE_DAILY times a UTC day, once per `key`; "tutorial" pays
+## TUTORIAL_REWARD once per account, for a win.
+func _claim_reward(body: Dictionary) -> Dictionary:
+	var pid := str(body.get("player_id", ""))
+	if not _authed(pid, str(body.get("secret", ""))):
+		return _err(403, "invalid player credentials")
+	var result := str(body.get("result", ""))
+	if not (result in ["win", "draw", "loss"]):
+		return _err(400, "result must be win, draw or loss")
+	var kind := str(body.get("kind", "practice"))
+	var key: Variant = body.get("key", "")
+	if not (key is String) or (key as String).length() < 1 or (key as String).length() > 64:
+		return _err(400, "key required (1-64 characters)")
+	var acc: Dictionary = _accounts[pid]
+	var w: Dictionary = acc["wallet"]
+	var paid := 0
+	var note := ""
+	match kind:
+		"tutorial":
+			if result != "win":
+				note = "Win the tutorial for the bonus."
+			elif bool(w["tutorial_paid"]):
+				note = "Tutorial bonus already paid."
+			else:
+				paid = Wallet.pay_into(w, ShopCatalog.TUTORIAL_REWARD, "tutorial")
+				w["tutorial_paid"] = true
+		"practice":
+			var today := Wallet.day_of(Time.get_unix_time_from_system())
+			if str(w["practice_day"]) != today:
+				w["practice_day"] = today
+				w["practice_count"] = 0
+			if int(w["practice_count"]) >= Wallet.PRACTICE_DAILY:
+				note = "Daily practice coins used up: play online to keep earning."
+			else:
+				paid = Wallet.pay_into(w, ShopCatalog.reward(result), "practice:%s" % key)
+				if paid > 0:
+					w["practice_count"] = int(w["practice_count"]) + 1
+		_:
+			return _err(400, "kind must be practice or tutorial")
+	if paid > 0:
+		_touch("accounts", pid)
+		_save()
+	return _ok({ "paid": paid, "note": note, "wallet": _wallet_view(acc) })
+
+
+func _shop_buy(body: Dictionary) -> Dictionary:
+	var pid := str(body.get("player_id", ""))
+	if not _authed(pid, str(body.get("secret", ""))):
+		return _err(403, "invalid player credentials")
+	var acc: Dictionary = _accounts[pid]
+	var id: Variant = body.get("item")
+	var why := Wallet.buy_into(acc["wallet"], str(id) if id is String else "")
+	if why != "":
+		var res := _err(409, why)
+		res["body"]["wallet"] = _wallet_view(acc)
+		return res
+	_touch("accounts", pid)
+	_save()
+	return _ok({ "bought": id, "wallet": _wallet_view(acc) })
+
+
+func _shop_wear(body: Dictionary) -> Dictionary:
+	var pid := str(body.get("player_id", ""))
+	if not _authed(pid, str(body.get("secret", ""))):
+		return _err(403, "invalid player credentials")
+	var acc: Dictionary = _accounts[pid]
+	var key: Variant = body.get("icon", "")
+	var why := Wallet.wear_in(acc["wallet"], str(key) if key is String else "?")
+	if why != "":
+		return _err(409, why)
+	_touch("accounts", pid)
+	_save()
+	return _ok({ "wallet": _wallet_view(acc) })
 
 
 func _player_names(m: Dictionary) -> Array:

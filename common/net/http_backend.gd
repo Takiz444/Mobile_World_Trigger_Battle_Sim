@@ -135,6 +135,32 @@ func profile(player_id: String, secret: String) -> Dictionary:
 	return await request("POST", "/account/profile", { "player_id": player_id, "secret": secret })
 
 
+## The account's wallet ({wallet}); with `match_id`, also {reward} paid
+## for that match.
+func wallet(account: Dictionary, match_id := "") -> Dictionary:
+	var body := _with_account({}, account)
+	if match_id != "":
+		body["match_id"] = match_id
+	return await request("POST", "/account/wallet", body)
+
+
+## Buys Shop item `item_id` ({bought, wallet}; 409 + {error, wallet} if not).
+func shop_buy(account: Dictionary, item_id: String) -> Dictionary:
+	return await request("POST", "/shop/buy", _with_account({ "item": item_id }, account))
+
+
+## Wears profile icon `key` ("" = initials).
+func shop_wear(account: Dictionary, key: String) -> Dictionary:
+	return await request("POST", "/shop/wear", _with_account({ "icon": key }, account))
+
+
+## Claims the coins for a match played without the server: `kind`
+## "practice" or "tutorial", `key` naming the match ({paid, note, wallet}).
+func claim_reward(account: Dictionary, result: String, kind: String, key: String) -> Dictionary:
+	return await request("POST", "/account/reward",
+		_with_account({ "result": result, "kind": kind, "key": key }, account))
+
+
 ## Permanently deletes the account (required in-app by the App Store).
 func delete_account(player_id: String, secret: String) -> Dictionary:
 	return await request("POST", "/account/delete", { "player_id": player_id, "secret": secret })

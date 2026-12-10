@@ -74,7 +74,9 @@ func _agents() -> void:
 	var K := PixelAgent.Kind
 	var want := { "Kogetsu": K.BLADE, "Scorpion": K.BLADE_SHORT, "Raygust": K.BLADE_BROAD, "Asteroid": K.CUBE,
 		"Viper": K.CUBE, "Hound": K.CUBE, "Lead Bullet": K.CUBE, "Egret": K.RIFLE, "Ibis": K.RIFLE_HEAVY,
-		"Shield": K.SHIELD, "Bagworm": K.CLOAK, "Grasshopper": K.JUMP, "Spider": K.WIRE }
+		"Shield": K.SHIELD, "Bagworm": K.CLOAK, "Grasshopper": K.JUMP, "Spider": K.WIRE,
+		"Senku": K.BLADE, "Lightning": K.RIFLE, "Meteora": K.CUBE, "Starmaker": K.CUBE, "Tomahawk": K.CUBE,
+		"Thruster": K.JUMP, "Teleporter": K.JUMP, "Chameleon": K.CLOAK }
 	for card in TriggerLibrary.all_cards():
 		_check(PixelAgent.kind_of(card) == int(want.get(card.card_name, -1)), "%s is drawn as its kind" % card.card_name)
 	# A trigger the art has never seen is drawn from its rules.
@@ -116,6 +118,30 @@ func _agents() -> void:
 	_check(u.get_slot(false, 0).card_name == "Kogetsu", "with_slot leaves the unit alone")
 	_check(PixelAgent.for_unit(tried, 0)["key"] != look["key"], "a new trigger changes the look")
 	_check(PixelAgent.for_unit(u, 1)["key"] != look["key"], "each squad position has its own hair")
+	# Shop skins: every one has a look, draws in palette colours only, and
+	# changes the look; the shop's icons and triggers all have art.
+	for item in ShopCatalog.items("skin"):
+		var key: String = item["key"]
+		_check(not ShopArt.skin_look(key).is_empty(), "skin %s has a look" % key)
+		var dressed := PixelAgent.for_unit(PixelAgent.wearing(u, key), 0)
+		var dimg: Image = dressed["image"]
+		var only_palette := true
+		for y in dimg.get_height():
+			for x in dimg.get_width():
+				var p := dimg.get_pixel(x, y)
+				if p.a > 0.0 and (p.a < 1.0 or not palette.has(p.to_html(false))):
+					only_palette = false
+		_check(only_palette, "skin %s uses only palette colours" % key)
+		_check(dressed["key"] != look["key"] and dimg.get_data() != (look["image"] as Image).get_data(),
+			"skin %s changes the look" % key)
+	_check(u.skin == "", "wearing leaves the unit alone")
+	for item in ShopCatalog.items("icon"):
+		var tex := ShopArt.icon_texture(item["key"])
+		_check(tex != null and tex.get_width() == ShopArt.ICON_SIZE, "icon %s has a badge" % item["key"])
+	for item in ShopCatalog.items("trigger"):
+		var tname: String = item["key"]
+		_check(TriggerLibrary.get_card(tname) != null and DosStyle.ART.has(tname)
+			and ResourceLoader.exists("res://ui/icons/triggers/%s.svg" % tname.to_lower()), "shop trigger %s has art" % tname)
 	_check(AgentView.art_scale(Vector2(262, 290)) == 4 and AgentView.art_scale(Vector2(254, 190)) == 3
 		and AgentView.art_scale(Vector2(10, 10)) == 1, "stage scale fits the space in whole pixels")
 

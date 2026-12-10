@@ -35,6 +35,10 @@ const WIRE_DEF_BONUS := 0.2
 const DAMAGE_SCALE := 3.0
 ## Lead Bullet: how long the target can't move (half the turn).
 const WEIGHT_SECONDS := 2.5
+## Starmaker: how long a marked target stays visible to the shooter's team.
+const MARK_SECONDS := 5.0
+## Meteora / Tomahawk: the share of a hit the blast deals to others nearby.
+const SPLASH_SHARE := 0.5
 const SPIDER_RANGE := 3.0 * HEX
 ## A shield covers this many degrees either side of the facing.
 const SHIELD_HALF_ARC_DEG := 90.0
@@ -68,6 +72,7 @@ func begin(ms: MatchState, plan0: TurnPlan, plan1: TurnPlan) -> void:
 			var u: UnitState = squad[i]
 			# Bagworm and Look last one turn; nothing carries over.
 			u.stealth_active = false
+			u.cloaked = false
 			u.watching = false
 			u.shield_active = false
 			u.full_guard = false
@@ -106,6 +111,8 @@ func step() -> Array[CombatEvent]:
 		var u: UnitState = r["unit"]
 		if u.weight_time > 0.0:
 			u.weight_time = maxf(0.0, u.weight_time - (t1 - t0))
+		if u.mark_time > 0.0:
+			u.mark_time = maxf(0.0, u.mark_time - (t1 - t0))
 	time = t1
 	if done():
 		_land_all(t1, events)
@@ -209,6 +216,11 @@ func _state_phase(t0: float, t1: float, events: Array[CombatEvent]) -> void:
 					if not u.stealth_active and spend(u, a.card, t1, events):
 						u.stealth_active = true
 						events.append(CombatEvent.new(t1, CombatEvent.Phase.STATE, "%s activates Bagworm (stealth)" % u.display_name(), u))
+				"Chameleon":
+					r["act_done"][k] = true
+					if not u.cloaked and spend(u, a.card, t1, events):
+						u.cloaked = true
+						events.append(CombatEvent.new(t1, CombatEvent.Phase.STATE, "%s fades out with Chameleon (invisible)" % u.display_name(), u))
 				"Spider":
 					r["act_done"][k] = true
 					if u.pos.distance_to(a.point) > SPIDER_RANGE + 0.01 or not _ms.geometry().ground_ok(a.point):
@@ -365,7 +377,7 @@ func _advance(r: Dictionary, dt: float, t1: float) -> Dictionary:
 		seg_t += use
 		budget -= use
 		var f := seg_t / maxf(dur, 0.0001)
-		pos = (s["from"] as Vector2).lerp(s["to"], clampf(f, 0.0, 1.0))
+		pos = CityGeometry.segment_pos(s, f)
 		level = CityGeometry.segment_level(s, f)
 		moved = true
 		if seg_t >= dur - 1e-9:
@@ -393,6 +405,10 @@ func _move_text(u: UnitState, e: Dictionary) -> String:
 		where = " down to the street"
 	if a.card.jump:
 		return "%s jumps (Grasshopper)%s" % [u.display_name(), where]
+	if a.card.teleport:
+		return "%s teleports (Teleporter)%s" % [u.display_name(), where]
+	if a.card.dash:
+		return "%s dashes (Thruster)" % u.display_name()
 	return "%s moves%s" % [u.display_name(), where]
 
 
@@ -443,8 +459,9 @@ func _attack_phase(t0: float, t1: float, events: Array[CombatEvent]) -> Array:
 
 func _resolve_attack(attacker: UnitState, a: PlanAction, t: float, events: Array[CombatEvent], pending: Array) -> void:
 	var card := a.card
-	if attacker.stealth_active:
+	if attacker.stealth_active or attacker.cloaked:
 		attacker.stealth_active = false
+		attacker.cloaked = false
 		events.append(CombatEvent.new(t, CombatEvent.Phase.ATTACK, "%s reveals itself attacking" % attacker.display_name(), attacker))
 	# Ibis aimed at a building: bring it down, no target needed.
 	if card.demolish and a.has_point and a.target_unit < 0:
@@ -473,15 +490,35 @@ func _resolve_attack(attacker: UnitState, a: PlanAction, t: float, events: Array
 	if not spend(attacker, card, t, events):
 		return
 	_face(attacker, target.pos)
-	if card.effect == "weight":
-		pending.append({ "target": target, "damage": 0, "effect": "weight" })
-		events.append(CombatEvent.new(t, CombatEvent.Phase.ATTACK, "%s tags %s with Lead Bullet" % [attacker.display_name(), target.display_name()], attacker, target))
+	if card.effect == "weight" or card.effect == "mark":
+		pending.append({ "target": target, "damage": 0, "effect": card.effect })
+		events.append(CombatEvent.new(t, CombatEvent.Phase.ATTACK, "%s tags %s with %s" % [attacker.display_name(), target.display_name(), card.card_name], attacker, target))
 		return
 	var raw := float(attacker.unit_data.attack_rating + card.power)
 	var mitigation := _mitigation(target, attacker.pos, card)
 	var damage := hit_damage(raw, mitigation)
 	pending.append({ "target": target, "damage": damage, "effect": "" })
 	events.append(CombatEvent.new(t, CombatEvent.Phase.ATTACK, "%s hits %s with %s for %d (shields stopped %.0f)" % [attacker.display_name(), target.display_name(), card.card_name, damage, mitigation * DAMAGE_SCALE], attacker, target, damage))
+	if card.splash > 0.0:
+		_splash(attacker, card, target, raw, t, events, pending)
+
+
+## An explosive hit (Meteora, Tomahawk) also catches every other enemy on
+## the target's level within `card.splash` metres of it: SPLASH_SHARE of
+## the hit, shielded as a blast coming from the target's spot. Squad order,
+## so it is deterministic. (The blast is physical: it lands whether or not
+## the shooter's team sees whoever it catches.)
+func _splash(attacker: UnitState, card: TriggerCard, target: UnitState, raw: float, t: float,
+		events: Array[CombatEvent], pending: Array) -> void:
+	for e in _ms.teams[target.team]:
+		var other: UnitState = e
+		if other == target or other.is_bailed or other.level != target.level:
+			continue
+		if other.pos.distance_to(target.pos) > card.splash + 1e-6:
+			continue
+		var damage := hit_damage(raw * SPLASH_SHARE, _mitigation(other, target.pos, card) * SPLASH_SHARE)
+		pending.append({ "target": other, "damage": damage, "effect": "" })
+		events.append(CombatEvent.new(t, CombatEvent.Phase.ATTACK, "%s hits %s with %s blast for %d" % [attacker.display_name(), other.display_name(), card.card_name, damage], attacker, other, damage))
 
 
 ## Damage of a hit: (attack + power - what shields stop) x DAMAGE_SCALE.
@@ -512,7 +549,7 @@ func spend(u: UnitState, card: TriggerCard, t: float, events: Array[CombatEvent]
 func _can_hit(attacker: UnitState, card: TriggerCard, target: UnitState) -> bool:
 	var dist := attacker.pos.distance_to(target.pos)
 	if card.card_type == TriggerCard.CardType.MELEE:
-		return dist <= MELEE_RANGE and target.level == attacker.level
+		return dist <= card.melee_reach() and target.level == attacker.level
 	if dist > card.attack_range:
 		return false
 	if not Visibility.spotted(_ms, attacker.team, target):
@@ -690,6 +727,10 @@ func _resolution_phase(pending: Array, t: float, events: Array[CombatEvent]) -> 
 		if str(p.get("effect", "")) == "weight":
 			target.weight_time = WEIGHT_SECONDS
 			events.append(CombatEvent.new(t, CombatEvent.Phase.RESOLUTION, "%s is weighed down — can't move for %.1f s" % [target.display_name(), WEIGHT_SECONDS], target, target))
+			continue
+		if str(p.get("effect", "")) == "mark":
+			target.mark_time = MARK_SECONDS
+			events.append(CombatEvent.new(t, CombatEvent.Phase.RESOLUTION, "%s is marked — seen through walls for %.0f s" % [target.display_name(), MARK_SECONDS], target, target))
 			continue
 		var damage: int = p["damage"]
 		target.trion_hp = maxi(0, target.trion_hp - damage)

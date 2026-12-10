@@ -238,10 +238,18 @@ func _header(p: Dictionary, badges: Array) -> Control:
 	row.add_theme_constant_override("separation", 16)
 	panel.add_child(row)
 	var player_name := str(p.get("name", "Player"))
-	# The avatar is the favorite character's headshot once there is one.
+	# The avatar is the profile icon bought in the Shop; else the favorite
+	# character's headshot once there is one; else the initial.
 	var stats: Dictionary = p.get("stats", {}) if p.get("stats") is Dictionary else {}
 	var fav: Variant = stats.get("favorite_character", {})
-	if fav is Dictionary and not (fav as Dictionary).is_empty():
+	if Wallet.icon != ShopCatalog.DEFAULT_ICON and ShopArt.icon_texture(Wallet.icon) != null:
+		var col := ShopArt.rarity_color(int(ShopCatalog.icon(Wallet.icon).get("rarity", 0)))
+		var badge := UiKit.UnitBadge.new("", col, 56)
+		badge.set_face(ShopArt.icon_texture(Wallet.icon), col)
+		badge.tooltip_text = "Profile icon: %s (change it in the Shop)" % str(ShopCatalog.icon(Wallet.icon).get("name", ""))
+		badge.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(badge)
+	elif fav is Dictionary and not (fav as Dictionary).is_empty():
 		var face := UiKit.unit_badge(_unit_of(fav), 56)
 		face.tooltip_text = "Your favorite character: %s" % face.tooltip_text
 		row.add_child(face)

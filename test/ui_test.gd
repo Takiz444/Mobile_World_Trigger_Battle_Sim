@@ -16,6 +16,9 @@ func _run() -> void:
 	var root := get_tree().root
 	var process_frame := get_tree().process_frame
 	SquadStore.persist = false
+	Wallet.persist = false   # nor the player's coins
+	WalletClient.offline = true   # and never claim coins from a real server
+	HangarUI.offline = true
 	PresetStore.persist = false
 	SquadStore.squad = []
 	var h := (load("res://ui/hangar/hangar.tscn") as PackedScene).instantiate() as HangarUI

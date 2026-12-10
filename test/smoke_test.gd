@@ -25,6 +25,9 @@ func _ready() -> void:
 
 func _run() -> void:
 	SquadStore.persist = false   # never touch the player's saved squad
+	Wallet.persist = false   # nor the player's coins
+	WalletClient.offline = true   # and never claim coins from a real server
+	HangarUI.offline = true
 	_layer = CanvasLayer.new()
 	add_child(_layer)
 	_board = CityBoard.new()

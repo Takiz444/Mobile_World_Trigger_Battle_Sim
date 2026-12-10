@@ -14,6 +14,8 @@ static var token: String = ""   # secret from create/join; authorizes submits
 ## async polling. `live_url` is the server-advertised wss:// URL, or "" to
 ## derive it from server_url (LiveClient.derive_url).
 static var live: bool = false
+## A ranked (matchmade) match: it pays ShopCatalog.RANKED_BONUS extra coins.
+static var ranked: bool = false
 static var live_url: String = ""
 static var seed: int = 12345
 static var squad: Array[UnitData] = []
