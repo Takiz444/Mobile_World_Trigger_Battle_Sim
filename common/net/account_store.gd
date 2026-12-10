@@ -2,7 +2,7 @@ class_name AccountStore
 extends RefCounted
 ## Remembers the local player's account per server URL in user://account.json,
 ## so the Hangar can queue without re-registering. A guest account has no
-## email (it exists only on this device); a signed-in one has its email.
+## email (it lives on this device, and the server ties it to the network); a signed-in one has its email.
 
 const PATH := "user://account.json"
 ## Browser localStorage key for web builds (synchronous; IDBFS needs no flush).

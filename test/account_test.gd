@@ -29,6 +29,7 @@ func _run() -> void:
 	add_child(_b)
 	await _test_signup_and_login()
 	await _test_guest_upgrade_and_profile()
+	await _test_guest_by_ip()
 	await _test_friendly_history()
 	await _test_limits()
 	await _test_client_flow()
@@ -313,6 +314,86 @@ func _test_restart() -> void:
 		"history and stats survive a restart")
 	_check(int((await _b.sign_up("yuma@example.com", PW, "Copy")).get("status", 0)) == 409,
 		"email index is rebuilt on load")
+	var home := _register_from(GUEST_IP_B, "Anyone")
+	_check(str(home.get("player_id")) == _guest_b_pid and bool(home.get("restored")),
+		"a guest's address tie survives a restart")
+
+
+# --- Guests tied to their address -----------------------------------------------------
+
+const GUEST_IP_A := "203.0.113.5"
+const GUEST_IP_B := "2001:db8:85a3:12::8a2e:370:7334"
+var _guest_b_pid := ""
+
+
+## /account/register as if from `ip` (the HTTP tests all come from loopback,
+## which is never tied).
+func _register_from(ip: String, player_name: String) -> Dictionary:
+	var res := _server._handle_request("POST", "/account/register", { "name": player_name }, { "ip": ip })
+	return res["body"] if int(res["status"]) == 200 else {}
+
+
+func _test_guest_by_ip() -> void:
+	# Which addresses count, and how IPv6 is grouped.
+	_check(MatchServer.guest_network("127.0.0.1") == "" and MatchServer.guest_network("::1") == ""
+		and MatchServer.guest_network("10.1.2.3") == "" and MatchServer.guest_network("192.168.0.9") == ""
+		and MatchServer.guest_network("172.20.0.1") == "" and MatchServer.guest_network("100.64.3.4") == ""
+		and MatchServer.guest_network("fd00::1") == "" and MatchServer.guest_network("fe80::1%eth0") == ""
+		and MatchServer.guest_network("::ffff:127.0.0.1") == "" and MatchServer.guest_network("") == "",
+		"loopback / private / LAN addresses are never tied")
+	_check(MatchServer.guest_network("not.an.ip.addr") == "" and MatchServer.guest_network("1.2.3.256") == ""
+		and MatchServer.guest_network("1:2:3") == "" and MatchServer.guest_network("1::2::3") == "",
+		"garbage addresses are never tied")
+	_check(MatchServer.guest_network(GUEST_IP_A) == "v4:203.0.113.5"
+		and MatchServer.guest_network("::ffff:203.0.113.5") == "v4:203.0.113.5", "public IPv4 (and IPv4-mapped)")
+	_check(MatchServer.guest_network(GUEST_IP_B) == MatchServer.guest_network("2001:DB8:85A3:0012:ffff::1")
+		and MatchServer.guest_network(GUEST_IP_B) != MatchServer.guest_network("2001:db8:85a3:13::1"),
+		"IPv6 guests are tied to their /64")
+
+	# Same address -> same guest.
+	var first := _register_from(GUEST_IP_A, "Kuga")
+	_check(not first.is_empty() and not bool(first.get("restored", true)), "a new address makes a new guest")
+	var pid := str(first["player_id"])
+	var again := _register_from(GUEST_IP_A, "SomeoneElse")
+	_check(str(again.get("player_id")) == pid and bool(again.get("restored")) and str(again.get("name")) == "Kuga",
+		"the same address gets the same guest back (its name kept)")
+	_check(str(again["secret"]) != str(first["secret"]), "the returning device gets its own secret")
+	_check((await _b.profile(pid, str(first["secret"]))).get("success", false)
+		and (await _b.profile(pid, str(again["secret"]))).get("success", false), "both devices' secrets work")
+	var other := _register_from("198.51.100.20", "Kuga")
+	_check(str(other.get("player_id")) != pid, "another address gets its own guest")
+	var lan := _register_from("192.168.1.5", "Lan")
+	var lan2 := _register_from("192.168.1.5", "Lan")
+	_check(str(lan.get("player_id")) != str(lan2.get("player_id")), "LAN addresses aren't tied")
+	var stored: Dictionary = _server._accounts[pid]
+	_check(str(stored["guest_ip"]).length() == 64 and not JSON.stringify(stored).contains("203.0.113"),
+		"only a salted hash of the address is stored")
+	var pub := await _b.get_account(pid)
+	_check(not JSON.stringify(pub["body"]).contains(str(stored["guest_ip"])), "the address hash isn't public")
+
+	# Linking an email keeps the account and ends the tie.
+	var up := await _b.sign_up("kuga@example.com", PW, "", { "player_id": pid, "secret": str(again["secret"]) })
+	_check(up.get("success", false) and str(up["body"]["player_id"]) == pid, "a restored guest can link an email")
+	_check(str(_server._accounts[pid]["guest_ip"]) == "", "linking an email ends the address tie")
+	var after := _register_from(GUEST_IP_A, "Next")
+	_check(str(after.get("player_id")) != pid and not bool(after.get("restored", true)),
+		"an email account is never handed out by address")
+	_check(str(_register_from(GUEST_IP_A, "x").get("player_id")) == str(after["player_id"]),
+		"the address now gives back its new guest")
+
+	# Deleting a guest frees its address.
+	var gone := _register_from("198.51.100.30", "Gone")
+	await _b.delete_account(str(gone["player_id"]), str(gone["secret"]))
+	_check(str(_register_from("198.51.100.30", "Fresh").get("player_id")) != str(gone["player_id"]),
+		"a deleted guest's address gets a fresh guest")
+
+	# Kill switch.
+	_server.guest_by_ip = false
+	var off := _register_from(GUEST_IP_A, "Off")
+	_check(str(off.get("player_id")) != str(after["player_id"]), "TT_GUEST_BY_IP=0 turns the tie off")
+	_server.guest_by_ip = true
+
+	_guest_b_pid = str(_register_from(GUEST_IP_B, "Hyuse").get("player_id"))   # checked after the restart
 
 
 # --- Helpers -----------------------------------------------------------------------

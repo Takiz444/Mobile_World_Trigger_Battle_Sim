@@ -22,7 +22,8 @@ extends Node
 ##   TT_ENV_FILE          settings file read at startup when run as server.tscn (default deploy/.env);
 ##                        real environment variables win over the file
 ##   TT_MATCH_RETENTION_SEC  finished matches stay in memory this long (default 24h)
-##   TT_TRUST_PROXY       1 = use X-Forwarded-For for rate limits (behind Caddy)
+##   TT_TRUST_PROXY       1 = use X-Forwarded-For for rate limits and guest addresses (behind Caddy)
+##   TT_GUEST_BY_IP       0 = don't tie guest accounts to the player's address (default on; see below)
 ##   TT_ADMIN_KEY         enables /admin endpoints (at least 24 characters)
 ##
 ## Credentials (match tokens, account secrets, the admin key) travel in the
@@ -37,7 +38,9 @@ extends Node
 ##   POST /account/matches   {player_id, secret}      -> {matches: [{match_id, team, token, mode, turn}]}  (resume after a restart)
 ##
 ## Accounts, matchmaking, and rating:
-##   POST /account/register  {name}                   -> {player_id, secret, name, rating}   (guest: lives on one device)
+##   POST /account/register  {name}                   -> {player_id, secret, name, rating, trophies, restored}
+##        a guest account (random player id), tied to the caller's address: registering again from
+##        the same address gives back the same guest (restored: true, a new device secret, its name kept)
 ##   POST /account/signup    {email, password, name, player_id?, secret?} -> session (below)
 ##        with a guest's player_id + secret, the guest account gets the email and keeps its progress
 ##   POST /account/login     {email, password}        -> session: {player_id, secret, name, email, rating, trophies}
@@ -93,6 +96,16 @@ extends Node
 ## stalls the match clocks. Either way the HTTP answer is deferred until done. Each signed-in device gets
 ## its own session secret (up to SESSIONS_MAX). Emails are never shown to
 ## other players.
+##
+## Guest accounts and addresses: a guest is tied to the public address it
+## registered from (an IPv4 address, or an IPv6 /64 since privacy addresses
+## rotate inside it), so a player who loses the device's saved account (new
+## browser, cleared storage) gets the same guest back from home. Only a
+## salted hash of the address is stored (`guest_ip`; the salt is kept in the
+## server meta record), never the address. Loopback and private / LAN
+## addresses are never tied (local dev, tests, a proxy without
+## TT_TRUST_PROXY). Linking an email ends the tie: from then on the account
+## is reached by signing in, never by address. TT_GUEST_BY_IP=0 turns it off.
 ##
 ## Profiles (the battle log): every finished match with an account in a seat
 ## (ranked, or a friendly room created / joined with player_id + secret) is
@@ -228,6 +241,12 @@ var auth0_connection := ""
 var _auth0 := Auth0Client.new()
 var _auth_jobs := 0
 var _sub_index: Dictionary = {}   # Auth0 user id -> player_id
+## Hashed guest address (_guest_ip_key) -> the guest player_id tied to it.
+var _guest_ip_index: Dictionary = {}
+## Salt for _guest_ip_key, made on first use and kept in the meta record.
+var _ip_salt := ""
+## Tie guest accounts to the caller's address (TT_GUEST_BY_IP=0 turns it off).
+var guest_by_ip := true
 
 
 func _ready() -> void:
@@ -262,6 +281,8 @@ func _ready() -> void:
 	if OS.get_environment("TT_MATCH_RETENTION_SEC") != "":
 		match_retention_sec = int(OS.get_environment("TT_MATCH_RETENTION_SEC"))
 	_http.trust_proxy = OS.get_environment("TT_TRUST_PROXY") == "1"
+	if OS.get_environment("TT_GUEST_BY_IP") == "0":
+		guest_by_ip = false
 	var iter_env := OS.get_environment("TT_PASSWORD_ITERATIONS")
 	if iter_env.is_valid_int():
 		password_iterations = maxi(PasswordHash.MIN_ITERATIONS, int(iter_env))
@@ -376,7 +397,7 @@ func _dispatch(method: String, path: String, body: Dictionary, ip: String, beare
 	if method == "POST" and path == "/account/register":
 		if _limited(ip, "register", LIMIT_REGISTER):
 			return _err(429, "too many accounts created; try again later")
-		return _register(body)
+		return _register(body, ip)
 	if method == "POST" and path == "/account/signup":
 		if _limited(ip, "register", LIMIT_REGISTER):
 			return _err(429, "too many accounts created; try again later")
@@ -847,7 +868,7 @@ func _record(kind: String, id: String) -> Dictionary:
 		"tickets":
 			return _tickets.get(id, {})
 		"meta":
-			return { "season": _season } if id == "server" else {}
+			return { "season": _season, "ip_salt": _ip_salt } if id == "server" else {}
 	return {}
 
 
@@ -893,6 +914,12 @@ func _open_store() -> bool:
 		var sub := str(_accounts[id]["auth0_sub"])
 		if sub != "":
 			_sub_index[sub] = str(id)
+		var ip_key := str(_accounts[id]["guest_ip"])
+		if ip_key != "":
+			# Two guests on one address (e.g. from before this rule): the newest wins.
+			var prev: Dictionary = _accounts.get(_guest_ip_index.get(ip_key, ""), {})
+			if prev.is_empty() or float(_accounts[id]["created_at"]) >= float(prev["created_at"]):
+				_guest_ip_index[ip_key] = str(id)
 	var now := Time.get_unix_time_from_system()
 	for id in data.get("tickets", {}):
 		var ticket: Dictionary = data["tickets"][id]
@@ -912,6 +939,9 @@ func _open_store() -> bool:
 			ticket["last_seen"] = now
 		_tickets[id] = ticket
 	_season = int(data.get("meta", {}).get("server", {}).get("season", 1))
+	var salt := str(data.get("meta", {}).get("server", {}).get("ip_salt", ""))
+	if salt != "":
+		_ip_salt = salt
 	_save()
 	return true
 
@@ -976,6 +1006,8 @@ func _normalize_account(a: Dictionary) -> Dictionary:
 	a["password_hash"] = str(a.get("password_hash", ""))
 	a["auth0_sub"] = str(a.get("auth0_sub", ""))
 	a["email_verified"] = bool(a.get("email_verified", false))
+	# Guests only: the hashed address they're tied to (_guest_ip_key).
+	a["guest_ip"] = str(a.get("guest_ip", "")) if a["email"] == "" else ""
 	var sessions: Array = []
 	for s in (a.get("sessions", []) if a.get("sessions") is Array else []):
 		sessions.append(str(s))
@@ -1122,21 +1154,121 @@ static func _check_name(raw: Variant) -> Dictionary:
 	return { "name": player_name }
 
 
-func _register(body: Dictionary) -> Dictionary:
+## A guest account. From an address that already has a guest (and it hasn't
+## linked an email since), that same guest comes back with a new device
+## secret; otherwise a new guest with a random player id, tied to the address.
+func _register(body: Dictionary, ip := "") -> Dictionary:
 	var checked := _check_name(body.get("name", ""))
 	if checked.has("error"):
 		return _err(400, checked["error"])
+	var ip_key := _guest_ip_key(ip)
+	var known: Dictionary = _accounts.get(_guest_ip_index.get(ip_key, ""), {}) if ip_key != "" else {}
+	if not known.is_empty() and str(known["email"]) == "":
+		var device_secret := _new_session(known)
+		_touch("accounts", known["id"])
+		_save()
+		return _ok({ "player_id": known["id"], "secret": device_secret, "name": known["name"],
+			"rating": roundi(float(known["rating"])), "trophies": known["trophies"], "restored": true })
 	var player_name: String = checked["name"]
 	var id := _new_id()
 	var secret := _new_token()
 	_accounts[id] = _normalize_account({ "id": id, "name": player_name, "secret_hash": _hash_secret(secret),
-		"created_at": Time.get_unix_time_from_system() })
+		"guest_ip": ip_key, "created_at": Time.get_unix_time_from_system() })
+	if ip_key != "":
+		_guest_ip_index[ip_key] = id
 	_touch("accounts", id)
 	_save()
 	var a: Dictionary = _accounts[id]
 	# The only time the secret is ever sent; the server keeps just its hash.
 	return _ok({ "player_id": id, "secret": secret, "name": player_name, "rating": roundi(float(a["rating"])),
-		"trophies": a["trophies"] })
+		"trophies": a["trophies"], "restored": false })
+
+
+## The stored key for a guest's address: a salted SHA-256 of its network
+## (guest_network), or "" when guests aren't tied to this address.
+func _guest_ip_key(ip: String) -> String:
+	if not guest_by_ip:
+		return ""
+	var net := guest_network(ip)
+	if net == "":
+		return ""
+	if _ip_salt == "":
+		_ip_salt = _crypto.generate_random_bytes(16).hex_encode()
+		_touch("meta", "server")
+	return ("%s|%s" % [_ip_salt, net]).sha256_text()
+
+
+## Ends an account's tie to its guest address (it linked an email, or is gone).
+func _untie_guest_ip(acc: Dictionary) -> void:
+	var key := str(acc.get("guest_ip", ""))
+	if key != "" and _guest_ip_index.get(key, "") == acc["id"]:
+		_guest_ip_index.erase(key)
+	acc["guest_ip"] = ""
+
+
+## The network a guest is tied to: "v4:<address>" for a public IPv4 address,
+## "v6:<first 64 bits>" for a public IPv6 address (privacy addresses rotate
+## inside the /64), or "" for loopback, private, link-local, carrier-grade NAT
+## and unparseable addresses.
+static func guest_network(ip: String) -> String:
+	var s := ip.strip_edges().to_lower()
+	if s.contains("%"):
+		s = s.get_slice("%", 0)   # IPv6 zone id
+	if not s.contains(":"):
+		return _public_v4(s)
+	if s.contains("."):
+		# IPv4-mapped IPv6 (::ffff:a.b.c.d): the IPv4 address it carries.
+		var tail := s.substr(s.rfind(":") + 1)
+		return _public_v4(tail) if s.left(s.rfind(":") + 1) in ["::ffff:", "0:0:0:0:0:ffff:"] else ""
+	var groups := _expand_v6(s)
+	if groups.is_empty():
+		return ""
+	var first: int = groups[0]
+	var all_zero_but_last := groups.slice(0, 7).all(func(g: int) -> bool: return g == 0)
+	if all_zero_but_last and groups[7] <= 1:   # :: and ::1
+		return ""
+	if (first & 0xfe00) == 0xfc00 or (first & 0xffc0) == 0xfe80 or (first & 0xff00) == 0xff00:
+		return ""   # unique local, link-local, multicast
+	return "v6:%x:%x:%x:%x" % [groups[0], groups[1], groups[2], groups[3]]
+
+
+static func _public_v4(s: String) -> String:
+	var parts := s.split(".")
+	if parts.size() != 4:
+		return ""
+	var o: Array[int] = []
+	for p in parts:
+		if not p.is_valid_int() or p != str(int(p)) or int(p) < 0 or int(p) > 255:
+			return ""
+		o.append(int(p))
+	if o[0] == 0 or o[0] == 10 or o[0] == 127 or o[0] >= 224 \
+			or (o[0] == 169 and o[1] == 254) or (o[0] == 172 and o[1] >= 16 and o[1] <= 31) \
+			or (o[0] == 192 and o[1] == 168) or (o[0] == 100 and o[1] >= 64 and o[1] <= 127):
+		return ""
+	return "v4:%d.%d.%d.%d" % o
+
+
+## The eight 16-bit groups of an IPv6 address, or [] if it isn't one.
+static func _expand_v6(s: String) -> Array[int]:
+	var out: Array[int] = []
+	if s.count("::") > 1:
+		return out
+	var head: PackedStringArray = s.get_slice("::", 0).split(":", false) if s.contains("::") else s.split(":")
+	var tail: PackedStringArray = s.get_slice("::", 1).split(":", false) if s.contains("::") else PackedStringArray()
+	var missing := 8 - head.size() - tail.size()
+	if missing < 0 or (missing > 0 and not s.contains("::")) or (missing == 0 and s.contains("::")):
+		return out
+	var groups: Array[String] = []
+	groups.append_array(head)
+	for i in missing:
+		groups.append("0")
+	groups.append_array(tail)
+	for g in groups:
+		if g.length() < 1 or g.length() > 4 or not g.is_valid_hex_number() or g[0] in ["-", "+"]:
+			out.clear()
+			return out
+		out.append(g.hex_to_int())
+	return out
 
 
 # --- Email accounts -----------------------------------------------------------
@@ -1219,6 +1351,7 @@ func _signup(body: Dictionary, ip := "") -> Dictionary:
 		acc["email"] = email
 		acc["password_hash"] = stored
 		_email_index[email] = acc["id"]
+		_untie_guest_ip(acc)   # signed in by email from now on, not by address
 		_touch("accounts", acc["id"])
 		_save()
 		return _ok(_session_body(acc, secret)))
@@ -1255,8 +1388,8 @@ func _login(body: Dictionary, ip: String) -> Dictionary:
 		return _ok(_session_body(acc, secret)))
 
 
-## Ends this device's session. Guests can't sign out: their account exists
-## only on their device, so signing out would lose it.
+## Ends this device's session. Guests can't sign out: their account is reached
+## only by this device's secret (or its address), so signing out could lose it.
 func _logout(body: Dictionary) -> Dictionary:
 	var pid := str(body.get("player_id", ""))
 	var secret := str(body.get("secret", ""))
@@ -1482,6 +1615,7 @@ func _link_auth0(acc: Dictionary, who: Dictionary) -> void:
 	acc["auth0_sub"] = str(who["sub"])
 	acc["email_verified"] = bool(who["email_verified"])
 	_sub_index[str(who["sub"])] = acc["id"]
+	_untie_guest_ip(acc)   # signed in by email from now on, not by address
 
 
 ## A new session secret for one more device (its hash is kept).
@@ -1765,6 +1899,7 @@ func _delete_account(body: Dictionary) -> Dictionary:
 	if sub != "":
 		_sub_index.erase(sub)
 		_auth0.delete_user(sub)   # in the background; logged if it fails
+	_untie_guest_ip(_accounts[pid])
 	_accounts.erase(pid)
 	_drop("accounts", pid)
 	_save()

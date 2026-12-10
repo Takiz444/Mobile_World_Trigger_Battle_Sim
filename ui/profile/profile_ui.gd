@@ -276,7 +276,7 @@ func _header_names(names: VBoxContainer, p: Dictionary, player_name: String) -> 
 	names.add_child(UiTheme.label(player_name, 24))
 	var sub := ""
 	if bool(p.get("guest", true)):
-		sub = "Guest account  ·  progress is saved on this device only"
+		sub = "Guest account  ·  progress is saved on this device and network"
 	else:
 		sub = str(p.get("email", ""))
 		if p.get("email_verified") is bool and not p["email_verified"]:

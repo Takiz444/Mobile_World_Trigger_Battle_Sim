@@ -3,7 +3,7 @@ extends Control
 ## The first screen: sign in with email, create an account, or continue as a
 ## guest. Signed-in players skip it (straight to the Hangar). Guests can still
 ## play everything: offline vs AI needs no account, and online play makes a
-## guest account that lives only on this device. Creating an account while a
+## guest account kept on this device and tied to its network. Creating an account while a
 ## guest account is saved here moves its trophies and history to the new one.
 ##
 ## On launch the opening animation (IntroOverlay) plays first, once.
@@ -190,7 +190,7 @@ func _build() -> void:
 	_guest_btn.pressed.connect(_go_to_hangar)
 	_card.add_child(_guest_btn)
 	var guest_note := UiKit.wrap_label(
-		"Guests can play offline and online. Online progress is kept on this device only.", 13, UiTheme.TEXT_DIM)
+		"Guests can play offline and online. Online progress is kept on this device and network; create an account to keep it anywhere.", 13, UiTheme.TEXT_DIM)
 	guest_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_card.add_child(guest_note)
 
