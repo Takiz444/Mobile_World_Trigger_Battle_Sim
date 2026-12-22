@@ -482,13 +482,18 @@ func _play_card(slot: int, screen: Vector2) -> bool:
 	var where: Dictionary = TurnPlan.position_at(_plan.move_schedule(_ms, u, _active), u, start, data)
 	if not _plan.can_afford(u, _active, card):
 		return _refuse(slot, "Not enough Trion", "%s needs Trion to spend; this plan leaves %d" % [card.card_name, u.trion_hp - _plan.planned_spend(u, _active)])
-	if card.jump:
+	if card.is_leap() or card.dash:
+		# Grasshopper / Teleporter land on the spot dropped on (street or
+		# roof); a Thruster dash runs along the street to it.
 		if screen == Vector2.INF:
-			return _refuse(slot, "Drag Jump onto the map", "Drop it where to land (street or roof)")
+			if card.dash:
+				return _refuse(slot, "Drag %s onto the map" % PixelCard.label_of(card), "Drop it where to dash (street)")
+			return _refuse(slot, "Drag %s onto the map" % PixelCard.label_of(card), "Drop it where to land (street or roof)")
 		var hit := _board.pick(screen)
-		if hit.is_empty() or not geo.level_ok(hit["point"], int(hit["level"])):
-			return _refuse(slot, "Can't land there")
-		a.set_point(hit["point"], int(hit["level"]))
+		var level := 0 if card.dash else int(hit.get("level", 0))
+		if hit.is_empty() or not geo.level_ok(hit["point"], level):
+			return _refuse(slot, "Can't dash there" if card.dash else "Can't land there")
+		a.set_point(hit["point"], level)
 	elif a.is_attack():
 		var target := _enemy_at_screen(screen) if screen != Vector2.INF else -1
 		if target == -1:
@@ -519,6 +524,10 @@ func _play_card(slot: int, screen: Vector2) -> bool:
 		var sched := _plan.move_schedule(_ms, u, _active)
 		if not bool(sched.back()["ok"]) or float(sched.back()["end"]) > TurnPlan.TURN_SECONDS + TurnPlan.TIME_EPSILON:
 			_plan.remove(_active, lane, _plan.lane(_active, lane).size() - 1)
+			if card.teleport:
+				return _refuse(slot, "Can't teleport there", "Teleporter reaches %.1f m" % CityGeometry.TELEPORT_RANGE)
+			if card.dash:
+				return _refuse(slot, "Can't dash there", "Thruster dashes up to %.0f m along the street" % CityGeometry.DASH_RANGE)
 			return _refuse(slot, "Can't jump there", "Jumps reach %.1f m" % CityGeometry.JUMP_RANGE)
 	_hud.play_card_fx(slot, lane, start if lane == TurnPlan.ACT_LANE else _plan.move_used(_ms, u, _active))
 	_cycle(slot)
