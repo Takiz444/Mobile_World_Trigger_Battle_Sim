@@ -13,14 +13,14 @@ extends Node
 ##
 ## Rules are the shared ones: TurnPlan, MatchRunner.record_turn on a hidden
 ## `_truth` (the real match), and our fog-filtered view in `_ms`, like
-## MatchController's local mode. Only presentation and input live here.
+## MatchController's local mode. The hand, and what a played card or a drawn
+## path turns into, are ArenaRules. Only presentation and input live here.
 
 const OFFBOARD := Vector2(100000, 100000)
 ## Ortho size (vertical world extent of the window) while planning.
 const CAMERA_SIZE := 30.0
 const UNIT_SCALE := 1.5
 const PLAN_SECONDS := 60.0
-const MAX_TURNS := 10
 ## Replay time scale between hit-stops (a 5 s turn plays in ~3.7 s).
 const REPLAY_SPEED := 1.35
 ## Metres between waypoints of a drawn path.
@@ -133,7 +133,7 @@ func _start_match() -> void:
 	_camera.set_bounds(_board.get_bounds())
 	_decks.clear()
 	for u in _squad:
-		_decks.append(_new_deck(u))
+		_decks.append(ArenaRules.new_deck(u))
 	_feed.clear()
 	_hud.set_feed([])
 	_hud.toast("FIGHT!", TokyoMap.place_name(_ms.section), 1.4)
@@ -142,29 +142,6 @@ func _start_match() -> void:
 
 func _salt(n: int) -> int:
 	return hash([_salt_base, _turn, n])
-
-
-## The cards a character cycles through: its triggers (once each) and Look.
-func _new_deck(u: UnitData) -> Dictionary:
-	var cards: Array[TriggerCard] = []
-	var seen := {}
-	for slots in [u.main_trigger_slots, u.sub_trigger_slots]:
-		for c in slots:
-			var card: TriggerCard = c
-			if card != null and not seen.has(card.card_name):
-				seen[card.card_name] = true
-				cards.append(card)
-	cards.append(TriggerLibrary.get_look_card())
-	var hand: Array = []
-	var queue: Array = []
-	for k in cards.size():
-		if k < 4:
-			hand.append(cards[k])
-		else:
-			queue.append(cards[k])
-	while hand.size() < 4:
-		hand.append(null)
-	return { "hand": hand, "queue": queue }
 
 
 func _begin_turn() -> void:
@@ -218,18 +195,9 @@ func _advance() -> void:
 	_set_active(nxt)
 
 
-## Whether any card in the planned character's hand still fits the time it
-## has left and can be paid for (Shield and moves don't count).
+## Whether the planned character has a card it can still play.
 func _anything_fits() -> bool:
-	var left := TurnPlan.TURN_SECONDS - _plan.act_used(_active)
-	var data := _squad[_active]
-	for c in _decks[_active]["hand"]:
-		var card: TriggerCard = c
-		if card == null or TurnPlan.is_move_card(card) or card.card_type == TriggerCard.CardType.SHIELD:
-			continue
-		if card.action_time / data.tempo <= left + TurnPlan.TIME_EPSILON and _plan.can_afford(_player_states[_active], _active, card):
-			return true
-	return false
+	return ArenaRules.anything_fits(_plan, _player_states[_active], _active, _decks[_active]["hand"])
 
 
 ## Locks the character once no card in its hand fits the time it has left
@@ -295,10 +263,7 @@ func _begin_path() -> void:
 		_hud.toast("On a roof", "Use Jump (Grasshopper) to get down")
 		return
 	# A new path replaces the old one (jumps stay planned).
-	var lane := _plan.lane(_active, TurnPlan.MOVE_LANE)
-	for k in range(lane.size() - 1, -1, -1):
-		if lane[k].card.card_type == TriggerCard.CardType.MOVE:
-			lane.remove_at(k)
+	ArenaRules.clear_path(_plan, _active)
 	_drawing = true
 	_draw_from = u.pos
 	_draw_last = u.pos
@@ -326,28 +291,13 @@ func _extend_path(p: Vector2, final := false) -> void:
 		_refresh(p)
 		return
 	var u := _player_states[_active]
-	var a := PlanAction.new(TriggerLibrary.get_move_card())
-	a.set_point(p, 0)
-	var lane := _plan.lane(_active, TurnPlan.MOVE_LANE)
-	# Before any planned jump, so the path is walked first.
-	var at := 0
-	while at < lane.size() and lane[at].card.card_type == TriggerCard.CardType.MOVE:
-		at += 1
-	lane.insert(at, a)
-	var sched := _plan.move_schedule(_ms, u, _active)
-	var ok := true
-	for e in sched:
-		if not bool(e["ok"]):
-			ok = false
-	if not ok:
-		lane.remove_at(at)
-	elif float(sched.back()["end"]) > TurnPlan.TURN_SECONDS + TurnPlan.TIME_EPSILON:
-		lane.remove_at(at)
-		_draw_capped = true
-		_hud.toast("%.0f s of running" % TurnPlan.TURN_SECONDS, "That's as far as this turn goes", 0.6)
-	else:
-		_draw_from = p
-		_draw_time = float(sched.back()["end"])
+	match ArenaRules.add_waypoint(_plan, _ms, u, _active, p):
+		ArenaRules.Step.TOO_FAR:
+			_draw_capped = true
+			_hud.toast("%.0f s of running" % TurnPlan.TURN_SECONDS, "That's as far as this turn goes", 0.6)
+		ArenaRules.Step.OK:
+			_draw_from = p
+			_draw_time = _plan.move_used(_ms, u, _active)
 	_refresh(p)
 
 
@@ -424,12 +374,10 @@ func _ground_at(screen: Vector2) -> Vector2:
 	return Vector2(g.x, g.z)
 
 
+## Where our squad believes `e` is, or OFFBOARD.
 func _known_pos(e: UnitState) -> Vector2:
-	if e.fog == Visibility.State.SIGHT and e.pos != OFFBOARD:
-		return e.pos
-	if e.fog == Visibility.State.RADAR:
-		return e.ping_pos
-	return OFFBOARD
+	var p := ArenaRules.known_pos(e, OFFBOARD)
+	return p if p != Vector2.INF else OFFBOARD
 
 
 # --- Input: cards --------------------------------------------------------------
@@ -472,66 +420,22 @@ func _play_card(slot: int, screen: Vector2) -> bool:
 	var card: TriggerCard = deck["hand"][slot]
 	if card == null:
 		return false
-	var u := _player_states[_active]
-	var data := _squad[_active]
-	var geo := _ms.geometry()
-	var a := PlanAction.new(card)
-	var lane := TurnPlan.lane_for(card)
-	var start := _plan.act_used(_active)
-	var left := TurnPlan.TURN_SECONDS - start
-	# Where the character will be when this action starts (attacks aim from there).
-	var where: Dictionary = TurnPlan.position_at(_plan.move_schedule(_ms, u, _active), u, start, data)
-	if not _plan.can_afford(u, _active, card):
-		return _refuse(slot, "Not enough Trion", "%s needs Trion to spend; this plan leaves %d" % [card.card_name, u.trion_hp - _plan.planned_spend(u, _active)])
-	if card.is_leap() or card.dash:
-		# Grasshopper / Teleporter land on the spot dropped on (street or
-		# roof); a Thruster dash runs along the street to it.
-		if screen == Vector2.INF:
-			if card.dash:
-				return _refuse(slot, "Drag %s onto the map" % PixelCard.label_of(card), "Drop it where to dash (street)")
-			return _refuse(slot, "Drag %s onto the map" % PixelCard.label_of(card), "Drop it where to land (street or roof)")
-		var hit := _board.pick(screen)
-		var level := 0 if card.dash else int(hit.get("level", 0))
-		if hit.is_empty() or not geo.level_ok(hit["point"], level):
-			return _refuse(slot, "Can't dash there" if card.dash else "Can't land there")
-		a.set_point(hit["point"], level)
-	elif a.is_attack():
-		var target := _enemy_at_screen(screen) if screen != Vector2.INF else -1
-		if target == -1:
-			target = _nearest_known(where["pos"])
-		if target == -1:
-			return _refuse(slot, "No rival spotted", "Move up, or Look to find them")
-		a.target_unit = target
-	elif card.card_name == "Look":
-		var p := _ground_at(screen) if screen != Vector2.INF else Vector2.INF
-		if p == Vector2.INF:
-			var e := _nearest_known(where["pos"])
-			p = _known_pos(_enemy_states[e]) if e != -1 else (where["pos"] as Vector2) + u.forward() * 6.0
-		a.set_point(p, 0)
-	elif card.card_name == "Spider":
-		var p := _ground_at(screen) if screen != Vector2.INF else (where["pos"] as Vector2)
-		if not geo.ground_ok(p):
-			return _refuse(slot, "Spider wires go on the street")
-		a.set_point(p, 0)
-	if lane == TurnPlan.ACT_LANE:
-		if a.uses_hold():
-			if left < TurnPlan.MIN_HOLD:
-				return _refuse(slot, "No time left", "%.1f s" % left)
-			a.hold = snappedf(minf(TurnPlan.DEFAULT_SHIELD_HOLD, left), 0.01)
-		elif TurnPlan.action_time(data, a) > left + TurnPlan.TIME_EPSILON:
-			return _refuse(slot, "Not enough time", "%s needs %.1f s, %.1f s left" % [card.card_name, TurnPlan.action_time(data, a), left])
-	_plan.add(_active, a, lane)
-	if lane == TurnPlan.MOVE_LANE:
-		var sched := _plan.move_schedule(_ms, u, _active)
-		if not bool(sched.back()["ok"]) or float(sched.back()["end"]) > TurnPlan.TURN_SECONDS + TurnPlan.TIME_EPSILON:
-			_plan.remove(_active, lane, _plan.lane(_active, lane).size() - 1)
-			if card.teleport:
-				return _refuse(slot, "Can't teleport there", "Teleporter reaches %.1f m" % CityGeometry.TELEPORT_RANGE)
-			if card.dash:
-				return _refuse(slot, "Can't dash there", "Thruster dashes up to %.0f m along the street" % CityGeometry.DASH_RANGE)
-			return _refuse(slot, "Can't jump there", "Jumps reach %.1f m" % CityGeometry.JUMP_RANGE)
-	_hud.play_card_fx(slot, lane, start if lane == TurnPlan.ACT_LANE else _plan.move_used(_ms, u, _active))
-	_cycle(slot)
+	var aim := ArenaRules.Aim.new()
+	if screen != Vector2.INF:
+		aim.aimed = true
+		if card.is_leap() or card.dash:
+			var hit := _board.pick(screen)
+			if not hit.is_empty():
+				aim.point = hit["point"]
+				aim.level = int(hit["level"])
+		else:
+			aim.point = _ground_at(screen)
+			aim.target = _enemy_at_screen(screen)
+	var played := ArenaRules.play(_plan, _ms, _player_states[_active], _active, card, _enemy_states, OFFBOARD, aim)
+	if not bool(played["ok"]):
+		return _refuse(slot, played["title"], played["sub"])
+	_hud.play_card_fx(slot, played["lane"], played["start"])
+	ArenaRules.cycle(deck, slot)
 	_refresh()
 	if card.trion_use_cost > 0:
 		_hud.pulse_trion()
@@ -546,27 +450,8 @@ func _refuse(slot: int, title: String, sub := "") -> bool:
 	return false
 
 
-func _cycle(slot: int) -> void:
-	var deck: Dictionary = _decks[_active]
-	var hand: Array = deck["hand"]
-	var queue: Array = deck["queue"]
-	queue.append(hand[slot])
-	hand[slot] = queue.pop_front()
-
-
 func _nearest_known(from: Vector2) -> int:
-	var best := -1
-	var best_d := INF
-	for i in _enemy_states.size():
-		var e := _enemy_states[i]
-		var at := _known_pos(e)
-		if e.is_bailed or at == OFFBOARD:
-			continue
-		var d := from.distance_to(at) + (0.0 if e.fog == Visibility.State.SIGHT else 50.0)
-		if d < best_d:
-			best_d = d
-			best = i
-	return best
+	return ArenaRules.nearest_known(_enemy_states, from, OFFBOARD)
 
 
 func _duration(a: PlanAction, left: float) -> float:
@@ -588,15 +473,8 @@ func _on_block_tapped(lane_id: int, index: int) -> void:
 	if _phase != Phase.PLAN:
 		return
 	_advance_serial += 1
-	var lane := _plan.lane(_active, lane_id)
-	if index < 0 or index >= lane.size():
+	if not ArenaRules.remove_block(_plan, _active, lane_id, index):
 		return
-	if lane_id == TurnPlan.MOVE_LANE and lane[index].card.card_type == TriggerCard.CardType.MOVE:
-		for k in range(lane.size() - 1, -1, -1):
-			if lane[k].card.card_type == TriggerCard.CardType.MOVE:
-				lane.remove_at(k)
-	else:
-		lane.remove_at(index)
 	_done[_active] = false
 	_refresh()
 
@@ -644,7 +522,7 @@ func _refresh(finger := Vector2.INF, preview: Dictionary = {}) -> void:
 		act_blocks.append({ "start": e["start"], "end": e["end"], "index": k,
 			"label": "%s %.1f" % [PixelCard.label_of(a.card), float(e["end"]) - float(e["start"])], "color": PixelCard.color_of(a.card) })
 	var mu := 0.0 if sched.is_empty() else float(sched.back()["end"])
-	_hud.set_lanes("%s · %s" % [u.unit_data.unit_name.to_upper(), _role(data)], move_blocks, act_blocks, mu, _plan.act_used(_active), preview)
+	_hud.set_lanes("%s · %s" % [u.unit_data.unit_name.to_upper(), ArenaRules.role(data)], move_blocks, act_blocks, mu, _plan.act_used(_active), preview)
 	_draw_overlays(finger)
 
 
@@ -657,16 +535,6 @@ func _refresh_top() -> void:
 		rival.append(not e.is_bailed)
 	var clock := "PLAN 0:%02d" % int(ceil(_clock)) if _phase == Phase.PLAN else ("PLAYING" if _phase == Phase.RESOLVE else "")
 	_hud.set_top(_turn, clock, own, rival)
-
-
-static func _role(u: UnitData) -> String:
-	var melee := EnemyAI.best_card(u, TriggerCard.CardType.MELEE)
-	var ranged := EnemyAI.best_card(u, TriggerCard.CardType.RANGED)
-	if ranged != null and ranged.attack_range > 12.0:
-		return "Sniper"
-	if melee != null and (ranged == null or melee.power >= ranged.power):
-		return "Attacker"
-	return "Shooter"
 
 
 ## Planned paths on the map: the active character's bright, with a dot per
@@ -743,7 +611,7 @@ func _resolve() -> void:
 	if not is_inside_tree():
 		return
 	var winner := MatchRunner.winner(_truth)
-	if winner == -1 and _turn >= MAX_TURNS:
+	if winner == -1 and _turn >= ArenaRules.MAX_TURNS:
 		winner = MatchRunner.tiebreak_winner(_truth)
 	if winner != -1:
 		_show_over(winner)

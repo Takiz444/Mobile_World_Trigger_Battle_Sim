@@ -25,7 +25,7 @@ extends Node
 ## the run: runs/seed_<n>.json. Refuses --headless.
 
 const OUT_DIR := "res://docs/tutorial/2026-11-30-match-film/"
-const MAX_TURNS := ArenaController.MAX_TURNS
+const MAX_TURNS := ArenaRules.MAX_TURNS
 const HOLD_END_SEC := 3.5
 
 var _arena: Node

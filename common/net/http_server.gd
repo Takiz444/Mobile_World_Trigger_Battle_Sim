@@ -2,7 +2,8 @@ class_name HttpServer
 extends RefCounted
 ## Minimal HTTP/1.1 server for the headless backend. Accepts connections via a
 ## TCPServer, buffers each request, and dispatches (method, path, body, ctx)
-## to a handler Callable that returns {"status": int, "body": Variant}.
+## to a handler Callable that returns {"status": int, "body": Variant} and
+## optionally "headers" (a Dictionary of extra response headers).
 ## `ctx` is {ip, headers, bearer}: the client address (for per-client limits)
 ## and the "Authorization: Bearer" token, if any.
 ##
@@ -69,9 +70,11 @@ var _conns: Dictionary = {}     # StreamPeerTCP -> {buf, since, host, out?, sent
 var _buckets: Dictionary = {}   # client ip -> {tokens: float, at: int}
 
 
-func start(port: int, handler: Callable) -> bool:
+## `bind` is the address to listen on ("*": every interface; "127.0.0.1":
+## this machine only).
+func start(port: int, handler: Callable, bind := "*") -> bool:
 	_handler = handler
-	return _tcp.listen(port) == OK
+	return _tcp.listen(port, bind) == OK
 
 
 func stop() -> void:
@@ -284,9 +287,15 @@ func _respond(peer: StreamPeerTCP, conn: Dictionary, response: Dictionary, now: 
 	var body_bytes := JSON.stringify(response.get("body", {})).to_utf8_buffer()
 	var status := int(response.get("status", 200))
 	var head := ("HTTP/1.1 %d %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\n"
-		+ "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n") % [
+		+ "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n") % [
 		status, _reason(status), body_bytes.size(),
 	]
+	# Extra headers a handler asks for. The handler owns these strings: never
+	# put anything a client sent in them unchecked.
+	var extra: Dictionary = response.get("headers", {})
+	for key in extra:
+		head += "%s: %s\r\n" % [key, extra[key]]
+	head += "\r\n"
 	var out := head.to_ascii_buffer()
 	out.append_array(body_bytes)
 	conn["out"] = out
