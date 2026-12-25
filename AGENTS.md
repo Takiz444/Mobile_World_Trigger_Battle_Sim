@@ -22,6 +22,7 @@ All UI and 3D board scenes are built **procedurally in GDScript** from minimal r
 | `common/data/` | `TriggerCard`, `TriggerLibrary` (13 triggers + `Move`/`Look`/`Wait` + standard unit stats), `UnitData` (8-slot Trigger Holder, Trion budget, talents), `Talents` (Stamina/HP/ATK), `Achievements` (profile badges: progress totals + one-match feats), `PlanAction`, `TurnPlan` (two parallel 5-second lanes: Movement + Actions, timing, validation). |
 | `common/map/` | `TokyoMap`, `TokyoDistrict`, `CityLayout`, `CityGeometry`, `CityBox`, `BlockedMask` (12 real Tokyo districts in `common/map/tokyo/*.json`, irregular city-block battle zones, oriented boxes, rivers/rails/bridges), plus legacy `MapData` & `BuildingRects` (development test stage). |
 | `common/combat/` | `UnitState`, `MatchState`, `CombatEvent`, `Visibility` (focus/peripheral/awareness cones, 3D ray-vs-box LOS, radar pings, fog-filtered views), `TurnEngine` (deterministic 0.05 s step simultaneous resolver), `BattleTally` (per-character damage / hits / bail-outs from unfiltered events; server-side only), `MatchRunner` (shared match construction, turn recording, winner/tiebreak, fallback plan). |
+| `common/bot/` | `BotBrain`: plans a squad's turn from its encoded fog view and what it remembers of earlier ones (JSON-safe `memory`), deterministic per seed, no scene tree. `TRAITS` is the place for difficulty tiers and personas. `levels/board/enemy_ai.gd` is the thin wrapper local matches use. |
 | `common/net/` | `PlanCodec` (JSON serialization + strict server-side squad/plan validation + state snapshots), `NetProtocol`, `ServerConfig` (`PRODUCTION_URL`, `web_origin()`), `GameConnection`, `HttpBackend`, `HttpServer` (hardened TCP HTTP/1.1 JSON server), `Ladder` (trophies, arenas, Glicko-2, live clock), `Matchmaker`, `LiveHub` / `LiveClient`, `AccountStore`, `NameRules` + `blocked_names.txt`. |
 | `common/squad_store.gd` | Static session-scoped player squad persisted to `user://squad.json` (and `localStorage` on Web). |
 | `common/match_session.gd` | Static session-scoped match config (`Mode.LOCAL` / `Mode.ONLINE`, `test_stage`, server URL, match ID, team, token, live flags). |
@@ -35,7 +36,7 @@ All UI and 3D board scenes are built **procedurally in GDScript** from minimal r
 | `deploy/` | `Dockerfile` (`server` + `web` Caddy targets), `docker-compose.yml`, `Caddyfile`, `fetch_web_templates.py`, `bootstrap.sh`, `backup.sh`, `mongo-gateway/`, `native/` (`install.sh`, `make_bundle.sh`). |
 | `tools/` | `tools/sprites/` (character sources, rig exporter, sprite baker), `tools/serve_web.py` (local Web export + HTTP dev server with optional same-origin API proxy), `tools/tokyo/` (PLATEAU/OSM district builder). |
 | `docs/` | `docs/multiplayer/LAUNCH_PLAN.md`, `docs/tutorial/` (`UX_NITS_LOG.md`), `docs/web/`. |
-| `test/` | Headless suites (`rules_test`, `tokyo_test`, `smoke_test`, `security_test`, `net_test`, `online_test`, `live_test`, `account_test`, `auth0_test`, `matchmaking_test`, `store_test`, `stress_test`) + headless `tutorial_test`, `dos_style_test`, `sprite_test`, `battle_log_test` + headed visual QA (`screenshot.tscn`, `tokyo_shot.tscn`, `profile_shot.tscn`, `sprite_gallery.tscn`, `arena_shot.tscn`) + headed drivers (`arena_e2e_headed`, `tutorial_e2e_headed`, `fx_gallery_headed`, `match_film_headed`). |
+| `test/` | Headless suites (`rules_test`, `tokyo_test`, `smoke_test`, `security_test`, `net_test`, `online_test`, `live_test`, `account_test`, `auth0_test`, `matchmaking_test`, `store_test`, `stress_test`) + headless `tutorial_test`, `dos_style_test`, `sprite_test`, `battle_log_test`, `bot_test` + `bot_bench` (bot-vs-bot matches in bulk: standoffs, match length, side bias, planning time) + headed visual QA (`screenshot.tscn`, `tokyo_shot.tscn`, `profile_shot.tscn`, `sprite_gallery.tscn`, `arena_shot.tscn`) + headed drivers (`arena_e2e_headed`, `tutorial_e2e_headed`, `fx_gallery_headed`, `match_film_headed`). |
 
 ## Architectural Invariants (Do Not Break)
 
@@ -60,6 +61,9 @@ godot --headless --editor --quit --path .
 godot --headless --path . res://test/rules_test.tscn
 godot --headless --path . res://test/tokyo_test.tscn
 godot --headless --path . res://test/smoke_test.tscn
+godot --headless --path . res://test/bot_test.tscn
+# After changing the bot, in bulk (arguments in test/bot_bench.gd):
+godot --headless --path . res://test/bot_bench.tscn -- map=arena from=1 count=100
 # Loopback socket suites (need local TCP/WS bind permission):
 godot --headless --path . res://test/security_test.tscn
 godot --headless --path . res://test/net_test.tscn
