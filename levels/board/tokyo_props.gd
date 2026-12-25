@@ -52,7 +52,9 @@ static func _mm(parent: Node3D, nm: String, mesh: Mesh, xforms: Array, colors: A
 	mmi.name = nm
 	mmi.multimesh = mm
 	mmi.material_override = mat
-	if not shadows:
+	if shadows:
+		mmi.add_to_group(SpriteStage.OCCLUDERS)
+	else:
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mmi)
 
@@ -62,7 +64,9 @@ static func _add_mesh(parent: Node3D, nm: String, st: SurfaceTool, mat: Material
 	mi.name = nm
 	mi.mesh = st.commit()
 	mi.material_override = mat
-	if not shadows:
+	if shadows:
+		mi.add_to_group(SpriteStage.OCCLUDERS)
+	else:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 
@@ -127,6 +131,7 @@ static func _lamps(root: Node3D, rows: Array, lit: Material, glow: Material, pla
 		light.light_energy = 1.1
 		light.omni_range = 3.0
 		light.omni_attenuation = 1.6
+		GameStyle.grade_lamp(light)
 		root.add_child(light)
 
 
@@ -322,6 +327,7 @@ static func _boats(root: Node3D, d: TokyoDistrict, lit: Material, glow: Material
 				_water_bus(st, gl)
 			body.mesh = st.commit()
 			body.material_override = lit
+			body.add_to_group(SpriteStage.OCCLUDERS)
 			lights.mesh = gl.commit()
 			lights.material_override = glow
 			lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

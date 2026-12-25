@@ -34,6 +34,10 @@ uniform vec3 glass_color = vec3(0.16, 0.22, 0.31);
 uniform vec3 lit_color : source_color = vec3(1.0, 0.8, 0.52);
 uniform vec3 haze_color = vec3(0.5, 0.54, 0.64);
 uniform float lit_share = 0.32;
+uniform float lit_energy = 0.85;
+// How coarse a facade may get (in window cells per pixel) before its windows
+// blend into one tone: x begins, y ends.
+uniform vec2 detail_range = vec2(0.25, 0.6);
 
 const vec3 ROOFS[6] = vec3[6](vec3(0.62, 0.62, 0.6), vec3(0.42, 0.43, 0.45), vec3(0.47, 0.58, 0.5),
 	vec3(0.5, 0.56, 0.64), vec3(0.72, 0.72, 0.7), vec3(0.6, 0.42, 0.36));
@@ -165,11 +169,11 @@ void fragment() {
 			}
 			win *= edge;
 			// Far away, windows blend into a flat facade tone (no shimmer).
-			float detail = 1.0 - smoothstep(0.25, 0.6, max(wx, wy));
+			float detail = 1.0 - smoothstep(detail_range.x, detail_range.y, max(wx, wy));
 			vec3 glass = glass_color * mix(0.85, 1.2, hash(vec2(cx, row) + seed));
 			vec3 flat_tone = mix(col, glass, 0.32);
 			col = mix(flat_tone, mix(col, glass, win), detail);
-			emit = lit_color * win * lit * 0.85 * detail + lit_color * lit_share * 0.12 * (1.0 - detail);
+			emit = lit_color * win * lit * lit_energy * detail + lit_color * lit_share * 0.12 * (1.0 - detail);
 			rough = mix(rough, 0.25, win);
 			spec = mix(spec, 0.6, win);
 			// Cornice at the top and a darker street-level band.
@@ -200,7 +204,7 @@ void fragment() {
 	emit *= 1.0 - o;
 	rough = mix(rough, 0.95, o);
 	spec = mix(spec, 0.2, o);
-	col = outside_shade(col, wpos);
+	col = outside_shade(grade(col), wpos);
 	vec3 alb;
 	vec3 em;
 	fog_out(col, emit, wpos, alb, em);

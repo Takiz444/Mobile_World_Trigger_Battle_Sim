@@ -22,6 +22,8 @@ func _ready() -> void:
 	_check(seen > 0, "there is a character")
 	_directions()
 	_player()
+	_billboard()
+	_on_the_board()
 	print("SPRITE TEST %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -192,3 +194,127 @@ func _player() -> void:
 	p.advance(0.0)
 	_check(p.direction == 4 and sheet.region("run", 1, p.direction) == Rect2i(96, (8 + 4) * 96, 96, 96), "the picture follows the facing")
 	p.free()
+
+
+# --- On the board --------------------------------------------------------------
+
+func _billboard() -> void:
+	var sheet := SpriteSheet.open("res://style/sprites/nagi.json")
+	var f := FighterSprite.new()
+	f.setup(sheet, 1)
+	add_child(f)
+	# The mesh is one cell in sheet pixels, folded along the pivot's row.
+	var corners: PackedVector3Array = (f.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var rows := {}
+	for v in corners:
+		rows[int(v.y)] = true
+	_check(rows.keys().size() == 3 and rows.has(0) and rows.has(sheet.pivot.y) and rows.has(sheet.cell.y), "the cell folds at the feet: %s" % [rows.keys()])
+	_check(f._mat.get_shader_parameter("pivot") == Vector2(sheet.pivot), "the shader stands it on the pivot")
+	_check(is_equal_approx(f.texel().y, 1.0 / 40.0), "40 sheet pixels a metre at size 1")
+	f.size = 1.5
+	f.place(Vector3(3, 0, 4))
+	_check(f.position == Vector3(3, 0, 4) and is_equal_approx((f._mat.get_shader_parameter("texel") as Vector2).x, 1.5 / 40.0), "it stands where it is put, at its size")
+	var region := func() -> Rect2i: return sheet.region(f.playback.clip, f.playback.frame, f.playback.direction)
+	f.playback.facing_yaw = PI / 2
+	f.walk(0.0, false, 0.0)
+	_check(f.playback.clip == "idle" and f.playback.direction == 2, "standing, seen from its side")
+	f.walk(4.0, true, 0.2)
+	_check(f.playback.clip == "run" and f._mat.get_shader_parameter("origin") == Vector2((region.call() as Rect2i).position)
+		and f._xray.get_shader_parameter("origin") == f._mat.get_shader_parameter("origin"), "the shader shows the clip's frame and side")
+	f.wind_up()
+	f.walk(0.0, false, 0.5)
+	_check(f.playback.clip == "slash" and f.playback.frame == 1, "the raised blade waits (%s %d)" % [f.playback.clip, f.playback.frame])
+	f.strike()
+	_check(f.playback.frame == 2, "a strike starts at the release")
+	f.hit()
+	_check(f.playback.clip == "hit", "a hit cuts in")
+	f.walk(0.0, false, 1.0)
+	_check(f.playback.clip == "idle", "and ends standing")
+	f.wind_up()
+	f.walk(0.0, false, FighterSprite.WIND_UP_MAX + 0.1)
+	_check(f.playback.clip == "idle", "a blade nothing follows comes down")
+	var tones := FighterSprite.tones(1)
+	_check(tones.size() == 9 and tones.slice(0, 4) == RigTones.TEAM_TONES[1] and tones.slice(4) == FighterSprite.COAT_KEY + FighterSprite.HAIR_KEY,
+		"team tones first; its own clothes without a skin")
+	for id in ShopCatalog.SKINS:
+		_check(FighterSprite.tones(0, id).slice(0, 4) == RigTones.TEAM_TONES[0] and FighterSprite.tones(0, id) != FighterSprite.tones(0), "%s recolours clothes, never the team" % id)
+	f.free()
+
+
+## BoardUnits with a sword fighter on each side and a shooter.
+func _on_the_board() -> void:
+	var c := TriggerLibrary.sample_cards()
+	var sword := TriggerLibrary._make_unit("Sword", [c["Kogetsu"]], [c["Shield"]])
+	var gun := TriggerLibrary._make_unit("Gun", [c["Asteroid"]], [c["Shield"]])
+	var us := UnitState.new(sword, 0, Vector2(4, 10))
+	var foe := UnitState.new(sword.duplicate(true), 1, Vector2(6, 10))
+	var shooter := UnitState.new(gun, 0, Vector2(2, 10))
+	foe.fog = Visibility.State.HIDDEN
+	var units: Array[UnitState] = [us, foe, shooter]
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 20.0
+	cam.position = Vector3(4, 20, 30)
+	cam.rotation = Vector3(deg_to_rad(-45), 0, 0)
+	add_child(cam)
+	cam.make_current()
+	var view := BoardUnits.new()
+	add_child(view)
+	view.setup(units, 1.0)
+	view.refresh()
+	view.set_process(false)
+	_check(view._sprites.has(us) and view._sprites.has(foe) and not view._sprites.has(shooter), "sword fighters are sprites, others 3D figures")
+	_check(view._stage.layer > PixelToon.PALETTE_LAYER and view._stage.layer < 0, "sprites draw over the palette pass and under the HUD")
+	var mine: FighterSprite = view._sprites[us]
+	var theirs: FighterSprite = view._sprites[foe]
+	_check(view._place_sprites(cam) and mine.visible, "in sight, it shows")
+	var px := cam.size / float(view._stage.screen_size().y)
+	var root: Node3D = view._markers[us]
+	_check(mine.position.distance_to(root.global_position) <= px, "its feet are on its marker")
+	_check(mine.playback.direction == 2, "it faces the way the rules say, +X (%d)" % mine.playback.direction)
+	cam.rotation.y = PI
+	view._place_sprites(cam)
+	_check(mine.playback.direction == 6, "seen from the other side it faces the other way (%d)" % mine.playback.direction)
+	cam.rotation.y = 0.0
+
+	# Fog of war: nothing about a hidden fighter is drawn or acted out.
+	var asleep := func(what: String) -> void:
+		view._animate_sprite(foe, 1.0, 0.2)
+		view._place_sprites(cam)
+		_check(not theirs.visible and theirs.playback.clip == "idle" and theirs.playback.frame == 0, "hidden, %s shows nothing" % what)
+	asleep.call("standing")
+	view.play_windup(foe, Vector3(0, 0, 10), true, 0.2)
+	asleep.call("a wind-up")
+	view.play_attack(foe, Vector3(0, 0, 10), true)
+	asleep.call("a swing")
+	view.flash_hit(foe)
+	asleep.call("a hit")
+	foe.fog = Visibility.State.RADAR
+	view.apply_fog()
+	asleep.call("a radar signal")
+	foe.fog = Visibility.State.SIGHT
+	view.apply_fog()
+	view.play_attack(foe, Vector3(0, 0, 10), true)
+	view._place_sprites(cam)
+	_check(theirs.visible and theirs.playback.clip == "slash", "in sight again, it swings")
+	foe.fog = Visibility.State.HIDDEN
+	view.apply_fog()
+	view._place_sprites(cam)
+	_check(not theirs.visible, "gone from sight, gone from the very next frame")
+	asleep.call("a swing cut short")
+
+	# Stealth, first person, and the figure behind the sprite.
+	us.stealth_active = true
+	view._apply_body_style(us)
+	_check(is_equal_approx(mine._mat.get_shader_parameter("solid"), 0.5), "Bagworm thins it out")
+	var body: GeometryInstance3D = null
+	for n in (view._figures[us] as Node3D).find_children("*", "GeometryInstance3D", true, false):
+		if n.name != &"FacingChevron":
+			body = n
+			break
+	_check(body.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "the 3D figure only casts the shadow")
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	_check(not view._place_sprites(cam) and not mine.visible and body.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+		"from a character's eyes it is the 3D figure")
+	view.free()
+	cam.free()

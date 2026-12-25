@@ -395,6 +395,13 @@ func hide_result() -> void:
 	_result.visible = false
 
 
+## The part of the screen that shows the map: between the top bar (and the
+## hint under it) and the bottom panel.
+func field_rect() -> Rect2:
+	var top := _hint.offset_top + _hint.size.y if _hint.visible else TOP_H
+	return Rect2(0.0, top, size.x, maxf(0.0, size.y - BOTTOM_H - top))
+
+
 ## Whether a screen point is over the bottom panel or the top bar.
 func covers(p: Vector2) -> bool:
 	return p.y < TOP_H or p.y > size.y - BOTTOM_H
@@ -542,6 +549,15 @@ func _pill(bg: Color, edge: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
 ## scale (scale_of), so glyph pixels stay square.
 static func text(ci: CanvasItem, pos: Vector2, s: String, size_px: int, color: Color, width: float = -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	DosStyle.draw_text(ci, pos.round(), s, scale_of(size_px), color, width, align, Color(INK, color.a))
+
+
+## The most of `label` ("Path 1.2s") that shows whole in `width`: all of it,
+## its name, its number, or nothing. Never a cut word.
+static func fit(label: String, width: float, size_px: int) -> String:
+	for part in [label, label.get_slice(" ", 0), label.get_slice(" ", label.get_slice_count(" ") - 1)]:
+		if DosStyle.text_width(part, scale_of(size_px)) <= width:
+			return part
+	return ""
 
 
 ## A square-cornered box (radius is ignored: pixel art has no round corners).
@@ -756,8 +772,9 @@ class LanesView extends Control:
 			ArenaHUD.box(self, br, Color(c, 0.2), 5, Color(c, 0.9), 2)
 		else:
 			ArenaHUD.box(self, br, c.darkened(0.35), 5, c, 2)
-		if br.size.x > 26:
-			ArenaHUD.text(self, br.position + Vector2(0, 16), str(b.get("label", "")), 10, ArenaHUD.TEXT, br.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		var label := ArenaHUD.fit(str(b.get("label", "")), br.size.x - 4.0, 10)
+		if label != "":
+			ArenaHUD.text(self, br.position + Vector2(0, 16), label, 10, ArenaHUD.TEXT, br.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 
 	func _draw_rows() -> void:
 		ArenaHUD.text(self, Vector2(10, 16), "ALL PLANS · PLAYING", 12, ArenaHUD.ACTIVE)

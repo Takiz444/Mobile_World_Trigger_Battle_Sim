@@ -34,6 +34,9 @@ func build(buildings: Dictionary, hex_size: float) -> void:
 	rects = compute_rects(buildings)
 	for r in rects:
 		_spawn_segment(r)
+	for c in get_children():
+		if c is MeshInstance3D and not c.is_queued_for_deletion():
+			c.add_to_group(SpriteStage.OCCLUDERS)
 
 
 # --- Footprints ---------------------------------------------------------------

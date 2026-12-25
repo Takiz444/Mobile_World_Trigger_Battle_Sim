@@ -10,6 +10,7 @@ shader_type spatial;
 // corners), UV.y: 0 at the street, 1 at the top of the wall.
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
+uniform float rain_top = 1.0;   // the glyphs fall in this lower share of the wall
 uniform vec4 tint : source_color = vec4(1.0, 0.16, 0.1, 1.0);
 uniform vec4 hot : source_color = vec4(1.0, 0.85, 0.75, 1.0);
 // Wall height (m) and the size of one glyph cell (m).
@@ -40,7 +41,7 @@ void fragment() {
 	// A glyph: a few lit sub-blocks of the cell, re-rolled now and then.
 	vec2 sub = floor(f * vec2(2.0, 3.0));
 	float roll = floor(TIME * (3.0 + hash(id) * 5.0) + hash(id * 1.3) * 10.0);
-	float glyph = step(0.4, hash(id * 7.31 + sub * 1.97 + roll * 0.173));
+	float glyph = step(0.4, hash(id * 7.31 + sub * 1.97 + roll * 0.173)) * step(id.y, rows * rain_top);
 	float inside_cell = step(0.1, f.x) * step(f.x, 0.9) * step(0.08, f.y) * step(f.y, 0.92);
 	float rain = glyph * inside_cell * trail;
 

@@ -16,11 +16,20 @@ extends Node
 const PIXEL_SIZE := 3 # screen pixels per art pixel
 const OUTLINE_SHADER := preload("res://style/pixel_outline.gdshader")
 const PALETTE_SHADER := preload("res://style/dos_palette.gdshader")
-## The world snaps to DosStyle's 16 DOS colors (dos_palette.gdshader).
+## The world snaps to DosStyle's 16 DOS colors and 16 mid-tones
+## (dos_palette.gdshader).
 const DOS_PALETTE := true
-## Canvas layer of the palette pass: above the 3D view, under ScreenFx (0)
-## and the HUD (1).
-const PALETTE_LAYER := -1
+## Flat steps between tones: dots all over the ground compete with fighters.
+const DITHER := 0.0
+## The world is painted in palette tones already; a slight push keeps shaded
+## faces from greying out.
+const SATURATE := 1.12
+## Canvas layer of the palette pass: above the 3D view, under the sprite
+## fighters, ScreenFx (0) and the HUD (1).
+const PALETTE_LAYER := -2
+## Canvas layer of the sprite fighters (SpriteStage): over the palette pass,
+## which must not touch their colours.
+const SPRITE_LAYER := -1
 
 
 ## Snaps everything drawn so far (the 3D world and its effects) to the DOS
@@ -28,7 +37,7 @@ const PALETTE_LAYER := -1
 func add_palette() -> void:
 	if not DOS_PALETTE:
 		return
-	GameStyle.add_palette(self, PALETTE_LAYER, float(PIXEL_SIZE))
+	GameStyle.add_palette(self, PALETTE_LAYER, float(PIXEL_SIZE), DITHER, true, SATURATE)
 
 
 func _enter_tree() -> void:

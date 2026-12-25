@@ -59,7 +59,10 @@ var play := Rect2()
 var zone := PackedVector2Array()
 var _mat: ShaderMaterial
 var _lit: ShaderMaterial
+var _ground: ShaderMaterial   # _lit, without the look's grade
 var _glow: ShaderMaterial
+## The buildings' depth-only stand-in for sprite fighters (SpriteStage).
+var _occluder: ShaderMaterial
 var _water: ShaderMaterial
 ## Collapse bookkeeping (set_destroyed): the box MultiMesh (building i of
 ## the layout is instance i), each building's vision-ray shape and roof pick
@@ -90,13 +93,13 @@ func build(layout: CityLayout) -> void:
 	zone = layout.zone
 	_make_materials()
 	var pts := shader_polygon(zone)
-	for m in [_mat, _lit, _glow, _water]:
+	for m in [_mat, _lit, _ground, _glow, _water]:
 		(m as ShaderMaterial).set_shader_parameter("zone_pts", pts)
 		(m as ShaderMaterial).set_shader_parameter("zone_n", pts.size())
 		(m as ShaderMaterial).set_shader_parameter("data_rect", Vector4(0.0, 0.0, district.size.x, district.size.y))
 	set_focus(Vector3.ZERO, 0.0)
 	_build_boxes(layout)
-	TokyoGround.build(self, district, play, _lit, _water)
+	TokyoGround.build(self, district, play, _ground, _water)
 	TokyoProps.build(self, district, play, _lit, _glow, layout)
 	_build_frame()
 
@@ -176,9 +179,10 @@ static func zone_mask(poly: PackedVector2Array, area: Rect2, ppu: float) -> Imag
 
 ## Cuts away buildings between `camera` and `at` (radius 0: off).
 func set_focus(at: Vector3, radius: float, camera := Vector3.ZERO) -> void:
-	if _mat != null:
-		_mat.set_shader_parameter("focus", Vector4(at.x, at.y, at.z, radius))
-		_mat.set_shader_parameter("cut_camera", camera)
+	for m in [_mat, _occluder]:
+		if m != null:
+			(m as ShaderMaterial).set_shader_parameter("focus", Vector4(at.x, at.y, at.z, radius))
+			(m as ShaderMaterial).set_shader_parameter("cut_camera", camera)
 
 
 func _make_materials() -> void:
@@ -190,10 +194,13 @@ func _make_materials() -> void:
 	_mat.set_shader_parameter("ground_y", HexCoord.GROUND_Y)
 	_lit = ShaderMaterial.new()
 	_lit.shader = GfxLite.shader("res://levels/board/tokyo_vc.gdshader")
+	_ground = _lit.duplicate()
 	_glow = ShaderMaterial.new()
 	_glow.shader = GfxLite.shader("res://levels/board/tokyo_glow.gdshader")
 	_water = ShaderMaterial.new()
 	_water.shader = GfxLite.shader("res://levels/board/tokyo_water.gdshader")
+	_occluder = SpriteStage.occluder_material()
+	GameStyle.grade_city(_mat, _lit, _glow, _water)
 
 
 # --- Boxes ----------------------------------------------------------------------
@@ -229,6 +236,8 @@ func _build_boxes(layout: CityLayout) -> void:
 	_boxes = mm
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "Boxes"
+	mmi.add_to_group(SpriteStage.OCCLUDERS)
+	mmi.set_meta(SpriteStage.OCCLUDER_MATERIAL, _occluder)
 	mmi.multimesh = mm
 	mmi.material_override = _mat
 	add_child(mmi)
@@ -380,6 +389,7 @@ func _build_roof_props(inst: Array) -> void:
 		_roof_props.queue_free()
 	var mi := MeshInstance3D.new()
 	mi.name = "RoofProps"
+	mi.add_to_group(SpriteStage.OCCLUDERS)
 	mi.mesh = st.commit()
 	mi.material_override = _lit
 	add_child(mi)
@@ -449,7 +459,7 @@ func _build_frame() -> void:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var st := LowPoly.begin()
 	var gy := HexCoord.GROUND_Y
-	var line := Color(2.2, 0.18, 0.12, 1.0)
+	var line := DosStyle.c(DosStyle.RED) if GameStyle.pixel() else Color(2.2, 0.18, 0.12, 1.0)
 	var w := 0.16
 	var ring := PackedVector2Array()
 	for p in zone:
@@ -506,6 +516,7 @@ func _build_wall(ring: PackedVector2Array) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://levels/board/zone_wall.gdshader")
 	mat.set_shader_parameter("height", WALL_HEIGHT)
+	GameStyle.grade_wall(mat)
 	var wall := MeshInstance3D.new()
 	wall.name = "TrionWall"
 	wall.mesh = st.commit()

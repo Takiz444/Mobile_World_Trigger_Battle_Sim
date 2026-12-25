@@ -12,7 +12,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = COLOR.rgb;
+	vec3 c = grade(COLOR.rgb);
 	float o = outside_amount(wpos);
 	c = mix(c, c * 0.3, o);
 	ALBEDO = to_linear(mix(c, fog_color, data_fog(wpos)));

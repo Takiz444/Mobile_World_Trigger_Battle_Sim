@@ -36,6 +36,17 @@ const ROAD_COLORS := [
 ]
 
 
+## The same surfaces in the pixel look (GameStyle.world_color), dark and quiet
+## so that fighters stand out: roads darkest, then block interiors, sidewalks
+## and kerbs a step lighter each.
+const ROAD_TONES := [DosStyle.World.ASPHALT, DosStyle.World.ASPHALT, DosStyle.World.ASPHALT,
+	DosStyle.World.ASPHALT, DosStyle.World.ASPHALT_LIGHT, DosStyle.World.CONCRETE_DARK]
+
+
+static func _tone(tone: DosStyle.World, classic: Color) -> Color:
+	return GameStyle.world_color(tone, classic)
+
+
 static func build(parent: Node3D, d: TokyoDistrict, _play: Rect2, lit: Material, water_mat: Material) -> void:
 	var gy := HexCoord.GROUND_Y
 	var root := Node3D.new()
@@ -58,26 +69,26 @@ static func build(parent: Node3D, d: TokyoDistrict, _play: Rect2, lit: Material,
 	]:
 		var b: Rect2 = q
 		LowPoly.face(outer, [Vector3(b.position.x, oy, b.position.y), Vector3(b.end.x, oy, b.position.y),
-			Vector3(b.end.x, oy, b.end.y), Vector3(b.position.x, oy, b.end.y)], COL_OUTER, Vector3.UP)
+			Vector3(b.end.x, oy, b.end.y), Vector3(b.position.x, oy, b.end.y)], _tone(DosStyle.World.ASPHALT_LIGHT, COL_OUTER), Vector3.UP)
 	_add(root, "Outer", outer, lit)
 
 	# Land (everything that isn't water), parks.
 	var land := LowPoly.begin()
-	_tris(land, d.land, gy, COL_LAND, 0.0)
+	_tris(land, d.land, gy, _tone(DosStyle.World.ASPHALT_LIGHT, COL_LAND), 0.0)
 	_add(root, "Land", land, lit)
 	var green := LowPoly.begin()
-	_tris(green, d.green, gy + Y_GREEN, COL_GREEN, 0.06)
+	_tris(green, d.green, gy + Y_GREEN, _tone(DosStyle.World.GRASS, COL_GREEN), 0.06)
 	_add(root, "Parks", green, lit)
 	if not d.parking.is_empty():
 		var lots := LowPoly.begin()
-		_tris(lots, d.parking, gy + Y_GREEN + 0.0003, Color(0.3, 0.3, 0.32), 0.0)
+		_tris(lots, d.parking, gy + Y_GREEN + 0.0003, _tone(DosStyle.World.ASPHALT, Color(0.3, 0.3, 0.32)), 0.0)
 		_add(root, "ParkingLots", lots, lit)
 
 	# Footpaths: gravel / paving through parks and between buildings.
 	if not d.paths.is_empty():
 		var walks := LowPoly.begin()
 		for pts in d.paths:
-			_strip(walks, pts, 0.9, gy + Y_GREEN + 0.0006, COL_PATH, true)
+			_strip(walks, pts, 0.9, gy + Y_GREEN + 0.0006, _tone(DosStyle.World.CONCRETE_DARK, COL_PATH), true)
 		_add(root, "Paths", walks, lit)
 
 	# Water, sunk between walls.
@@ -102,12 +113,12 @@ static func build(parent: Node3D, d: TokyoDistrict, _play: Rect2, lit: Material,
 		for t in d.rail:
 			var pts: PackedVector2Array = t["pts"]
 			var w := float(t["w"])
-			_strip(rail, pts, w * 0.92, gy + Y_RAIL, COL_BALLAST)
+			_strip(rail, pts, w * 0.92, gy + Y_RAIL, _tone(DosStyle.World.BRICK_DARK, COL_BALLAST))
 			for off in [-0.3, 0.3]:
-				_strip(rail, _offset(pts, off), 0.07, gy + Y_RAIL + 0.03, COL_RAIL, false)
+				_strip(rail, _offset(pts, off), 0.07, gy + Y_RAIL + 0.03, _tone(DosStyle.World.CONCRETE_LIGHT, COL_RAIL), false)
 			for side in [-1.0, 1.0]:
 				_fence(rail, _offset(pts, side * (w * 0.5 + 0.04)), gy, 0.32, d.crossings)
-		_tris(rail, d.platforms, gy + 0.22, COL_PLATFORM, 0.0)
+		_tris(rail, d.platforms, gy + 0.22, _tone(DosStyle.World.CONCRETE, COL_PLATFORM), 0.0)
 		_add(root, "Railway", rail, lit)
 
 	# Roads: smaller classes first, so bigger roads draw over them where
@@ -123,17 +134,17 @@ static func build(parent: Node3D, d: TokyoDistrict, _play: Rect2, lit: Material,
 		var rd: Dictionary = d.roads[i]
 		var sw: float = SIDEWALK[int(rd["cls"])]
 		if sw > 0.0 and not rd["bridge"]:
-			_strip(walks, rd["pts"], float(rd["w"]) + 2.0 * sw, gy + Y_SIDEWALK, COL_SIDEWALK, true)
+			_strip(walks, rd["pts"], float(rd["w"]) + 2.0 * sw, gy + Y_SIDEWALK, _tone(DosStyle.World.CONCRETE_DARK, COL_SIDEWALK), true)
 	_add(root, "Sidewalks", walks, lit)
 	for i in order:
 		var rd: Dictionary = d.roads[i]
 		if int(rd["cls"]) <= TokyoDistrict.RoadClass.MINOR and not rd["bridge"]:
-			_strip(roads, rd["pts"], float(rd["w"]) + 0.16, gy + Y_ROAD - 0.002, COL_CURB, true)
+			_strip(roads, rd["pts"], float(rd["w"]) + 0.16, gy + Y_ROAD - 0.002, _tone(DosStyle.World.CONCRETE, COL_CURB), true)
 	for i in order:
 		var rd: Dictionary = d.roads[i]
 		var cls := int(rd["cls"])
 		var y := gy + Y_ROAD + (5 - cls) * 0.003
-		_strip(roads, rd["pts"], float(rd["w"]), y, ROAD_COLORS[cls], true)
+		_strip(roads, rd["pts"], float(rd["w"]), y, _tone(ROAD_TONES[cls], ROAD_COLORS[cls]), true)
 		if rd["bridge"]:
 			_bridge(bridges, rd["pts"], float(rd["w"]), gy)
 	_add(root, "Roads", roads, lit)
@@ -152,7 +163,7 @@ static func build(parent: Node3D, d: TokyoDistrict, _play: Rect2, lit: Material,
 			var m: Array = d.markings[k]
 			var basis := Basis(Vector3.UP, -float(m[4])) * Basis.from_scale(Vector3(2.0 * float(m[2]), 1.0, 2.0 * float(m[3])))
 			mm.set_instance_transform(k, Transform3D(basis, Vector3(float(m[0]), gy + Y_MARK, float(m[1]))))
-			mm.set_instance_color(k, Color(0.9, 0.9, 0.88) if int(m[5]) == 0 else Color(0.95, 0.72, 0.18))
+			mm.set_instance_color(k, _tone(DosStyle.World.CONCRETE_LIGHT, Color(0.9, 0.9, 0.88)) if int(m[5]) == 0 else _tone(DosStyle.World.BRICK, Color(0.95, 0.72, 0.18)))
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "Markings"
 		mmi.multimesh = mm
@@ -221,15 +232,15 @@ static func _walls(st: SurfaceTool, ring: PackedVector2Array, y0: float, y1: flo
 		# polygon's inside; both sides look right with a double face.
 		var n := (b - a).normalized().orthogonal()
 		var quad := [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)]
-		LowPoly.face(st, quad, COL_BANK, Vector3(n.x, 0, n.y))
-		LowPoly.face(st, quad, COL_BANK.darkened(0.15), Vector3(-n.x, 0, -n.y))
+		LowPoly.face(st, quad, _tone(DosStyle.World.CONCRETE_DARK, COL_BANK), Vector3(n.x, 0, n.y))
+		LowPoly.face(st, quad, _tone(DosStyle.World.CONCRETE_DARK, COL_BANK).darkened(0.15), Vector3(-n.x, 0, -n.y))
 
 
 ## A low railing along a riverbank (Tokyo's rivers are walled and railed),
 ## with gaps where bridges cross.
 static func _railing(st: SurfaceTool, ring: PackedVector2Array, gy: float, size: Vector2, bridges: Array) -> void:
-	var rail_col := Color(0.66, 0.68, 0.7)
-	var post_col := Color(0.42, 0.44, 0.46)
+	var rail_col := _tone(DosStyle.World.CONCRETE, Color(0.66, 0.68, 0.7))
+	var post_col := _tone(DosStyle.World.ASPHALT_LIGHT, Color(0.42, 0.44, 0.46))
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
@@ -277,11 +288,11 @@ static func _bridge(st: SurfaceTool, pts: PackedVector2Array, width: float, gy: 
 			var n := (b - a).normalized().orthogonal() * float(side)
 			var out := Vector3(n.x, 0, n.y)
 			LowPoly.face(st, [Vector3(a.x, gy - 0.35, a.y), Vector3(b.x, gy - 0.35, b.y), Vector3(b.x, gy + 0.01, b.y), Vector3(a.x, gy + 0.01, a.y)],
-				Color(0.55, 0.55, 0.56), out)
+				_tone(DosStyle.World.CONCRETE_DARK, Color(0.55, 0.55, 0.56)), out)
 			LowPoly.face(st, [Vector3(a.x, gy, a.y), Vector3(b.x, gy, b.y), Vector3(b.x, gy + 0.22, b.y), Vector3(a.x, gy + 0.22, a.y)],
-				Color(0.72, 0.72, 0.7), out)
+				_tone(DosStyle.World.CONCRETE, Color(0.72, 0.72, 0.7)), out)
 			LowPoly.face(st, [Vector3(a.x, gy, a.y), Vector3(b.x, gy, b.y), Vector3(b.x, gy + 0.22, b.y), Vector3(a.x, gy + 0.22, a.y)],
-				Color(0.62, 0.62, 0.6), -out)
+				_tone(DosStyle.World.CONCRETE_DARK, Color(0.62, 0.62, 0.6)), -out)
 
 
 ## A low fence along `pts` (both faces), with gaps at level crossings.
@@ -306,5 +317,5 @@ static func _fence(st: SurfaceTool, pts: PackedVector2Array, gy: float, height: 
 				continue
 			var n := (q - p).normalized().orthogonal()
 			var quad := [Vector3(p.x, gy, p.y), Vector3(q.x, gy, q.y), Vector3(q.x, gy + height, q.y), Vector3(p.x, gy + height, p.y)]
-			LowPoly.face(st, quad, COL_FENCE, Vector3(n.x, 0, n.y))
-			LowPoly.face(st, quad, COL_FENCE, Vector3(-n.x, 0, -n.y))
+			LowPoly.face(st, quad, _tone(DosStyle.World.GRASS_DARK, COL_FENCE), Vector3(n.x, 0, n.y))
+			LowPoly.face(st, quad, _tone(DosStyle.World.GRASS_DARK, COL_FENCE), Vector3(-n.x, 0, -n.y))

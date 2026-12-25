@@ -26,6 +26,8 @@ func _ready() -> void:
 	_check(f != null and f.get_string_size("ABC", HORIZONTAL_ALIGNMENT_LEFT, -1, DosStyle.px(1)).x > 0.0, "pixel font measures text")
 	_check(DosStyle.text_image("-12", DosStyle.DAMAGE).get_width() == 3 * DosStyle.ADVANCE + 1, "text image width")
 	_game_style()
+	_palette_pass()
+	_tags()
 	_agents()
 	_sheet()
 	print("DOS STYLE TEST %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
@@ -63,6 +65,63 @@ func _game_style() -> void:
 	_check(PixelCard.label_of(TriggerLibrary.get_card("Grasshopper")) == "Jump", "Grasshopper card reads Jump")
 	for ch in ["—", "−", "&", "©"]:
 		_check(DosStyle.GLYPHS.has(ch), "pixel font has %s" % ch)
+
+
+## The battle's palette: the shader's table is DosStyle's, colour by colour.
+func _palette_pass() -> void:
+	var want := DosStyle.pass_palette(true)
+	_check(want.size() == 32 and want.slice(0, 16) == DosStyle.PALETTE and DosStyle.pass_palette(false) == DosStyle.PALETTE,
+		"16 DOS colours, then the world's 16")
+	_check(DosStyle.WORLD_TONES.size() == DosStyle.World.size(), "every world tone has a name")
+	var code := FileAccess.get_file_as_string("res://style/dos_palette.gdshader")
+	var table := code.get_slice("vec3 PAL[", 1).get_slice(";", 0)
+	var found: Array[Color] = []
+	for m in RegEx.create_from_string("vec3\\(([\\d.]+), ([\\d.]+), ([\\d.]+)\\)").search_all(table):
+		found.append(Color(float(m.get_string(1)), float(m.get_string(2)), float(m.get_string(3))))
+	_check(found.size() == want.size(), "the shader's table has %d colours (%d)" % [want.size(), found.size()])
+	for i in mini(found.size(), want.size()):
+		_check(found[i].to_html(false) == want[i].to_html(false), "shader colour %d is %s (%s)" % [i, want[i].to_html(false), found[i].to_html(false)])
+	var seen := {}
+	for c in want:
+		_check(not seen.has(c), "%s is there once" % c.to_html(false))
+		seen[c] = true
+	# Streets stay darker than both team colours, the rings and scarves on them.
+	var dimmer := minf(DosStyle.team(0).get_luminance(), DosStyle.team(1).get_luminance())
+	for tone in [DosStyle.World.ASPHALT_DARK, DosStyle.World.ASPHALT, DosStyle.World.ASPHALT_LIGHT, DosStyle.World.CONCRETE_DARK, DosStyle.World.GRASS]:
+		_check(DosStyle.world(tone).get_luminance() < dimmer, "ground tone %d is dark (%.2f)" % [tone, DosStyle.world(tone).get_luminance()])
+
+
+## Name tags on the board, and the labels of the timeline's blocks.
+func _tags() -> void:
+	var area := Rect2(2, 60, 386, 400)
+	var size := Vector2(38, 23)
+	var clear := func(tags: Array[Rect2]) -> bool:
+		for i in tags.size():
+			if not area.encloses(tags[i]):
+				return false
+			for j in i:
+				if tags[i].intersects(tags[j]):
+					return false
+		return true
+	var apart: Array[Rect2] = [Rect2(Vector2(50, 100), size), Rect2(Vector2(150, 100), size)]
+	_check(BoardUnits.lay_out_tags(apart, area) == apart, "tags with room stay over their characters")
+	var crowd: Array[Rect2] = []
+	for i in 6:
+		crowd.append(Rect2(Vector2(200 + i * 3, 200 + (i % 2) * 5), size))
+	_check(clear.call(BoardUnits.lay_out_tags(crowd, area)), "six characters on one spot: no tag covers another")
+	var edges: Array[Rect2] = [Rect2(Vector2(-20, 40), size), Rect2(Vector2(-15, 45), size), Rect2(Vector2(380, 450), size), Rect2(Vector2(370, 455), size)]
+	_check(clear.call(BoardUnits.lay_out_tags(edges, area)), "tags stay whole at the screen's edges")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for k in 200:
+		var some: Array[Rect2] = []
+		for i in 6:
+			some.append(Rect2(Vector2(rng.randf_range(-40, 400), rng.randf_range(20, 480)).round() if i < 2 else some[0].position + Vector2(rng.randf_range(-50, 50), rng.randf_range(-30, 30)).round(), size))
+		if not clear.call(BoardUnits.lay_out_tags(some, area)):
+			_check(false, "random crowd %d is laid out clear: %s" % [k, some])
+	for width in [8.0, 20.0, 30.0, 44.0, 60.0, 100.0, 200.0]:
+		var label := ArenaHUD.fit("Path 1.2s", width, 10)
+		_check(DosStyle.text_width(label, ArenaHUD.scale_of(10)) <= width and label in ["", "Path", "1.2s", "Path 1.2s"], "block of %d reads '%s'" % [width, label])
 
 
 ## PixelAgent: the squad character drawn in its loadout.

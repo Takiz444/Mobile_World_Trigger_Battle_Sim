@@ -11,6 +11,7 @@ var atlas: Texture2D
 var cell := Vector2i.ZERO
 ## The ground between the character's feet, in cell pixels.
 var pivot := Vector2i.ZERO
+var pixels_per_metre := 40.0
 var directions: Array = []
 ## clip name -> { row, frames, fps, loop, events, speed? }
 var clips := {}
@@ -26,6 +27,7 @@ static func open(path: String) -> SpriteSheet:
 	s.atlas = load(path.get_base_dir().path_join(d["atlas"]))
 	s.cell = Vector2i(int(d["cell"][0]), int(d["cell"][1]))
 	s.pivot = Vector2i(int(d["pivot"][0]), int(d["pivot"][1]))
+	s.pixels_per_metre = float(d["pixels_per_metre"])
 	s.directions = d["directions"]
 	s.clips = d["clips"]
 	return s

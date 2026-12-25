@@ -17,7 +17,7 @@ void vertex() {
 void fragment() {
 	vec3 alb;
 	vec3 em;
-	fog_out(outside_shade(COLOR.rgb, wpos), vec3(0.0), wpos, alb, em);
+	fog_out(outside_shade(grade(COLOR.rgb), wpos), vec3(0.0), wpos, alb, em);
 	ALBEDO = alb;
 	EMISSION = em;
 	ROUGHNESS = roughness_value;

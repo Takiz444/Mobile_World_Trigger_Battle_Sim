@@ -2,7 +2,7 @@ class_name SpritePlayer
 extends Node2D
 ## Shows a baked character (SpriteSheet) and plays its clips. The node's
 ## position is the ground between the feet, snapped to whole screen pixels;
-## one sprite pixel is `pixel` screen pixels.
+## one sprite pixel is `pixel` screen pixels. (On the board: FighterSprite.)
 ##
 ##   var p := SpritePlayer.new()
 ##   p.setup(SpriteSheet.open("res://style/sprites/nagi.json"), team)
@@ -20,26 +20,39 @@ signal finished(clip: String)
 	set(v):
 		pixel = maxi(1, v)
 		queue_redraw()
-var facing_yaw := 0.0
-var camera_yaw := 0.0
-## Playback rate: a run matches the ground at metres per second / clip speed.
-var rate := 1.0
-var sheet: SpriteSheet
-var clip := ""
-var frame := 0
-var direction := 0
+## See SpritePlayback, which decides the picture.
+var playback := SpritePlayback.new()
+var facing_yaw: float:
+	get: return playback.facing_yaw
+	set(v): playback.facing_yaw = v
+var camera_yaw: float:
+	get: return playback.camera_yaw
+	set(v): playback.camera_yaw = v
+var rate: float:
+	get: return playback.rate
+	set(v): playback.rate = v
+var sheet: SpriteSheet:
+	get: return playback.sheet
+var clip: String:
+	get: return playback.clip
+var frame: int:
+	get: return playback.frame
+var direction: int:
+	get: return playback.direction
 
-var _time := 0.0        # seconds into the clip
-var _next := ""
-var _done := false
+
+func _init() -> void:
+	playback.changed.connect(queue_redraw)
+	playback.event.connect(func(marker: String, c: String) -> void: event.emit(marker, c))
+	playback.finished.connect(func(c: String) -> void: finished.emit(c))
 
 
 func setup(from: SpriteSheet, team := 0) -> void:
-	sheet = from
+	playback.sheet = from
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://style/sprites/team_swap.gdshader")
-	m.set_shader_parameter("key", _rgb(RigTones.TEAM_KEY))
+	m.set_shader_parameter("key", rgb(RigTones.TEAM_KEY))
 	material = m
 	set_team(team)
 	play("idle")
@@ -51,60 +64,20 @@ func set_team(team: int) -> void:
 
 ## Recolours the team slot: [light, base, shade, line].
 func set_tones(tones: Array) -> void:
-	(material as ShaderMaterial).set_shader_parameter("tone", _rgb(tones))
+	(material as ShaderMaterial).set_shader_parameter("tone", rgb(tones))
 
 
-## Plays `clip_name` from its start; a looping clip already playing goes on.
-## `then`: the clip to play when this one ends.
+## See SpritePlayback.play.
 func play(clip_name: String, then := "") -> void:
-	if not sheet.clips.has(clip_name) or (clip_name == clip and sheet.clips[clip]["loop"]):
-		return
-	clip = clip_name
-	_next = then
-	_time = 0.0
-	_done = false
-	_show(0)
+	playback.play(clip_name, then)
 
 
 func _process(delta: float) -> void:
 	advance(delta)
 
 
-## Moves the clip on by `delta` seconds. Every marker passed is reported, also
-## when a slow frame skips pictures.
 func advance(delta: float) -> void:
-	if sheet == null:
-		return
-	var d := SpriteSheet.direction(facing_yaw, camera_yaw, direction)
-	if d != direction:
-		direction = d
-		queue_redraw()
-	if _done:
-		return
-	var c: Dictionary = sheet.clips[clip]
-	var length := int(c["frames"])
-	var before := int(_time * float(c["fps"]) + 0.0001)
-	_time += delta * rate
-	var now := int(_time * float(c["fps"]) + 0.0001)
-	var playing := clip
-	for i in range(before + 1, now + 1):
-		if i >= length and not c["loop"]:
-			_done = true
-			finished.emit(playing)
-			if clip == playing and _next != "":
-				play(_next)
-			return
-		_show(i % length)
-		if clip != playing:      # a listener started something else
-			return
-
-
-func _show(i: int) -> void:
-	frame = i
-	queue_redraw()
-	for e in sheet.clips[clip]["events"]:
-		if int(e["frame"]) == i:
-			event.emit(str(e["name"]), clip)
+	playback.advance(delta)
 
 
 func _draw() -> void:
@@ -115,7 +88,8 @@ func _draw() -> void:
 		Rect2(sheet.region(clip, frame, direction)))
 
 
-static func _rgb(colors: Array) -> PackedVector3Array:
+## Colours as a shader uniform array.
+static func rgb(colors: Array) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for c: Color in colors:
 		out.append(Vector3(c.r, c.g, c.b))
