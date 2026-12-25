@@ -248,6 +248,7 @@ func _check_full() -> void:
 
 
 func _process(delta: float) -> void:
+	_units_view.tag_area = _hud.field_rect()
 	if _phase != Phase.PLAN or _plan == null:
 		return
 	_clock -= delta

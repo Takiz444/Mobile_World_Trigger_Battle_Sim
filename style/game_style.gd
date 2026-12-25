@@ -58,6 +58,74 @@ static func apply_world(root: Node) -> PixelToon:
 	return toon
 
 
+## The sky's light and the picture's tone curve in the look (the classic one
+## is main.gd's). The palette pass wants plain colours: no filmic curve, no
+## bloom around lights (it breaks up into specks). The Compatibility renderer
+## adds light up in sRGB, where the same amount counts for far more: its
+## numbers, here and in grade_lights, are the ones that look the same.
+static func grade_environment(env: Environment) -> void:
+	if not pixel():
+		return
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.tonemap_exposure = 1.0
+	env.glow_enabled = false
+	# The dusk sky alone would tint shade blue.
+	env.ambient_light_sky_contribution = 0.0 if GfxLite.enabled() else 0.4
+	if GfxLite.enabled():
+		env.ambient_light_color = Color(0.68, 0.68, 0.74)
+	env.ambient_light_energy = 0.48 if GfxLite.enabled() else 0.36
+
+
+## The low sun and the sky's fill light in the look: softer and whiter, so a
+## lit street shows the tone it is painted in, and shade is dusk, not water.
+static func grade_lights(sun: DirectionalLight3D, fill: DirectionalLight3D) -> void:
+	if not pixel():
+		return
+	sun.light_color = Color(1.0, 0.93, 0.84)
+	sun.light_energy = 0.36 if GfxLite.enabled() else 0.75
+	fill.light_color = Color(0.72, 0.76, 1.0)
+	fill.light_energy = 0.05 if GfxLite.enabled() else 0.2
+
+
+## The city's shader settings in the look: calm facades with a few warm
+## windows, muted street furniture, dimmed neon, dusk water.
+static func grade_city(buildings: ShaderMaterial, props: ShaderMaterial, glow: ShaderMaterial, water: ShaderMaterial) -> void:
+	if not pixel():
+		return
+	var set_all := func(m: ShaderMaterial, values: Dictionary) -> void:
+		for key in values:
+			m.set_shader_parameter(key, values[key])
+	set_all.call(buildings, { "gain": 0.55, "chroma": 0.7, "lit_share": 0.14, "lit_energy": 0.5,
+		"lit_color": DosStyle.world(DosStyle.World.SKIN_SHADE), "glass_color": Vector3(0.2, 0.25, 0.38), "detail_range": Vector2(0.16, 0.34) })
+	set_all.call(props, { "gain": 0.72, "chroma": 0.8 })
+	set_all.call(glow, { "gain": 0.45, "chroma": 0.8 })
+	set_all.call(water, { "deep_color": Vector3(0.16, 0.2, 0.36), "light_color": Vector3(0.28, 0.42, 0.52) })
+
+
+## A street lamp in the look: a hint of warm light, no bright disc.
+static func grade_lamp(lamp: OmniLight3D) -> void:
+	if pixel():
+		lamp.light_energy = 0.25 if GfxLite.enabled() else 0.8
+
+
+## The simulation boundary in the look: a dark red wall (light red is the
+## rival's), its glyphs kept low: seen through the near side of the wall,
+## they littered the streets.
+static func grade_wall(wall: ShaderMaterial) -> void:
+	if not pixel():
+		return
+	wall.set_shader_parameter("tint", DosStyle.c(DosStyle.RED))
+	wall.set_shader_parameter("hot", DosStyle.c(DosStyle.RED))
+	wall.set_shader_parameter("strength", 0.55)
+	wall.set_shader_parameter("rain_top", 0.2)
+
+
+## A world colour in the look: a tone of DosStyle.WORLD_TONES, or the classic
+## look's own colour.
+static func world_color(tone: DosStyle.World, classic: Color) -> Color:
+	return DosStyle.world(tone) if pixel() else classic
+
+
 # --- UI ------------------------------------------------------------------------
 
 const _FONT_SIZE_KEYS: Array[StringName] = [&"font_size", &"normal_font_size", &"bold_font_size",
@@ -122,9 +190,11 @@ const MENU_PALETTE_LAYER := 50
 
 
 ## A full-screen pass that snaps everything drawn under `layer` to DosStyle's
-## 16 colours: `pixel_size` window pixels per art pixel, `dither` 0 (flat
-## EGA posterize) to 1 (full ordered dither).
-static func add_palette(parent: Node, layer: int, pixel_size: float, dither: float = 0.22) -> CanvasLayer:
+## 16 colours (`world`: and the 3D world's 16 mid-tones): `pixel_size` window
+## pixels per art pixel, `dither` 0 (flat EGA posterize) to 1 (full ordered
+## dither), `saturate` how far colours are pushed away from grey first.
+static func add_palette(parent: Node, layer: int, pixel_size: float, dither: float = 0.22,
+		world := false, saturate := 1.35) -> CanvasLayer:
 	var cl := CanvasLayer.new()
 	cl.name = "DosPalette"
 	cl.layer = layer
@@ -136,6 +206,8 @@ static func add_palette(parent: Node, layer: int, pixel_size: float, dither: flo
 	mat.shader = PixelToon.PALETTE_SHADER
 	mat.set_shader_parameter("pixel", pixel_size)
 	mat.set_shader_parameter("dither", dither)
+	mat.set_shader_parameter("saturate", saturate)
+	mat.set_shader_parameter("colors", DosStyle.pass_palette(world).size())
 	rect.material = mat
 	cl.add_child(rect)
 	parent.add_child(cl)

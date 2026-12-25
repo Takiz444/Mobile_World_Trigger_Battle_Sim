@@ -99,8 +99,22 @@ void toon_light_add(vec3 n, vec3 l, vec3 light_color, float attenuation, inout v
 	diffuse += light_color * (floor(lit * toon_bands + 0.5) / toon_bands);
 }
 
+// The look's grade of city colors (GameStyle; off in the classic look): `gain`
+// darkens them, `chroma` 0..1 takes their color out, so streets stay calm
+// behind the characters. The ground is painted in final tones instead.
+uniform float gain = 1.0;
+uniform float chroma = 1.0;
+vec3 grade(vec3 srgb) {
+	return mix(vec3(dot(srgb, vec3(0.3, 0.59, 0.11))), srgb, chroma) * gain;
+}
+
+// The Compatibility renderer (Web) shades in sRGB and wants colors as they are.
 vec3 to_linear(vec3 srgb) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return max(srgb, vec3(0.0));
+#else
 	return pow(max(srgb, vec3(0.0)), vec3(2.2));
+#endif
 }
 
 // Final output for lit shaders: fog replaces the surface (as emission, so it

@@ -176,6 +176,7 @@ func _setup_environment() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.36, 0.42, 0.58)
 	env.fog_density = 0.004
+	GameStyle.grade_environment(env)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_world.add_child(we)
@@ -192,4 +193,5 @@ func _setup_environment() -> void:
 	fill.rotation_degrees = Vector3(-50.0, 125.0, 0.0)
 	fill.light_color = Color(0.55, 0.65, 1.0)
 	fill.light_energy = 0.35
+	GameStyle.grade_lights(sun, fill)
 	_world.add_child(fill)

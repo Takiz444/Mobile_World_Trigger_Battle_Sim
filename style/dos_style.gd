@@ -7,8 +7,8 @@ extends RefCounted
 ##
 ##   Palette  the 16 colors of a DOS (EGA / VGA text mode) screen, and the
 ##            roles they play (team, Trion, damage, block, panel ...).
-##            The 3D world is quantized to the same 16 colors
-##            (dos_palette.gdshader, PixelToon).
+##            The 3D world is quantized to them plus 16 mid-tones of its own
+##            (WORLD_TONES; dos_palette.gdshader, PixelToon).
 ##   Font     a 5x7 pixel font (all caps, like a DOS prompt), as a Godot
 ##            FontFile for UI and as raw pixels for baked text images.
 ##   Art      one 16x16 sprite per card / action, its frame color, its combat
@@ -28,6 +28,19 @@ const PALETTE: Array[Color] = [
 	Color("#aa0000"), Color("#aa00aa"), Color("#aa5500"), Color("#aaaaaa"),
 	Color("#555555"), Color("#5555ff"), Color("#55ff55"), Color("#55ffff"),
 	Color("#ff5555"), Color("#ff55ff"), Color("#ffff55"), Color("#ffffff"),
+]
+
+## The 3D world's own mid-tones ("Trion-32": these 16 and the 16 above). The
+## ground and the city are made of them, so the bright DOS colours are left to
+## characters, danger and effects. UI and menus never use them.
+enum World { ASPHALT_DARK, ASPHALT, ASPHALT_LIGHT, CONCRETE_DARK, CONCRETE, CONCRETE_LIGHT,
+	GRASS_DARK, GRASS, GRASS_LIGHT, BRICK_DARK, BRICK, SKIN, SKIN_SHADE, DUSK, DUSK_LIGHT, GLASS }
+
+const WORLD_TONES: Array[Color] = [
+	Color("#26272d"), Color("#35363d"), Color("#47474f"), Color("#66645f"),
+	Color("#7d7a72"), Color("#98948a"), Color("#2c4a2c"), Color("#3f6238"),
+	Color("#587c48"), Color("#5a3a30"), Color("#835544"), Color("#ffbb88"),
+	Color("#cc7755"), Color("#1d2140"), Color("#363c66"), Color("#566a78"),
 ]
 
 # Roles. Use these names in game code, not raw palette indices.
@@ -55,11 +68,24 @@ static func c(index: int) -> Color:
 	return PALETTE[clampi(index, 0, 15)]
 
 
+static func world(tone: World) -> Color:
+	return WORLD_TONES[tone]
+
+
+## Every colour the palette pass can show, in the shader's order: the menus'
+## 16, or with `with_world` the battle's 32.
+static func pass_palette(with_world: bool) -> Array[Color]:
+	var out := PALETTE.duplicate()
+	if with_world:
+		out.append_array(WORLD_TONES)
+	return out
+
+
 static func team(t: int) -> Color:
 	return TEAM[clampi(t, 0, 1)]
 
 
-## The palette index a colour lands on under the palette pass
+## The palette index a colour lands on under the menus' palette pass
 ## (dos_palette.gdshader with dither 0: saturate 1.35, then the nearest
 ## colour by the shader's weighted distance). Art drawn in this index shows
 ## exactly the colour the pass would give `col`, e.g. a unit badge's colour.

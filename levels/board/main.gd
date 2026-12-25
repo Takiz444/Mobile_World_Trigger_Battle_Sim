@@ -65,6 +65,7 @@ func _setup_environment() -> void:
 	# distance, so fog is a uniform veil rather than depth.
 	env.fog_density = 0.0016
 	env.fog_sky_affect = 0.3
+	GameStyle.grade_environment(env)
 
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
@@ -95,6 +96,7 @@ func _setup_lights() -> void:
 	fill.rotation_degrees = Vector3(-50.0, 125.0, 0.0)
 	fill.light_color = Color(0.55, 0.65, 1.0)
 	fill.light_energy = 0.35
+	GameStyle.grade_lights(sun, fill)
 	add_child(fill)
 
 

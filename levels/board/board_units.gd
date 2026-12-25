@@ -28,6 +28,12 @@ extends Node3D
 ## always matches the ground covered; attacks raise and swing the
 ## main-hand arm, hits snap the head back.
 ##
+## In the pixel look a sword fighter (sprite_id) is drawn as an animated
+## sprite (FighterSprite on a SpriteStage) wherever the camera is the
+## orthographic overview. Its 3D figure stays, casting the shadow, and is
+## what first person shows. The sprite only ever follows its marker: a
+## character the view hides has no sprite, and nothing plays on it.
+##
 ## First person (set_viewer / eye_of): the character the camera looks
 ## through has its body, HP bar and tag hidden so they never block the view.
 
@@ -113,6 +119,14 @@ class Rig:
 			tween.kill()
 		tween = null
 
+## Sprite fighters: UnitState -> FighterSprite, and the stage they stand on
+## (null when nobody is one).
+var _sprites: Dictionary = {}
+var _stage: SpriteStage = null
+## Whether the 3D figures of sprite fighters are down to their shadows.
+var _sprites_on := {}                # UnitState -> bool
+var _ground_speed: Dictionary = {}   # UnitState -> metres per second
+
 const TEAM_COLORS: Array[Color] = DosStyle.TEAM
 ## The x-ray silhouette pass (see unit_xray.gdshader).
 const XRAY_SHADER := preload("res://levels/board/unit_xray.gdshader")
@@ -124,13 +138,17 @@ const HIT_FRAME := 1.0 / 15.0
 ## pass, under the HUD.
 const TAG_LAYER := 0
 
-## Draw names and Trion as 2D pixel-font tags (DosStyle) instead of 3D text:
-## 3D text can't stay crisp at the pixel-art render resolution.
+## Draw names, Trion and its bar as 2D pixel-font tags (DosStyle) instead of in
+## 3D: 3D text can't stay crisp at the pixel-art render resolution, and 2D tags
+## can make room for each other (lay_out_tags).
 var pixel_tags := false:
 	set(v):
 		pixel_tags = v
 		_ensure_tags()
+## The part of the canvas tags must stay inside (empty: all of it).
+var tag_area := Rect2()
 var _tag_view: Control = null
+var _tag_shift: Dictionary = {}      # UnitState -> how far its tag stood aside last frame
 var _name_labels: Dictionary = {}    # UnitState -> Label3D (hidden with pixel_tags)
 
 
@@ -153,6 +171,7 @@ func setup(units: Array[UnitState], hex_size: float) -> void:
 		c.queue_free()
 	_tag_view = null   # freed with the other children; rebuilt below
 	_name_labels.clear()
+	_tag_shift.clear()
 	_markers.clear()
 	_hp_labels.clear()
 	_figures.clear()
@@ -174,6 +193,10 @@ func setup(units: Array[UnitState], hex_size: float) -> void:
 	_emphasis.clear()
 	_emphasis_now.clear()
 	_rigs.clear()
+	_sprites.clear()
+	_sprites_on.clear()
+	_ground_speed.clear()
+	_stage = null
 	_viewer = null
 	_selected = null
 	fx = BoardFx.new()
@@ -186,6 +209,8 @@ func setup(units: Array[UnitState], hex_size: float) -> void:
 		per_team[u.team] = _variants[u] + 1
 	for u in units:
 		_spawn_marker(u)
+	for u in units:
+		_spawn_sprite(u)
 	_ensure_tags()
 
 
@@ -203,6 +228,7 @@ func _process(delta: float) -> void:
 		_emphasis_now[u] = e
 		var rig: Rig = _rigs.get(u)
 		var stride := _animate_rig(u, rig, delta, i) if rig != null else 0.0
+		_animate_sprite(u, stride, delta)
 		if fig.is_visible_in_tree():
 			var t := _time * 2.1 + i * 1.7
 			var s := 1.15 * unit_scale * e
@@ -231,6 +257,7 @@ func _animate_rig(u: UnitState, rig: Rig, delta: float, i: int) -> float:
 		# A teleport (refresh, fog reveal) is not a walk.
 		speed = d / delta if d < 2.0 else 0.0
 	rig.last = p
+	_ground_speed[u] = speed
 	rig.stride = lerpf(rig.stride, clampf(speed / FULL_STRIDE_SPEED, 0.0, 1.0), clampf(delta * 10.0, 0.0, 1.0))
 	if rig.stride < 0.01:
 		rig.stride = 0.0
@@ -306,11 +333,11 @@ func viewer() -> UnitState:
 
 
 func _show_body(u: UnitState, show: bool) -> void:
-	for n in [_poses.get(u), _hp_bars.get(u)]:
-		if n != null and is_instance_valid(n):
-			(n as Node3D).visible = show
-	# The 3D text labels only show in the classic look (pixel_tags draws 2D).
-	for n in [_name_labels.get(u), _hp_labels.get(u)]:
+	var pose: Node3D = _poses.get(u)   # a sprite fighter follows it
+	if pose != null and is_instance_valid(pose):
+		pose.visible = show
+	# The 3D labels only show in the classic look (pixel_tags draws 2D).
+	for n in [_name_labels.get(u), _hp_labels.get(u), _hp_bars.get(u)]:
 		if n != null and is_instance_valid(n):
 			(n as Node3D).visible = show and not pixel_tags
 
@@ -546,6 +573,8 @@ func play_attack(u: UnitState, toward: Vector3, melee: bool) -> void:
 		return
 	dir = dir.normalized()
 	_kill_tween(_pose_tweens, u)
+	if _sprite_seen(u):
+		(_sprites[u] as FighterSprite).strike()
 	# The weapon arm: a melee chop down through the target, or a level shot
 	# with a kick of recoil; then back to the walk.
 	var arm := _arm_to(u, ARM_FOLLOW if melee else ARM_AIM - 0.35, 1.0, HIT_FRAME * (1.5 if melee else 1.0))
@@ -590,6 +619,8 @@ func play_windup(u: UnitState, toward: Vector3, melee: bool, time: float) -> voi
 	dir = dir.normalized()
 	_kill_tween(_pose_tweens, u)
 	_reset_pose(u)
+	if _sprite_seen(u):
+		(_sprites[u] as FighterSprite).wind_up()
 	# Weapon raised over the head (melee) or levelled at the target (shots).
 	_arm_to(u, ARM_RAISED if melee else ARM_AIM, 1.0, time * 0.6)
 	var back := -dir * (0.18 if melee else 0.08)
@@ -618,9 +649,13 @@ func flash_hit(u: UnitState, from_dir: Vector3 = Vector3.ZERO, heavy: bool = fal
 		tw.tween_callback(func() -> void:
 			for m in mats:
 				var mat: StandardMaterial3D = m
-				mat.albedo_color = Color(col, mat.albedo_color.a))
+				mat.albedo_color = Color(col, mat.albedo_color.a)
+			if _sprites.has(u):
+				(_sprites[u] as FighterSprite).flash(col))
 		tw.tween_interval(HIT_FRAME)
 	tw.tween_callback(_apply_body_style.bind(u))
+	if _sprite_seen(u):
+		(_sprites[u] as FighterSprite).hit()
 	var rig: Rig = _rigs.get(u)
 	if rig != null:
 		rig.flinch = 1.0 if heavy else 0.7
@@ -659,11 +694,108 @@ func play_bail(u: UnitState) -> void:
 		fx.bail_out(root.position, BoardUnits.team_color(u.team))
 	for m in _body_materials.get(u, []):
 		(m as StandardMaterial3D).albedo_color = Color(1.8, 1.8, 1.8)
+	if _sprites.has(u):
+		(_sprites[u] as FighterSprite).flash(Color.WHITE)
 	var tw := root.create_tween()
 	tw.tween_property(root, "scale", Vector3(1.15, 0.85, 1.15), 0.07)
 	tw.tween_property(root, "scale", Vector3(0.04, 2.6, 0.04), 0.24) \
 		.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void: root.visible = false)
+
+
+# --- Sprite fighters --------------------------------------------------------
+
+## The baked character that plays `u` in the pixel look, or "" for its 3D
+## figure: so far only the sword fighters have one.
+static func sprite_id(u: UnitState) -> String:
+	if not GameStyle.pixel() or u == null or u.unit_data == null:
+		return ""
+	return "nagi" if UiTheme.unit_categories(u.unit_data) == ["attacker"] else ""
+
+
+func _spawn_sprite(u: UnitState) -> void:
+	var id := sprite_id(u)
+	if id == "":
+		return
+	var sheet := SpriteSheet.open("res://style/sprites/%s.json" % id)
+	if sheet == null or sheet.atlas == null:
+		return
+	if _stage == null:
+		_stage = SpriteStage.new()
+		_stage.before_draw = _place_sprites
+		add_child(_stage)
+	var sprite := FighterSprite.new()
+	sprite.name = "Sprite_" + u.display_name()
+	sprite.setup(sheet, u.team, u.unit_data.skin)
+	sprite.visible = false
+	_stage.add_fighter(sprite)
+	_sprites[u] = sprite
+
+
+## Whether `u` is a sprite fighter the player can see right now. Anything it
+## should act out is dropped otherwise (fog of war).
+func _sprite_seen(u: UnitState) -> bool:
+	var root: Node3D = _markers.get(u)
+	var pose: Node3D = _poses.get(u)
+	return _sprites.has(u) and root != null and root.is_visible_in_tree() and pose.visible
+
+
+func _animate_sprite(u: UnitState, stride: float, delta: float) -> void:
+	var sprite: FighterSprite = _sprites.get(u)
+	if sprite == null:
+		return
+	if not _sprite_seen(u):
+		sprite.rest()
+		return
+	sprite.walk(float(_ground_speed.get(u, 0.0)), stride > 0.2, delta)
+
+
+## Stands every sprite where its marker is drawn, for board camera `cam` (see
+## SpriteStage.before_draw). Returns whether any shows.
+func _place_sprites(cam: Camera3D) -> bool:
+	var on := SpriteStage.draws(cam)
+	var any := false
+	var px := cam.size / float(_stage.screen_size().y) if on else 1.0
+	for u in _sprites:
+		var sprite: FighterSprite = _sprites[u]
+		_show_figure(u, not on)
+		sprite.visible = on and _sprite_seen(u)
+		if not sprite.visible:
+			continue
+		any = true
+		var fig: Node3D = _figures[u]
+		var root: Node3D = _markers[u]
+		var back := cam.global_basis.z
+		sprite.playback.facing_yaw = fig.rotation.y
+		sprite.playback.camera_yaw = atan2(back.x, back.z)
+		sprite.playback.advance(0.0)
+		sprite.size = 1.15 * unit_scale * float(_emphasis_now.get(u, 1.0))
+		sprite.stretch = Vector2(root.scale.x, root.scale.y)
+		sprite.place(snap_to_pixels((_poses[u] as Node3D).global_position, cam, px))
+	return any
+
+
+## `at` moved within the view plane to a corner between screen pixels, `px`
+## metres each: a figure standing still never shimmers.
+static func snap_to_pixels(at: Vector3, cam: Camera3D, px: float) -> Vector3:
+	var b := cam.global_basis
+	var o := cam.get_camera_transform().origin
+	var x := (at - o).dot(b.x)
+	var y := (at - o).dot(b.y)
+	return at + b.x * (roundf(x / px) * px - x) + b.y * (roundf(y / px) * px - y)
+
+
+## The 3D figure of a sprite fighter in full (first person), or only its
+## shadow and the chevron at its feet.
+func _show_figure(u: UnitState, full: bool) -> void:
+	if _sprites_on.get(u) == not full:
+		return
+	_sprites_on[u] = not full
+	for n in (_figures[u] as Node3D).find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if g.name == &"FacingChevron":
+			continue
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if full else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
 # --- Ghost Preview ----------------------------------------------------------
@@ -1068,6 +1200,7 @@ func _spawn_marker(u: UnitState) -> void:
 	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bar.position = Vector3(0, 1.98 * lift, 0)
 	bar.set_instance_shader_parameter("team_color", team_color)
+	bar.visible = not pixel_tags
 	root.add_child(bar)
 
 	var label := Label3D.new()
@@ -1161,6 +1294,11 @@ func _build_figure(u: UnitState, team_color: Color) -> Node3D:
 	var rig := Rig.new()
 	var xray := _make_xray(team_color)
 	var tone := DosStyle.tones(DosStyle.nearest(type_color(u)))
+	# A shop skin dresses the figure as PixelAgent.compose does the menus'
+	# character; the team colour keeps its places on it.
+	var dress := ShopArt.skin_look(u.unit_data.skin if u.unit_data != null else "")
+	if not dress.is_empty():
+		tone = Vector2i(int(dress["suit"][0]), int(dress["suit"][1]))
 	var suit := _part_material(u, DosStyle.c(tone.x), xray)
 	var suit_dark := _part_material(u, DosStyle.c(tone.y), xray)
 	var boots := _part_material(u, DosStyle.c(DosStyle.DGRAY), xray)
@@ -1171,9 +1309,11 @@ func _build_figure(u: UnitState, team_color: Color) -> Node3D:
 	var trim := _part_material(u, team_color, xray)
 	var variant := posmod(int(_variants.get(u, 0)), PixelAgent.HAIR.size())
 	var hair_tones: Vector2i = PixelAgent.HAIR[variant]
+	if not dress.is_empty() and int(dress["hair"][0]) >= 0:
+		hair_tones = Vector2i(int(dress["hair"][0]), int(dress["hair"][1]))
 	var hair := _part_material(u, DosStyle.c(hair_tones.x), xray)
 	var hair_hi := _part_material(u, DosStyle.c(hair_tones.y), xray)
-	var seam := _make_emissive(team_color.lightened(0.3), 2.2)
+	var seam := _make_emissive(_brighter(team_color, 0.3), 2.2)
 
 	for side in [-1.0, 1.0]:
 		# Leg: hip pivot; trouser leg in the dark suit tone, a knee pad in
@@ -1221,6 +1361,14 @@ func _build_figure(u: UnitState, team_color: Color) -> Node3D:
 		neck.add_child(_part(BoxMesh.new(), Vector3(0.04, 0.035, 0.02), Vector3(0.055 * side, 0.15, 0.118), eye))
 	neck.add_child(_part(SphereMesh.new(), Vector3(0.27, 0.2, 0.28), Vector3(0, 0.2, -0.02), hair))
 	_add_hair(neck, variant, hair, hair_hi)
+	if not dress.is_empty():
+		var accent := _part_material(u, DosStyle.c(int(dress["accent"])), xray)
+		_add_accessory(neck, str(dress["accessory"]), accent)
+		# Lapels and knee pads in the skin's trim colour.
+		var lapel := _part_material(u, DosStyle.c(int(dress["trim"])), xray)
+		for side in [-1.0, 1.0]:
+			fig.add_child(_part(BoxMesh.new(), Vector3(0.045, 0.26, 0.03), Vector3(0.05 * side, 0.93, 0.12), lapel, Vector3(0, 0, 0.18 * side)))
+			(rig.legs[0 if side < 0.0 else 1]).add_child(_part(BoxMesh.new(), Vector3(0.12, 0.09, 0.06), Vector3(0, -0.3, 0.06), lapel))
 	fig.add_child(neck)
 	rig.head = neck
 
@@ -1228,7 +1376,7 @@ func _build_figure(u: UnitState, team_color: Color) -> Node3D:
 	var chevron := MeshInstance3D.new()
 	chevron.name = "FacingChevron"
 	chevron.mesh = _chevron_mesh()
-	chevron.material_override = _make_emissive(team_color.lightened(0.2), 2.0)
+	chevron.material_override = _make_emissive(_brighter(team_color, 0.2), 2.0)
 	chevron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chevron.position = Vector3(0, 0.02, 0.42)
 	fig.add_child(chevron)
@@ -1258,6 +1406,39 @@ func _add_hair(neck: Node3D, variant: int, hair: Material, hi: Material) -> void
 			for side in [-1.0, 1.0]:
 				neck.add_child(_part(BoxMesh.new(), Vector3(0.05, 0.3, 0.1), Vector3(0.13 * side, 0.06, 0.0), hair))
 			neck.add_child(_part(BoxMesh.new(), Vector3(0.08, 0.02, 0.05), Vector3(0.0, 0.3, 0.06), hi))
+
+
+## A skin's headgear or neckwear (ShopArt.SKIN_LOOKS accessory), larger than
+## life so it reads at the size of a figure on the board.
+func _add_accessory(neck: Node3D, kind: String, mat: Material) -> void:
+	match kind:
+		"visor":
+			neck.add_child(_part(BoxMesh.new(), Vector3(0.27, 0.07, 0.08), Vector3(0, 0.155, 0.1), mat))
+		"scarf":
+			neck.add_child(_part(CylinderMesh.new(), Vector3(0.27, 0.1, 0.27), Vector3(0, 0.0, 0.0), mat))
+			neck.add_child(_part(BoxMesh.new(), Vector3(0.1, 0.42, 0.04), Vector3(0.09, -0.2, -0.17), mat, Vector3(0.25, 0, 0.12)))
+		"headband":
+			neck.add_child(_part(CylinderMesh.new(), Vector3(0.29, 0.06, 0.29), Vector3(0, 0.2, 0.0), mat))
+			neck.add_child(_part(BoxMesh.new(), Vector3(0.05, 0.22, 0.03), Vector3(0.05, 0.1, -0.17), mat, Vector3(0.3, 0, 0.25)))
+		"headset":
+			neck.add_child(_part(BoxMesh.new(), Vector3(0.31, 0.04, 0.06), Vector3(0, 0.29, -0.01), mat))
+			for side in [-1.0, 1.0]:
+				neck.add_child(_part(BoxMesh.new(), Vector3(0.06, 0.12, 0.11), Vector3(0.145 * side, 0.15, 0.0), mat))
+			neck.add_child(_part(BoxMesh.new(), Vector3(0.03, 0.03, 0.13), Vector3(0.13, 0.08, 0.09), mat))
+		"flower":
+			for k in 5:
+				var a := TAU * k / 5.0
+				neck.add_child(_part(SphereMesh.new(), Vector3(0.075, 0.075, 0.075), Vector3(0.12 + cos(a) * 0.05, 0.27 + sin(a) * 0.05, 0.08), mat))
+		"horns":
+			for side in [-1.0, 1.0]:
+				var horn := _part(CylinderMesh.new(), Vector3(0.08, 0.2, 0.08), Vector3(0.1 * side, 0.36, 0.0), mat, Vector3(0, 0, -0.35 * side))
+				(horn.mesh as CylinderMesh).top_radius = 0.0
+				neck.add_child(horn)
+		"crown":
+			neck.add_child(_part(CylinderMesh.new(), Vector3(0.25, 0.06, 0.25), Vector3(0, 0.31, 0.0), mat))
+			for k in 5:
+				var a := TAU * k / 5.0
+				neck.add_child(_part(BoxMesh.new(), Vector3(0.05, 0.09, 0.05), Vector3(sin(a) * 0.1, 0.37, cos(a) * 0.1), mat))
 
 
 ## The unit's type color (its most-held trigger category, UiTheme), the same
@@ -1434,6 +1615,12 @@ func _part_material(_u: UnitState, color: Color, xray: Material) -> StandardMate
 		mat.rim_enabled = true
 		mat.rim = 0.55
 		mat.rim_tint = 0.35
+	if GameStyle.pixel():
+		# Lit from within a little: the figure's colours stay the bright ones
+		# of the palette on a dusk street, in shade too.
+		mat.emission_enabled = true
+		mat.emission = color
+		mat.emission_energy_multiplier = 0.5 if GfxLite.enabled() else 0.8
 	GfxLite.lit(mat)
 	mat.next_pass = xray
 	_base_colors[mat] = color
@@ -1484,6 +1671,10 @@ func _apply_body_style(u: UnitState) -> void:
 		var mat: StandardMaterial3D = m
 		mat.albedo_color = _shade(u, mat)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if (u.stealth_active or u.cloaked) else BaseMaterial3D.TRANSPARENCY_DISABLED
+	if _sprites.has(u):
+		var sprite: FighterSprite = _sprites[u]
+		sprite.flash(Color(0, 0, 0, 0))
+		sprite.set_solid(0.25 if u.cloaked else (0.5 if u.stealth_active else 1.0))
 
 
 ## Radar Signal marker: a pulsing team-colored ring with a "?" — presence
@@ -1582,10 +1773,20 @@ func _make_xray(color: Color) -> Material:
 	return mat
 
 
+## A glow's hotter core. The pixel look keeps the palette colour itself (a
+## lighter red would snap to skin).
+static func _brighter(color: Color, amount: float) -> Color:
+	return color if GameStyle.pixel() else color.lightened(amount)
+
+
 func _make_emissive(color: Color, energy: float) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color = color
+	if GameStyle.pixel():
+		# No bloom in this look: light is its own palette colour, at any hour.
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		return mat
 	mat.metallic = 0.0
 	mat.roughness = 0.35
 	mat.emission_enabled = true
@@ -1602,6 +1803,8 @@ func _ensure_tags() -> void:
 		(_name_labels[u] as Label3D).visible = not pixel_tags
 	for u in _hp_labels:
 		(_hp_labels[u] as Label3D).visible = not pixel_tags
+	for u in _hp_bars:
+		(_hp_bars[u] as MeshInstance3D).visible = not pixel_tags
 	if pixel_tags and _tag_view == null:
 		var layer := CanvasLayer.new()
 		layer.name = "UnitTags"
@@ -1615,31 +1818,104 @@ func _ensure_tags() -> void:
 		_tag_view.visible = pixel_tags
 
 
-## Name and Trion over every standing character, in the pixel font.
+## Name, Trion and its bar over every standing character in sight, in the
+## pixel font, none covering another.
 func _draw_tags(ci: Control) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
 	# 1x on the 390-wide portrait canvas, 2x on the 1280-wide landscape one.
-	var s := 2 if ci.get_viewport_rect().size.x > 800.0 else 1
+	var view := ci.get_viewport_rect()
+	var s := 2 if view.size.x > 800.0 else 1
+	var area := (tag_area if tag_area.has_area() else view).grow(-TAG_MARGIN * s)
+	var shown: Array[UnitState] = []
+	var wants: Array[Rect2] = []
+	var before := PackedVector2Array()
 	for u in _markers:
 		var root: Node3D = _markers[u]
 		var unit: UnitState = u
 		if not root.is_visible_in_tree() or unit.is_bailed or unit == _viewer:
 			continue
-		var head := head_pos(unit) + Vector3(0, 0.75 * unit_scale, 0)
-		if cam.is_position_behind(head):
+		var head := head_pos(unit) + Vector3(0, 0.5 * unit_scale, 0)
+		# Someone outside the picture keeps no tag at its edge.
+		if cam.is_position_behind(head) or not area.grow(24.0 * s).has_point(cam.unproject_position(chest_pos(unit))):
 			continue
-		var p := cam.unproject_position(head).round()
-		var name_text := unit.unit_data.unit_name.to_upper()
-		var w := DosStyle.text_width(name_text, s)
-		var col := team_color(unit.team)
-		if unit == _selected:
-			col = SELECT_COLOR
-		DosStyle.draw_text(ci, p + Vector2(-w * 0.5, -10 * s), name_text, s, col)
-		var hp_text := str(unit.trion_hp)
-		var hw := DosStyle.text_width(hp_text, s)
-		DosStyle.draw_text(ci, p + Vector2(-hw * 0.5, 0), hp_text, s, DosStyle.TEXT)
+		var size := Vector2(maxi(DosStyle.text_width(unit.unit_data.unit_name, s), TAG_BAR.x * s) + 2 * s, TAG_HEIGHT * s)
+		shown.append(unit)
+		wants.append(Rect2((cam.unproject_position(head) - Vector2(size.x * 0.5, size.y)).round(), size))
+		before.append(_tag_shift.get(unit, Vector2.ZERO))
+	var at := lay_out_tags(wants, area, before)
+	for i in shown.size():
+		_tag_shift[shown[i]] = at[i].position - wants[i].position
+		_draw_tag(ci, shown[i], at[i], s)
+
+
+## A tag's parts in 1x pixels: the space kept to the edge of the picture, the
+## whole height, the Trion bar.
+const TAG_MARGIN := 2.0
+const TAG_HEIGHT := 23.0
+const TAG_BAR := Vector2i(30, 4)
+
+
+func _draw_tag(ci: Control, u: UnitState, r: Rect2, s: int) -> void:
+	var name_text := u.unit_data.unit_name.to_upper()
+	var mid := r.position.x + r.size.x * 0.5
+	var col := SELECT_COLOR if u == _selected else team_color(u.team)
+	DosStyle.draw_text(ci, Vector2(roundf(mid - DosStyle.text_width(name_text, s) * 0.5), r.position.y + 8 * s), name_text, s, col)
+	var hp_text := str(u.trion_hp)
+	DosStyle.draw_text(ci, Vector2(roundf(mid - DosStyle.text_width(hp_text, s) * 0.5), r.position.y + 17 * s), hp_text, s, DosStyle.TEXT)
+	# The bar: what is left in the team colour, what a hit just took in white.
+	var bar: MeshInstance3D = _hp_bars[u]
+	var fill := float(bar.get_instance_shader_parameter("fill"))
+	var chip := float(bar.get_instance_shader_parameter("chip"))
+	var size := Vector2(TAG_BAR * s)
+	var box := Rect2(Vector2(roundf(mid - size.x * 0.5), r.end.y - size.y), size)
+	ci.draw_rect(box, DosStyle.INK)
+	var inner := box.grow(-s)
+	ci.draw_rect(Rect2(inner.position, Vector2(roundf(inner.size.x * maxf(fill, chip)), inner.size.y)), DosStyle.TEXT)
+	ci.draw_rect(Rect2(inner.position, Vector2(roundf(inner.size.x * fill), inner.size.y)),
+		team_color(u.team) if fill > 0.4 else (DosStyle.ACTIVE if fill > 0.2 else DosStyle.DAMAGE))
+
+
+## Places tags that want to be at `wants` so that none covers another and all
+## stay inside `area`: each moves to the nearest free spot beside the ones
+## placed before it, the lowest on screen (nearest the camera) first. `before`
+## is how far each stood aside last time: a tag prefers to stay on that side.
+static func lay_out_tags(wants: Array[Rect2], area: Rect2, before := PackedVector2Array()) -> Array[Rect2]:
+	var out: Array[Rect2] = wants.duplicate()
+	var order := range(wants.size())
+	order.sort_custom(func(a: int, b: int) -> bool:
+		return wants[a].position.y > wants[b].position.y if wants[a].position.y != wants[b].position.y else a < b)
+	var placed: Array[Rect2] = []
+	for i in order:
+		var want: Rect2 = wants[i]
+		var size := want.size
+		var lo := area.position
+		var hi := (area.end - size).max(lo)
+		var home := want.position.clamp(lo, hi)
+		var last := (home + before[i]).clamp(lo, hi) if i < before.size() else home
+		var xs := [home.x, lo.x, hi.x]
+		var ys := [home.y, lo.y, hi.y]
+		for p in placed:
+			xs.append_array([p.position.x - size.x, p.end.x])
+			ys.append_array([p.position.y - size.y, p.end.y])
+		var best := home
+		var best_cost := INF
+		for x in xs:
+			for y in ys:
+				var at := Vector2(x, y)
+				if at.clamp(lo, hi) != at:
+					continue
+				var spot := Rect2(at, size)
+				if placed.any(func(p: Rect2) -> bool: return p.intersects(spot)):
+					continue
+				var cost := home.distance_to(at) + 0.3 * last.distance_to(at)
+				if cost < best_cost:
+					best_cost = cost
+					best = at
+		out[i] = Rect2(best, size)
+		placed.append(out[i])
+	return out
 
 
 class TagView extends Control:
