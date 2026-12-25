@@ -23,7 +23,7 @@ extends Node
 ##                        real environment variables win over the file
 ##   TT_MATCH_RETENTION_SEC  finished matches stay in memory this long (default 24h)
 ##   TT_TRUST_PROXY       1 = use X-Forwarded-For for rate limits and guest addresses (behind Caddy)
-##   TT_GUEST_BY_IP       0 = don't tie guest accounts to the player's address (default on; see below)
+##   TT_GUEST_BY_IP       1 = give a returning guest the account tied to their address (default off; see below)
 ##   TT_ADMIN_KEY         enables /admin endpoints (at least 24 characters)
 ##
 ## Credentials (match tokens, account secrets, the admin key) travel in the
@@ -97,15 +97,17 @@ extends Node
 ## its own session secret (up to SESSIONS_MAX). Emails are never shown to
 ## other players.
 ##
-## Guest accounts and addresses: a guest is tied to the public address it
-## registered from (an IPv4 address, or an IPv6 /64 since privacy addresses
-## rotate inside it), so a player who loses the device's saved account (new
-## browser, cleared storage) gets the same guest back from home. Only a
+## Guest accounts and addresses: every new guest gets their own account, so
+## two people on one network (home, school, a phone carrier) never share one;
+## linking an email is how a guest is kept across devices. TT_GUEST_BY_IP=1
+## is for a private server with one player per address: there a guest is tied
+## to the public address it registered from (an IPv4 address, or an IPv6 /64
+## since privacy addresses rotate inside it) and comes back from it. Only a
 ## salted hash of the address is stored (`guest_ip`; the salt is kept in the
 ## server meta record), never the address. Loopback and private / LAN
 ## addresses are never tied (local dev, tests, a proxy without
 ## TT_TRUST_PROXY). Linking an email ends the tie: from then on the account
-## is reached by signing in, never by address. TT_GUEST_BY_IP=0 turns it off.
+## is reached by signing in, never by address.
 ##
 ## Profiles (the battle log): every finished match with an account in a seat
 ## (ranked, or a friendly room created / joined with player_id + secret) is
@@ -130,7 +132,8 @@ extends Node
 ## practice-claim counter). The rules are Wallet's static functions, shared
 ## with the client. Every match the server records pays each account in it
 ## (ShopCatalog.reward: win > draw > loss, + a ranked bonus) once, keyed by
-## match id; practice matches the client ran alone claim through
+## match id, if it was a real match (Wallet.match_terms: no coins for quitting
+## early, friendly rooms need two accounts and are capped per day); practice matches the client ran alone claim through
 ## /account/reward, capped at Wallet.PRACTICE_DAILY a UTC day (the tutorial
 ## pays once). /shop/buy and /shop/wear spend and dress; a squad that uses a
 ## shop trigger or skin is accepted (create / join / queue) only from an
@@ -257,8 +260,8 @@ var _sub_index: Dictionary = {}   # Auth0 user id -> player_id
 var _guest_ip_index: Dictionary = {}
 ## Salt for _guest_ip_key, made on first use and kept in the meta record.
 var _ip_salt := ""
-## Tie guest accounts to the caller's address (TT_GUEST_BY_IP=0 turns it off).
-var guest_by_ip := true
+## Tie guest accounts to the caller's address (TT_GUEST_BY_IP=1 turns it on).
+var guest_by_ip := false
 
 
 func _ready() -> void:
@@ -293,8 +296,8 @@ func _ready() -> void:
 	if OS.get_environment("TT_MATCH_RETENTION_SEC") != "":
 		match_retention_sec = int(OS.get_environment("TT_MATCH_RETENTION_SEC"))
 	_http.trust_proxy = OS.get_environment("TT_TRUST_PROXY") == "1"
-	if OS.get_environment("TT_GUEST_BY_IP") == "0":
-		guest_by_ip = false
+	if OS.get_environment("TT_GUEST_BY_IP") != "":
+		guest_by_ip = OS.get_environment("TT_GUEST_BY_IP") == "1"
 	var iter_env := OS.get_environment("TT_PASSWORD_ITERATIONS")
 	if iter_env.is_valid_int():
 		password_iterations = maxi(PasswordHash.MIN_ITERATIONS, int(iter_env))
@@ -1189,9 +1192,9 @@ static func _check_name(raw: Variant) -> Dictionary:
 	return { "name": player_name }
 
 
-## A guest account. From an address that already has a guest (and it hasn't
-## linked an email since), that same guest comes back with a new device
-## secret; otherwise a new guest with a random player id, tied to the address.
+## A new guest account with a random player id. Only with guest_by_ip: from an
+## address that already has a guest (and it hasn't linked an email since),
+## that same guest comes back with a new device secret.
 func _register(body: Dictionary, ip := "") -> Dictionary:
 	var checked := _check_name(body.get("name", ""))
 	if checked.has("error"):
@@ -1726,11 +1729,15 @@ func _record_history(m: Dictionary, winner: int, reason: String) -> void:
 		if winner == 0 or winner == 1:
 			result = "win" if winner == seat else "loss"
 		# Coins: once per match per account, more for a win.
-		var paid := Wallet.pay_into(acc["wallet"], ShopCatalog.reward(result, bool(m.get("ranked", false))),
-			"match:%s" % m["id"])
+		var both := _accounts.has(str(players[0])) and _accounts.has(str(players[1]))
+		var pay := Wallet.pay_match(acc["wallet"], "match:%s" % m["id"], result, bool(m.get("ranked", false)),
+			reason, (m["history"] as Array).size(), both, Wallet.day_of(Time.get_unix_time_from_system()))
+		var paid := int(pay["paid"])
 		if not (m.get("coins") is Array) or (m["coins"] as Array).size() != 2:
 			m["coins"] = [0, 0]
 		m["coins"][seat] = paid
+		m["coin_notes"] = m.get("coin_notes", ["", ""])
+		m["coin_notes"][seat] = pay["note"]
 		var st: Dictionary = acc["stats"]
 		st["played"] = int(st["played"]) + 1
 		match result:
@@ -2283,6 +2290,10 @@ func _wallet(body: Dictionary) -> Dictionary:
 	var mid: Variant = body.get("match_id")
 	if mid is String and mid != "":
 		out["reward"] = int((acc["wallet"]["rewards"] as Dictionary).get("match:%s" % mid, 0))
+		# Why it paid nothing, while the match is still in memory.
+		var m: Dictionary = _matches.get(mid, {})
+		var seat := (m.get("players", []) as Array).find(pid)
+		out["note"] = str(m["coin_notes"][seat]) if seat != -1 and m.has("coin_notes") else ""
 	return _ok(out)
 
 

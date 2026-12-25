@@ -45,7 +45,7 @@ func build() -> void:
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(titles)
 	titles.add_child(UiTheme.display_label("Shop", 40))
-	titles.add_child(UiTheme.label("Every battle pays coins: win %d · draw %d · loss %d (+%d ranked; practice %d a day)." % [
+	titles.add_child(UiTheme.label("Battles pay coins: win %d · draw %d · loss %d (+%d ranked; practice and friendly %d a day each)." % [
 		ShopCatalog.REWARD_WIN, ShopCatalog.REWARD_DRAW, ShopCatalog.REWARD_LOSS, ShopCatalog.RANKED_BONUS,
 		Wallet.PRACTICE_DAILY], 14, UiTheme.TEXT_DIM))
 	_status = UiTheme.label("", 14, UiTheme.GOOD)

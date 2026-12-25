@@ -9,6 +9,8 @@ extends RefCounted
 
 ## Why the last call failed ("" after a success).
 static var last_error := ""
+## Why the last match asked about paid nothing ("" = it paid, or unknown).
+static var last_note := ""
 ## Tests and recordings set this: never talk to a server (settle pays nothing).
 static var offline := false
 
@@ -31,7 +33,7 @@ static func settle(host: Node, result: String, kind: String, match_id := "") -> 
 	var out := {}
 	if match_id != "":
 		var paid := await refresh(backend, match_id)
-		out = { "paid": maxi(paid, 0), "note": last_error if paid < 0 else "" }
+		out = { "paid": maxi(paid, 0), "note": last_error if paid < 0 else last_note }
 	else:
 		var key := "%d-%d" % [int(Time.get_unix_time_from_system()), randi() % 1000000]
 		var got := await claim(backend, result, kind, key, "Player%04d" % (randi() % 10000))
@@ -67,6 +69,7 @@ static func refresh(backend: HttpBackend, match_id := "") -> int:
 		last_error = _why(res)
 		return -1
 	last_error = ""
+	last_note = str(res["body"].get("note", ""))
 	Wallet.apply(res["body"].get("wallet"))
 	return int(res["body"].get("reward", 0))
 

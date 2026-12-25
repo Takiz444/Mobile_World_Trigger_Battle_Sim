@@ -24,6 +24,12 @@ const REWARDS_MAX := 60
 ## Practice / arena matches (not run by the server) pay at most this many
 ## times per UTC day; the tutorial pays once per account.
 const PRACTICE_DAILY := 10
+## Friendly rooms pay at most this many times per UTC day, and so do ranked
+## matches the rival quit before MIN_TURNS.
+const FRIENDLY_DAILY := 10
+## Turns a match must last before quitting it still pays (friendly rooms
+## need them however they end).
+const MIN_TURNS := 3
 
 ## Tests set this false so they never read or write the player's save.
 static var persist := true
@@ -44,7 +50,8 @@ static var _listeners: Array[Callable] = []
 ## A new player's wallet: the starting coins, nothing bought.
 static func fresh() -> Dictionary:
 	return { "coins": ShopCatalog.STARTING_COINS, "owned": [], "icon": ShopCatalog.DEFAULT_ICON, "earned": 0,
-		"rewards": {}, "practice_day": "", "practice_count": 0, "tutorial_paid": false }
+		"rewards": {}, "practice_day": "", "practice_count": 0,
+		"friendly_day": "", "friendly_count": 0, "tutorial_paid": false }
 
 
 ## `d` as a well-formed wallet: drops anything malformed or no longer for
@@ -71,6 +78,8 @@ static func clean(d: Variant) -> Dictionary:
 	w["rewards"] = rewards
 	w["practice_day"] = str(d.get("practice_day", ""))
 	w["practice_count"] = maxi(0, int(d["practice_count"])) if PlanCodec._is_number(d.get("practice_count")) else 0
+	w["friendly_day"] = str(d.get("friendly_day", ""))
+	w["friendly_count"] = maxi(0, int(d["friendly_count"])) if PlanCodec._is_number(d.get("friendly_count")) else 0
 	w["tutorial_paid"] = d.get("tutorial_paid") == true
 	return w
 
@@ -137,6 +146,44 @@ static func pay_into(w: Dictionary, amount: int, key: String) -> int:
 	w["coins"] = int(w["coins"]) + amount
 	w["earned"] = int(w["earned"]) + amount
 	return amount
+
+
+## Whether a finished match pays coins: {why, capped}. `why` says why it pays
+## nothing ("" = it pays); `capped` = it counts toward FRIENDLY_DAILY.
+## `reason` is how it ended, `turns` how many turns were played, `both`
+## whether both seats had an account.
+static func match_terms(result: String, ranked: bool, reason: String, turns: int, both: bool) -> Dictionary:
+	var quit := reason == "forfeit" or reason == "afk"
+	if reason == "afk" and result != "win":
+		return { "why": "No coins: you were away.", "capped": false }
+	if quit and turns < MIN_TURNS and result != "win":
+		return { "why": "No coins for leaving before turn %d." % (MIN_TURNS + 1), "capped": false }
+	if ranked:
+		return { "why": "", "capped": quit and turns < MIN_TURNS }
+	if not both:
+		return { "why": "Friendly rooms pay coins when both players have an account.", "capped": true }
+	if turns < MIN_TURNS:
+		return { "why": "Friendly matches pay coins from %d turns." % MIN_TURNS, "capped": true }
+	return { "why": "", "capped": true }
+
+
+## Pays `w` for a match the server ran, once per `key` (see match_terms).
+## Returns {paid, note}; `note` says why nothing was paid.
+static func pay_match(w: Dictionary, key: String, result: String, ranked: bool, reason: String, turns: int,
+		both: bool, today: String) -> Dictionary:
+	var terms := match_terms(result, ranked, reason, turns, both)
+	if terms["why"] != "":
+		return { "paid": 0, "note": terms["why"] }
+	if terms["capped"]:
+		if str(w["friendly_day"]) != today:
+			w["friendly_day"] = today
+			w["friendly_count"] = 0
+		if int(w["friendly_count"]) >= FRIENDLY_DAILY:
+			return { "paid": 0, "note": "Daily friendly coins used up: play ranked to keep earning." }
+	var paid := pay_into(w, ShopCatalog.reward(result, ranked), key)
+	if paid > 0 and terms["capped"]:
+		w["friendly_count"] = int(w["friendly_count"]) + 1
+	return { "paid": paid, "note": "" }
 
 
 ## Why the (encoded, validated) `squad` can't be played by the owner of

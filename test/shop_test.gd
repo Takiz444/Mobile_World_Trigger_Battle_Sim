@@ -79,6 +79,7 @@ func _rules() -> void:
 	_check(Wallet.pay_into(w, 40, "match:a") == 40 and Wallet.pay_into(w, 40, "match:a") == 0
 		and int(w["coins"]) == before + 40 and int(w["earned"]) == 40, "a match pays once")
 	_check(Wallet.wear_in(w, "black_cat") != "" and Wallet.wear_in(w, "nope") != "", "can't wear an icon you don't own")
+	_match_terms()
 	w["coins"] = 10000
 	_check(Wallet.buy_into(w, "icon:black_cat") == "" and Wallet.wear_in(w, "black_cat") == "" and w["icon"] == "black_cat",
 		"wear a bought icon")
@@ -163,6 +164,7 @@ func _server_wallet() -> void:
 	var id := str(room["body"]["match_id"])
 	var joined := await _b.join_match(id, squad, other)
 	var coins_before := int((await _b.wallet(guest))["body"]["wallet"]["coins"])
+	await _play_turns(id, [str(room["body"]["token"]), str(joined["body"]["token"])], Wallet.MIN_TURNS)
 	await _b.forfeit(id, str(joined["body"]["token"]))
 	var after := await _b.wallet(guest, id)
 	_check(int(after["body"]["reward"]) == ShopCatalog.reward("win")
@@ -176,6 +178,25 @@ func _server_wallet() -> void:
 	_check(int(hist[0].get("coins", 0)) == ShopCatalog.reward("win"), "the battle log shows the coins")
 	_check((await _b.profile(guest["player_id"], guest["secret"]))["body"].has("wallet"), "the profile carries the wallet")
 
+	# Making rooms and quitting them earns nobody anything.
+	var farm := int((await _b.wallet(guest))["body"]["wallet"]["coins"]) + int((await _b.wallet(other))["body"]["wallet"]["coins"])
+	var farm_id := ""
+	for i in 3:
+		var r := await _b.create_match(squad, "async", guest)
+		farm_id = str(r["body"]["match_id"])
+		var j := await _b.join_match(farm_id, squad, other)
+		await _b.forfeit(farm_id, str(j["body"]["token"]))
+	_check(int((await _b.wallet(guest))["body"]["wallet"]["coins"]) + int((await _b.wallet(other))["body"]["wallet"]["coins"]) == farm,
+		"friendly rooms quit on turn 1 pay no coins")
+	var told := (await _b.wallet(guest, farm_id))["body"] as Dictionary
+	_check(int(told["reward"]) == 0 and str(told["note"]).contains("3 turns"), "the wallet says why it paid nothing")
+	var lone := await _b.create_match(squad, "async", guest)
+	var stranger := await _b.join_match(str(lone["body"]["match_id"]), squad)
+	await _play_turns(str(lone["body"]["match_id"]), [str(lone["body"]["token"]), str(stranger["body"]["token"])], Wallet.MIN_TURNS)
+	await _b.forfeit(str(lone["body"]["match_id"]), str(stranger["body"]["token"]))
+	_check(int((await _b.wallet(guest, str(lone["body"]["match_id"])))["body"]["reward"]) == 0,
+		"a friendly room with an anonymous rival pays no coins")
+
 	# The client side: WalletClient keeps the copy in step.
 	Wallet.reset()
 	AccountStore.save_for(_b.server_url, guest)
@@ -186,6 +207,29 @@ func _server_wallet() -> void:
 	_check(await WalletClient.buy(_b, "icon:trion_cube") == "" and Wallet.owns_icon("trion_cube"), "WalletClient.buy buys")
 	_check(await WalletClient.wear(_b, "trion_cube") == "" and Wallet.icon == "trion_cube", "WalletClient.wear dresses")
 	AccountStore.clear_for(_b.server_url)
+
+
+## Which finished matches pay.
+func _match_terms() -> void:
+	var w := Wallet.fresh()
+	var win := ShopCatalog.reward("win")
+	_check(Wallet.pay_match(w, "a", "loss", true, "forfeit", 0, true, "d1")["paid"] == 0, "quitting ranked at once pays nothing")
+	_check(Wallet.pay_match(w, "b", "win", true, "elimination", 1, true, "d1")["paid"] == ShopCatalog.reward("win", true),
+		"a quick ranked knockout pays in full")
+	_check(Wallet.pay_match(w, "c", "loss", true, "afk", 9, true, "d1")["paid"] == 0
+		and Wallet.pay_match(w, "d", "draw", true, "afk", 9, true, "d1")["paid"] == 0, "being away pays nothing")
+	_check(Wallet.pay_match(w, "e", "loss", false, "forfeit", Wallet.MIN_TURNS, true, "d1")["paid"] == ShopCatalog.reward("loss"),
+		"surrendering a real match still pays the loss")
+	for i in Wallet.FRIENDLY_DAILY:
+		Wallet.pay_match(w, "f%d" % i, "win", false, "elimination", 5, true, "d1")
+	var over := Wallet.pay_match(w, "g", "win", false, "elimination", 5, true, "d1")
+	_check(over["paid"] == 0 and str(over["note"]) != "", "friendly coins are capped per day")
+	_check(Wallet.pay_match(w, "h", "win", true, "forfeit", 0, true, "d1")["paid"] == 0,
+		"ranked walkovers share that cap")
+	_check(Wallet.pay_match(w, "i", "win", true, "elimination", 5, true, "d1")["paid"] == ShopCatalog.reward("win", true),
+		"played ranked matches have no cap")
+	_check(Wallet.pay_match(Wallet.clean(w), "j", "win", false, "elimination", 5, true, "d1")["paid"] == 0, "the count is saved")
+	_check(Wallet.pay_match(w, "k", "win", false, "elimination", 5, true, "d2")["paid"] == win, "the cap resets the next day")
 
 
 ## Wallets survive a restart.
@@ -224,6 +268,17 @@ func _codec() -> void:
 	shop[0].main_trigger_slots[0] = TriggerLibrary.get_card("Senku")
 	_check(PlanCodec.validate_squad(JSON.parse_string(JSON.stringify(PlanCodec.encode_squad(shop)))) == "",
 		"the server accepts shop triggers")
+
+
+## Both sides stand their ground for `turns` turns.
+func _play_turns(id: String, tokens: Array, turns: int) -> void:
+	for i in turns:
+		for team in 2:
+			var plan := MatchRunner.build_fallback_plan(_server._matches[id]["teams"][team])
+			var res := await _b.submit_plan(id, tokens[team], int(_server._matches[id]["turn"]), PlanCodec.encode_plan(plan))
+			if not res.get("success", false):
+				_check(false, "turn %d submits (%s)" % [i + 1, res])
+				return
 
 
 func _wait(cond: Callable, timeout_sec: float) -> void:

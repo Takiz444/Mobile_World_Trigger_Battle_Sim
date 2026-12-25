@@ -314,6 +314,7 @@ func _test_restart() -> void:
 		"history and stats survive a restart")
 	_check(int((await _b.sign_up("yuma@example.com", PW, "Copy")).get("status", 0)) == 409,
 		"email index is rebuilt on load")
+	_server.guest_by_ip = true
 	var home := _register_from(GUEST_IP_B, "Anyone")
 	_check(str(home.get("player_id")) == _guest_b_pid and bool(home.get("restored")),
 		"a guest's address tie survives a restart")
@@ -350,7 +351,25 @@ func _test_guest_by_ip() -> void:
 		and MatchServer.guest_network(GUEST_IP_B) != MatchServer.guest_network("2001:db8:85a3:13::1"),
 		"IPv6 guests are tied to their /64")
 
-	# Same address -> same guest.
+	# By default every guest is their own, also behind one address.
+	var home := _register_from(GUEST_IP_A, "Yuma")
+	var sibling := _register_from(GUEST_IP_A, "Osamu")
+	_check(str(home.get("player_id")) != str(sibling.get("player_id")) and not bool(sibling.get("restored", true))
+		and str(sibling.get("name")) == "Osamu", "two guests on one network get separate accounts")
+	_check(str(_server._accounts[str(home["player_id"])].get("guest_ip", "")) == "", "no address is stored for them")
+	var squad := PlanCodec.encode_squad(TriggerLibrary.sample_units())
+	var qa := await _b.queue_ranked(home["player_id"], home["secret"], squad, "live")
+	var qb := await _b.queue_ranked(sibling["player_id"], sibling["secret"], squad, "live")
+	var ta := str(qa["body"].get("ticket", ""))
+	var tb := str(qb["body"].get("ticket", ""))
+	await _wait(func() -> bool: return _server._tickets.get(ta, {}).get("status", "") == "found", 3.0)
+	_check(_server._tickets.get(ta, {}).get("status", "") == "found"
+		and _server._tickets.get(tb, {}).get("status", "") == "found", "two guests on one network can be matched")
+	_server._tickets.erase(ta)
+	_server._tickets.erase(tb)
+
+	# Opted in (TT_GUEST_BY_IP=1): same address -> same guest.
+	_server.guest_by_ip = true
 	var first := _register_from(GUEST_IP_A, "Kuga")
 	_check(not first.is_empty() and not bool(first.get("restored", true)), "a new address makes a new guest")
 	var pid := str(first["player_id"])
@@ -390,7 +409,7 @@ func _test_guest_by_ip() -> void:
 	# Kill switch.
 	_server.guest_by_ip = false
 	var off := _register_from(GUEST_IP_A, "Off")
-	_check(str(off.get("player_id")) != str(after["player_id"]), "TT_GUEST_BY_IP=0 turns the tie off")
+	_check(str(off.get("player_id")) != str(after["player_id"]), "without TT_GUEST_BY_IP the tie is off")
 	_server.guest_by_ip = true
 
 	_guest_b_pid = str(_register_from(GUEST_IP_B, "Hyuse").get("player_id"))   # checked after the restart
