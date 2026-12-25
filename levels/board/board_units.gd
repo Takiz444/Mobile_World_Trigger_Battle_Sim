@@ -19,7 +19,8 @@ extends Node3D
 ## sheathed at the hip, rifles slung on the back, Trion cubes orbiting the
 ## head, a Shield hex on the forearm, Bagworm as a cape, Grasshopper as
 ## glowing ankle bands, Spider as a spool on the belt. Team identity is the
-## ring at the feet, the facing chevron and the glowing shoulder seams.
+## ring at the feet, the facing chevron, the glowing shoulder seams and the
+## jacket hem, belt and cuffs.
 ##
 ## Each figure is jointed (Rig): legs and arms swing on hip and shoulder
 ## pivots, the head turns. Walking is driven by how fast the figure is
@@ -1016,8 +1017,8 @@ func _spawn_marker(u: UnitState) -> void:
 	var base := MeshInstance3D.new()
 	base.name = "TeamRing"
 	var torus := TorusMesh.new()
-	torus.inner_radius = 0.3
-	torus.outer_radius = 0.37
+	torus.inner_radius = 0.28
+	torus.outer_radius = 0.41
 	torus.rings = 32 if u.team == 0 else 4
 	torus.ring_segments = 6
 	base.mesh = torus
@@ -1165,7 +1166,9 @@ func _build_figure(u: UnitState, team_color: Color) -> Node3D:
 	var boots := _part_material(u, DosStyle.c(DosStyle.DGRAY), xray)
 	var ink := _part_material(u, Color(0.06, 0.06, 0.08), xray)
 	var skin := _part_material(u, Color(0.96, 0.94, 0.91), xray)
-	var trim := _part_material(u, DosStyle.c(DosStyle.WHITE), xray)
+	# Hem, belt and cuffs in the team color: the suit itself shows the type, so
+	# without them both sides' Attackers look the same.
+	var trim := _part_material(u, team_color, xray)
 	var variant := posmod(int(_variants.get(u, 0)), PixelAgent.HAIR.size())
 	var hair_tones: Vector2i = PixelAgent.HAIR[variant]
 	var hair := _part_material(u, DosStyle.c(hair_tones.x), xray)
@@ -1202,7 +1205,7 @@ func _build_figure(u: UnitState, team_color: Color) -> Node3D:
 	torso.scale = Vector3(1.0, 1.0, 0.72)
 	fig.add_child(torso)
 	fig.add_child(_part(BoxMesh.new(), Vector3(0.37, 0.035, 0.25), Vector3(0, 0.71, 0), trim))     # jacket hem
-	fig.add_child(_part(BoxMesh.new(), Vector3(0.36, 0.06, 0.24), Vector3(0, 0.66, 0), ink))      # belt
+	fig.add_child(_part(BoxMesh.new(), Vector3(0.38, 0.07, 0.26), Vector3(0, 0.66, 0), trim))     # belt
 	fig.add_child(_part(BoxMesh.new(), Vector3(0.06, 0.05, 0.02), Vector3(0, 0.66, 0.125),
 		_part_material(u, DosStyle.c(DosStyle.YELLOW), xray)))                                    # buckle
 	fig.add_child(_part(BoxMesh.new(), Vector3(0.09, 0.09, 0.02), Vector3(0.06, 0.96, 0.125), ink))  # emblem

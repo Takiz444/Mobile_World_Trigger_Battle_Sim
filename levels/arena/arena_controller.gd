@@ -609,7 +609,7 @@ func _refresh(finger := Vector2.INF, preview: Dictionary = {}) -> void:
 	var chips: Array = []
 	for i in _player_states.size():
 		var u := _player_states[i]
-		chips.append({ "tag": u.unit_data.unit_name.left(1), "name": u.unit_data.unit_name, "hp": u.trion_hp,
+		chips.append({ "tag": u.unit_data.unit_name.left(1), "face": PixelAgent.headshot(u.unit_data, i), "name": u.unit_data.unit_name, "hp": u.trion_hp,
 			"max_hp": u.unit_data.base_trion_hp, "done": _done[i], "bailed": u.is_bailed })
 	_hud.set_squad(chips, _active)
 	var u := _player_states[_active]
@@ -851,7 +851,7 @@ func _refresh_squad_only() -> void:
 	var chips: Array = []
 	for i in _player_states.size():
 		var u := _player_states[i]
-		chips.append({ "tag": u.unit_data.unit_name.left(1), "name": u.unit_data.unit_name, "hp": u.trion_hp,
+		chips.append({ "tag": u.unit_data.unit_name.left(1), "face": PixelAgent.headshot(u.unit_data, i), "name": u.unit_data.unit_name, "hp": u.trion_hp,
 			"max_hp": u.unit_data.base_trion_hp, "done": true, "bailed": u.is_bailed })
 	_hud.set_squad(chips, -1)
 

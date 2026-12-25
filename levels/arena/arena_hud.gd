@@ -99,6 +99,7 @@ func _build() -> void:
 
 	_hint = _label("", 14, TEXT)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.anchor_right = 1.0
 	_hint.offset_top = TOP_H + 10
 	_hint.offset_bottom = TOP_H + 34
@@ -106,6 +107,8 @@ func _build() -> void:
 	add_child(_hint)
 
 	_feed = _label("", 12, TEXT)
+	_feed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_feed.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_feed.anchor_top = 1.0
 	_feed.anchor_bottom = 1.0
 	_feed.anchor_right = 1.0
@@ -314,7 +317,8 @@ func set_trion(value: int, max_value: int, cost: int = 0) -> void:
 
 
 func set_hint(text: String) -> void:
-	_hint.text = "  %s  " % text if text != "" else ""
+	_hint.text = text
+	_hint.offset_bottom = _hint.offset_top   # back to one line; grows with the wrapped text
 	_hint.visible = text != ""
 
 
@@ -596,8 +600,8 @@ class TopView extends Control:
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), ArenaHUD.INK)
 		draw_rect(Rect2(0, size.y - 3, size.x, 3), ArenaHUD.PANEL_LINE)
-		ArenaHUD.text(self, Vector2(50, 18), "YOU", 11, ArenaHUD.BLUE)
-		_pips(Vector2(50, 26), own, ArenaHUD.BLUE)
+		ArenaHUD.text(self, Vector2(58, 18), "YOU", 11, ArenaHUD.BLUE)
+		_pips(Vector2(58, 26), own, ArenaHUD.BLUE)
 		ArenaHUD.text(self, Vector2(size.x - 92, 18), "RIVAL", 11, ArenaHUD.RED, 84, HORIZONTAL_ALIGNMENT_RIGHT)
 		_pips(Vector2(size.x - 8 - rival.size() * 16, 26), rival, ArenaHUD.RED)
 		ArenaHUD.text(self, Vector2(0, 21), "TURN %d" % turn, 16, ArenaHUD.TEXT, size.x, HORIZONTAL_ALIGNMENT_CENTER)
@@ -645,13 +649,18 @@ class StripView extends Control:
 			ArenaHUD.box(self, r, ArenaHUD.INK if on else Color(ArenaHUD.INK, 0.5), 0, edge, 3 if on else 2)
 			var cc := r.position + Vector2(20, 20)
 			ArenaHUD.box(self, Rect2(cc - Vector2(13, 13), Vector2(26, 26)), DosStyle.TEAM_DARK[0] if not bailed else DosStyle.c(DosStyle.DGRAY), 0, ArenaHUD.INK, 2)
-			ArenaHUD.text(self, cc + Vector2(-14, 7), str(c.get("tag", "?")), 16, ArenaHUD.TEXT, 28, HORIZONTAL_ALIGNMENT_CENTER)
+			var face: Texture2D = c.get("face")
+			if face != null:
+				draw_texture_rect(face, Rect2((cc - Vector2(13, 13)).round(), Vector2(26, 26)), false,
+					Color.WHITE if not bailed else Color(0.45, 0.45, 0.5))
+			else:
+				ArenaHUD.text(self, cc + Vector2(-14, 7), str(c.get("tag", "?")), 16, ArenaHUD.TEXT, 28, HORIZONTAL_ALIGNMENT_CENTER)
 			var frac := float(c.get("hp", 0)) / maxf(1.0, float(c.get("max_hp", 1)))
 			if on:
-				ArenaHUD.text(self, r.position + Vector2(40, 17), str(c.get("name", "")), 12, ArenaHUD.TEXT)
-				draw_rect(Rect2(r.position + Vector2(40, 24), Vector2(80, 6)), Color(1, 1, 1, 0.12))
-				draw_rect(Rect2(r.position + Vector2(40, 24), Vector2(80 * frac, 6)), ArenaHUD.GOOD.lerp(ArenaHUD.RED, 1.0 - frac))
-				ArenaHUD.text(self, r.position + Vector2(40, 38), "%d Trion" % int(c.get("hp", 0)), 9, ArenaHUD.DIM)
+				ArenaHUD.text(self, r.position + Vector2(40, 14), str(c.get("name", "")), 12, ArenaHUD.TEXT)
+				draw_rect(Rect2(r.position + Vector2(40, 18), Vector2(80, 6)), Color(1, 1, 1, 0.12))
+				draw_rect(Rect2(r.position + Vector2(40, 18), Vector2(80 * frac, 6)), ArenaHUD.GOOD.lerp(ArenaHUD.RED, 1.0 - frac))
+				ArenaHUD.text(self, r.position + Vector2(40, 34), "%d Trion" % int(c.get("hp", 0)), 9, ArenaHUD.DIM)
 			else:
 				draw_rect(Rect2(r.position + Vector2(6, 34), Vector2(34 * frac, 3)), ArenaHUD.GOOD.lerp(ArenaHUD.RED, 1.0 - frac))
 			if bool(c.get("done", false)) and not bailed:
@@ -666,7 +675,7 @@ class StripView extends Control:
 			if bool((c as Dictionary).get("done", false)):
 				planned += 1
 		if not hud.locked:
-			ArenaHUD.text(self, Vector2(x + 4, 32), "Planning %d/%d" % [mini(planned + 1, chips.size()), chips.size()], 11, ArenaHUD.DIM)
+			ArenaHUD.text(self, Vector2(x + 2, 32), "Plan %d/%d" % [mini(planned + 1, chips.size()), chips.size()], 11, ArenaHUD.DIM)
 
 
 ## The two 5-second lanes of the character being planned, or (while the turn
@@ -719,14 +728,14 @@ class LanesView extends Control:
 		ArenaHUD.text(self, Vector2(10, 16), title, 12, ArenaHUD.ACTIVE)
 		var full := act_used >= TurnPlan.TURN_SECONDS - 0.29
 		ArenaHUD.text(self, Vector2(0, 16), "%.1f / %.1f s" % [act_used, TurnPlan.TURN_SECONDS], 12, ArenaHUD.GOOD if full else ArenaHUD.TEXT, size.x - 10, HORIZONTAL_ALIGNMENT_RIGHT)
-		for s in 7:
+		for s in int(TurnPlan.TURN_SECONDS) + 1:
 			var x := _x(float(s))
 			ArenaHUD.text(self, Vector2(x - 10, 30), str(s), 9, ArenaHUD.DIM, 20, HORIZONTAL_ALIGNMENT_CENTER)
 		for lane in [TurnPlan.MOVE_LANE, TurnPlan.ACT_LANE]:
 			var r := lane_rect(lane)
 			var edge := Color(ArenaHUD.ACTIVE, 0.4 + 0.6 * flash) if (drop_hint and lane == TurnPlan.ACT_LANE) or (flash > 0.0 and lane == TurnPlan.ACT_LANE) else Color(1, 1, 1, 0.12)
 			ArenaHUD.box(self, r, Color(1, 1, 1, 0.05), 6, edge, 2 if edge.a > 0.3 else 1)
-			for s in range(1, 6):
+			for s in range(1, int(ceilf(TurnPlan.TURN_SECONDS))):
 				draw_line(Vector2(_x(float(s)), r.position.y + 2), Vector2(_x(float(s)), r.end.y - 2), Color(1, 1, 1, 0.06), 1.0)
 			ArenaHUD.text(self, Vector2(4, r.position.y + 19), "MOVE" if lane == TurnPlan.MOVE_LANE else "ACT", 10, ArenaHUD.DIM)
 			var blocks: Array = move_blocks if lane == TurnPlan.MOVE_LANE else act_blocks
