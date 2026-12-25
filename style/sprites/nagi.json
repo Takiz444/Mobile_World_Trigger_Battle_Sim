@@ -1,0 +1,91 @@
+{
+	"schema": "trion-sprites.v1",
+	"id": "nagi",
+	"name": "Nagi",
+	"atlas": "nagi.png",
+	"cell": [
+		96,
+		96
+	],
+	"pivot": [
+		48,
+		71
+	],
+	"pixels_per_metre": 40.0,
+	"camera_pitch_deg": 35.264,
+	"direction_step_deg": 45,
+	"directions": [
+		"S",
+		"SE",
+		"E",
+		"NE",
+		"N",
+		"NW",
+		"W",
+		"SW"
+	],
+	"team_key": [
+		"#ff00ff",
+		"#cc00cc",
+		"#880088",
+		"#440044"
+	],
+	"clips": {
+		"idle": {
+			"row": 0,
+			"frames": 6,
+			"fps": 6.0,
+			"loop": true,
+			"events": []
+		},
+		"run": {
+			"row": 8,
+			"frames": 8,
+			"fps": 12.0,
+			"loop": true,
+			"events": [
+				{
+					"frame": 0,
+					"name": "footstep"
+				},
+				{
+					"frame": 4,
+					"name": "footstep"
+				}
+			],
+			"speed": 2.4
+		},
+		"slash": {
+			"row": 16,
+			"frames": 8,
+			"fps": 12.0,
+			"loop": false,
+			"events": [
+				{
+					"frame": 2,
+					"name": "release"
+				},
+				{
+					"frame": 3,
+					"name": "footstep"
+				},
+				{
+					"frame": 3,
+					"name": "impact"
+				}
+			]
+		},
+		"hit": {
+			"row": 24,
+			"frames": 5,
+			"fps": 12.0,
+			"loop": false,
+			"events": [
+				{
+					"frame": 1,
+					"name": "footstep"
+				}
+			]
+		}
+	}
+}

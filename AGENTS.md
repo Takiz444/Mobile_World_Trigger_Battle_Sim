@@ -29,12 +29,13 @@ All UI and 3D board scenes are built **procedurally in GDScript** from minimal r
 | `levels/board/*.gdshader*` | `tokyo_common.gdshaderinc`, `tokyo_building.gdshader`, `tokyo_vc.gdshader`, `tokyo_water.gdshader`, `tokyo_glow.gdshader`, `building.gdshader`, `street.gdshader`, `hp_bar.gdshader`, `shield.gdshader`, `spotlight.gdshader`. |
 | `levels/arena/`, `levels/tutorial/` | Portrait Clash-style battle vs AI (`ArenaHUD`, `ArenaController`, `arena_main.gd`); guided tutorial on the board (`TutorialDirector`, `TutorialOverlay`). |
 | `style/` | **The look, for every screen.** `GameStyle` (the PIXEL / CLASSIC switch; `apply_world`, `apply_ui`, style colours), `DosStyle` (16-colour DOS palette, pixel font, per-card sprite art + effect recipe names), `PixelCard` (the pixel trigger card used by both the arena and the landscape timeline), `PixelAgent` + `AgentView` (the squad character drawn in its loadout on an animated Trion stage: Squad page, Loadout try-on; `PixelAgent.headshot` is every character badge's profile picture), `PixelToon` + `dos_palette.gdshader` + `pixel_outline.gdshader` (3D pixel art), `style/fx/` (`CombatPresenter`, `BoardFx`, `ScreenFx`: per-card combat effects, hit-stop, shake, pop-ups). Screens ask `GameStyle` for colours, fonts and cards; they do not hard-code a look. |
+| `style/rig/`, `style/sprites/` | Animated characters. `style/rig/<id>.rig.json` (`trion-rig.v1`: rigid parts on bones, clips of held 12 fps poses) is loaded by `CharacterRig`; `style/sprites/<id>.png` + `.json` is that rig baked to 8 directions, shown by `SpritePlayer` (`SpriteSheet` finds the picture, `team_swap.gdshader` recolours the team slot). Both are generated: edit `tools/sprites/characters/<id>.gd`, then export and bake (Standard Commands). |
 | `ui/` | `UiTheme` + `theme.tres` (menus), `ui/welcome/` (`WelcomeUI`), `ui/hangar/` (`HangarUI`, `HangarSlot`, `LoadoutCard`, `QueueOverlay` + `MapPreview`: orbiting 3D battlefield preview while queueing), `ui/profile/` (`ProfileUI`: battle log of the last 10, favorite character, top moves, badges), `ui/timeline/` (`TimelineUI`; `ActionCard` is the classic-look card), `ui/event_log/` (`EventLogUI`). |
 | `server/` | `MatchServer` (`server.gd`), `Auth0Client`, `PasswordHash`, `server/db/` (`GameStore`, `JsonFileStore`, `DirStore`, `PostgrestStore`, `MongoStore`). |
 | `deploy/` | `Dockerfile` (`server` + `web` Caddy targets), `docker-compose.yml`, `Caddyfile`, `fetch_web_templates.py`, `bootstrap.sh`, `backup.sh`, `mongo-gateway/`, `native/` (`install.sh`, `make_bundle.sh`). |
-| `tools/` | `tools/serve_web.py` (local Web export + HTTP dev server with optional same-origin API proxy), `tools/tokyo/` (PLATEAU/OSM district builder). |
+| `tools/` | `tools/sprites/` (character sources, rig exporter, sprite baker), `tools/serve_web.py` (local Web export + HTTP dev server with optional same-origin API proxy), `tools/tokyo/` (PLATEAU/OSM district builder). |
 | `docs/` | `docs/multiplayer/LAUNCH_PLAN.md`, `docs/tutorial/` (`UX_NITS_LOG.md`), `docs/web/`. |
-| `test/` | Headless suites (`rules_test`, `tokyo_test`, `smoke_test`, `security_test`, `net_test`, `online_test`, `live_test`, `account_test`, `auth0_test`, `matchmaking_test`, `store_test`, `stress_test`) + headless `tutorial_test`, `dos_style_test`, `battle_log_test` + headed visual QA (`screenshot.tscn`, `tokyo_shot.tscn`, `profile_shot.tscn`) + headed drivers (`arena_e2e_headed`, `tutorial_e2e_headed`, `fx_gallery_headed`, `match_film_headed`). |
+| `test/` | Headless suites (`rules_test`, `tokyo_test`, `smoke_test`, `security_test`, `net_test`, `online_test`, `live_test`, `account_test`, `auth0_test`, `matchmaking_test`, `store_test`, `stress_test`) + headless `tutorial_test`, `dos_style_test`, `sprite_test`, `battle_log_test` + headed visual QA (`screenshot.tscn`, `tokyo_shot.tscn`, `profile_shot.tscn`, `sprite_gallery.tscn`) + headed drivers (`arena_e2e_headed`, `tutorial_e2e_headed`, `fx_gallery_headed`, `match_film_headed`). |
 
 ## Architectural Invariants (Do Not Break)
 
@@ -66,6 +67,15 @@ godot --headless --path . res://test/online_test.tscn
 godot --headless --path . res://test/live_test.tscn
 godot --headless --path . res://test/account_test.tscn
 godot --headless --path . res://test/auth0_test.tscn
+```
+
+### Rebuild Character Sprites
+```bash
+godot --headless --path . --script res://tools/sprites/export_rigs.gd   # poses -> style/rig/*.rig.json
+# The baker draws, so no --headless; software rendering is fine:
+xvfb-run -a godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 res://tools/sprites/bake.tscn
+godot --headless --path . --import && godot --headless --path . res://test/sprite_test.tscn
+godot --path . res://test/sprite_gallery.tscn                            # look at it
 ```
 
 ### Export & Run Web Build Locally
