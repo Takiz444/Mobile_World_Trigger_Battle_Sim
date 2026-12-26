@@ -79,6 +79,17 @@ static func art_scale(card_size: Vector2, is_mini: bool = false) -> int:
 	return clampi(mini(floori((card_size.x - 22.0) / 16.0), floori((card_size.y - 48.0) / 16.0)), 1, 3)
 
 
+## Where a card of `card_size` draws its parts, from its top left corner:
+## { face (inside the frame), window (round the art), art, plate (the name) }.
+static func parts(card_size: Vector2, is_mini := false) -> Dictionary:
+	var s := 1.0 if is_mini else 2.0
+	var face := Rect2(Vector2.ZERO, card_size).grow(-s * 3.0)
+	var art_size := Vector2(16, 16) * art_scale(card_size, is_mini)
+	var win := Rect2(Vector2((card_size.x - art_size.x) * 0.5 - s * 2.0, face.position.y + s * 2.0 + (0.0 if is_mini else 8.0)), art_size + Vector2(s * 4.0, s * 4.0))
+	return { "face": face, "window": win, "art": Rect2(win.position + Vector2(s * 2.0, s * 2.0), art_size),
+		"plate": Rect2(face.position.x + s, face.end.y - (12.0 if is_mini else 16.0), face.size.x - s * 2.0, 12.0 if is_mini else 14.0) }
+
+
 # --- Input -----------------------------------------------------------------------
 
 func _gui_input(ev: InputEvent) -> void:
@@ -129,19 +140,18 @@ func _draw() -> void:
 	# Hard drop shadow, ink border, frame band, gray face with a white bevel.
 	draw_rect(Rect2(o + Vector2(3, 4 - lift), size), Color(DosStyle.INK, 0.6))
 	DosStyle.draw_box(self, Rect2(o, size), frame, DosStyle.INK, Color(0, 0, 0, 0), s)
-	var face := Rect2(o, size).grow(-s * 3.0)
+	var at := parts(size, mini)
+	var face := Rect2(o + at["face"].position, at["face"].size)
 	DosStyle.draw_box(self, face, DosStyle.CARD_FACE, DosStyle.CARD_SHADE, DosStyle.CARD_LIGHT, s)
 	# Art window: the card's 16x16 sprite at a whole-pixel scale.
-	var px := art_scale(size, mini)
-	var art_size := Vector2(16, 16) * px
-	var win := Rect2(Vector2(o.x + (size.x - art_size.x) * 0.5 - s * 2.0, face.position.y + s * 2.0 + (0.0 if mini else 8.0)), art_size + Vector2(s * 4.0, s * 4.0))
+	var win := Rect2(o + at["window"].position, at["window"].size)
 	DosStyle.draw_box(self, win, DosStyle.INK if not mini else DosStyle.PANEL, DosStyle.INK, Color(0, 0, 0, 0), s)
-	var art_rect := Rect2(win.position + Vector2(s * 2.0, s * 2.0), art_size)
+	var art_rect := Rect2(o + at["art"].position, at["art"].size)
 	draw_texture_rect(DosStyle.sprite(card.card_name), art_rect, false)
 	if not mini:
 		_shine(art_rect, t + phase)
 	# Name plate (a long name drops to its short one, or its first word).
-	var plate := Rect2(face.position.x + s, face.end.y - (12.0 if mini else 16.0), face.size.x - s * 2.0, 12.0 if mini else 14.0)
+	var plate := Rect2(o + at["plate"].position, at["plate"].size)
 	draw_rect(Rect2(plate.position.round(), plate.size.round()), DosStyle.INK)
 	var name_text := label_of(card).to_upper()
 	if DosStyle.text_width(name_text) > plate.size.x:

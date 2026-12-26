@@ -31,6 +31,10 @@ jobs:
         run: godot --headless --path . res://test/shop_test.tscn
       - name: Pixel style
         run: godot --headless --path . res://test/dos_style_test.tscn
+      - name: Lens cutouts
+        run: godot --headless --path . res://test/lens_test.tscn
+      - name: Card collection
+        run: godot --headless --path . res://test/deck_test.tscn
       - name: Bot
         run: godot --headless --path . res://test/bot_test.tscn
       - name: Battle log

@@ -70,6 +70,7 @@ var _rival := "RIVAL"
 var _rival_is_bot := false
 var _refused := false          # the server turned this turn's plan down
 var _surrender_ms := -100000
+var _deck: CardDeck            # the card collection, while it is open
 var _clock := PLAN_SECONDS
 var _advance_serial := 0
 var _feed: Array[String] = []
@@ -112,6 +113,7 @@ func setup(board: CityBoard, hud: ArenaHUD, camera: BoardCamera) -> void:
 			_advance())
 	_hud.rematch_pressed.connect(_start_match)
 	_hud.exit_pressed.connect(_on_exit_pressed)
+	_hud.deck_pressed.connect(_open_deck)
 	if MatchSession.mode == MatchSession.Mode.ONLINE:
 		_start_online()
 	else:
@@ -269,6 +271,14 @@ func _on_submit_refused(reason: String) -> void:
 	_hud.toast("Plan refused", reason, 1.6)
 	_begin_turn()
 	_refused = true   # no automatic second try at the buzzer
+
+
+## The card collection, over the match: nothing is planned or stopped by it,
+## its header keeps showing the turn and the clock.
+func _open_deck() -> void:
+	if _drawing or (_deck != null and is_instance_valid(_deck)):
+		return
+	_deck = CardDeck.open(self, _squad, func() -> String: return "TURN %d · %s" % [_turn, _hud.clock_text()])
 
 
 func _on_exit_pressed() -> void:
