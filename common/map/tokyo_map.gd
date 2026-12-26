@@ -30,6 +30,7 @@ const SECTION_ATTEMPTS := 16
 ## Portrait arenas: open-street share a candidate square needs to be taken at once.
 const ARENA_OPEN_SHARE := 0.55
 const LAYOUT_CACHE := 12
+const MAX_GUESTS := 32
 
 ## QA only (screenshots, local tests): when set, random sections come from
 ## this district. Never set by the game or the server.
@@ -39,6 +40,8 @@ static var _index: Array = []
 static var _districts := {}
 static var _layouts := {}
 static var _layout_order: Array = []
+## Places that came with a match (add_guest): id -> index entry, oldest first.
+static var _guests := {}
 
 
 # --- Districts -----------------------------------------------------------------
@@ -71,7 +74,27 @@ static func district_info(id: String) -> Dictionary:
 	for d in districts():
 		if str(d["id"]) == id:
 			return d
-	return {}
+	return _guests.get(id, {})
+
+
+## Takes in a place that is not part of the city data, in the same form as a
+## district file, and gives its id. Kept in memory only, and never drawn by
+## random_section; the same place always gets the same id.
+static func add_guest(data: Dictionary) -> String:
+	var id := "guest-" + JSON.stringify(data).sha256_text().left(16)
+	if _guests.has(id):
+		var known: Dictionary = _guests[id]
+		_guests.erase(id)
+		_guests[id] = known   # used last
+		return id
+	data["id"] = id
+	_districts[id] = TokyoDistrict.from_data(data)
+	_guests[id] = { "id": id, "name": data["name"], "area": data["area"], "size": data["size"] }
+	while _guests.size() > MAX_GUESTS:
+		var oldest: String = _guests.keys()[0]
+		_guests.erase(oldest)
+		_districts.erase(oldest)
+	return id
 
 
 ## Loaded district data (cached), or null.

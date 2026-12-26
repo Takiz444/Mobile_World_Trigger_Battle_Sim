@@ -7,6 +7,7 @@ extends Node
 ##     too (PlanCodec), a refusal or a preview changes nothing, and undo gives
 ##     back the exact plan and hand,
 ##   - bot levels: easy unless asked, listed by GET /practice, anything else a 400,
+##   - a match can bring its own map; a broken or walled-in one is a 400,
 ##   - whole matches run to a result, over HTTP too,
 ##   - only this computer: other sites (Origin), other host names (Host) and
 ##     other network addresses are refused; malformed input is a 400.
@@ -42,6 +43,7 @@ func _run() -> void:
 	await get_tree().process_frame
 	await _test_doors()
 	await _test_levels()
+	await _test_own_map()
 	await _test_bad_input()
 	await _test_match_over_http()
 	print("PRACTICE TEST %s" % ("PASS" if not _failed else "FAIL"))
@@ -308,6 +310,40 @@ func _test_doors() -> void:
 			peer.poll()
 			await get_tree().process_frame
 		_check(peer.get_status() != StreamPeerTCP.STATUS_CONNECTED, "not reachable from the network")
+
+
+## A small town of blocks on a 12 m grid.
+func _town(half := 3.5) -> Dictionary:
+	var rows: Array = []
+	for x in 8:
+		for z in 8:
+			rows.append([6 + x * 12, 6 + z * 12, half, 3.0, 0.0, 2 + (x + z) % 5])
+	return { "name": "Block Town", "area": "Centre", "credit": "made up", "size": [96, 96], "field": [32, 32, 30, 30], "buildings": rows }
+
+
+func _test_own_map() -> void:
+	var got: Dictionary = (await _http("POST", "/practice/new", { "map": _town() }, [PAGE]))["body"]
+	_check(str(got.get("place")).begins_with("Block Town") and got["map"]["bounds"] == [32.0, 32.0, 30.0, 30.0] and got["map"]["credit"] == "made up", "a match is fought on the map it came with")
+	var boxes: Array = got["map"]["buildings"]
+	_check(boxes.size() >= 9 and boxes.all(func(b: Dictionary) -> bool: return fmod(float(b["c"][0]) - 6.0, 12.0) == 0.0 and b["h"] == [3.5, 3.0]), "with its buildings where they were put (%d)" % boxes.size())
+	var opened := PracticeMap.open(_town())
+	var ok := true
+	for seed in range(200, 204):
+		var m := PracticeMatch.new(TriggerLibrary.sample_units(), seed, BotLevels.EASY, opened["section"])
+		while m.result == "":
+			_autopilot(m)
+			ok = ok and m.lock()["ok"]
+	_check(ok, "matches on it run to a result")
+	_check(not TokyoMap.random_section(3)["district"].begins_with("guest") and TokyoMap.add_guest({ "name": "a", "area": "b", "size": [1, 1] }) == TokyoMap.add_guest({ "name": "a", "area": "b", "size": [1, 1] }), "it never becomes one of the game's own places")
+	var bad: Array = [null, [], {}, _town(5.95)]
+	for change in [["size", [96]], ["size", ["a", 2]], ["field", [90, 90, 30, 30]], ["field", [0, 0, 5, 5]], ["buildings", [[1, 2, 3]]], ["buildings", [[1, 2, 3, 4, 0, 99]]], ["buildings", [[1, 2, 3, 4, 0, 1.5]]], ["buildings", "x"]]:
+		var town := _town()
+		town[change[0]] = change[1]
+		bad.append(town)
+	var codes: Array = []
+	for map in bad:
+		codes.append((await _http("POST", "/practice/new", { "map": map }, [PAGE]))["code"])
+	_check(codes.all(func(c: int) -> bool: return c == 400), "a map that is malformed, outside the town or walled in is refused %s" % str(codes))
 
 
 func _test_levels() -> void:

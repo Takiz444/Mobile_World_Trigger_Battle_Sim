@@ -45,7 +45,8 @@ var _known: Array = []
 
 ## A fresh match. `seed` decides the place, the spawns and the radar noise;
 ## it is never told to the client, which could work out hidden spawns from it.
-func _init(squad: Array[UnitData], seed: int, bot_level := BotLevels.EASY) -> void:
+## `section` fights it in a given place instead (PracticeMap).
+func _init(squad: Array[UnitData], seed: int, bot_level := BotLevels.EASY, section := {}) -> void:
 	level = BotLevels.clean(bot_level)
 	var names := {}
 	for u in squad:
@@ -64,7 +65,8 @@ func _init(squad: Array[UnitData], seed: int, bot_level := BotLevels.EASY) -> vo
 		blank.ensure_slot_arrays()
 		blanks.append(blank)
 		_known.append({ "max_hp": 0, "cards": {}, "weapon": "" })
-	var section := TokyoMap.arena_section(seed)
+	if section.is_empty():
+		section = TokyoMap.arena_section(seed)
 	if section.is_empty():
 		section = TokyoMap.random_section(seed)
 	# The squad starts at the south end, the rivals at the north end.

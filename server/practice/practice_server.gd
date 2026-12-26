@@ -22,6 +22,8 @@ extends Node
 ## POST /practice/new       {level?: "easy" | "normal" | "hard"}
 ##                          a fresh match; without a level an easy bot. The
 ##                          answer and GET /practice/match say which: "level"
+##                          map?: a place to fight in (PracticeMap); without
+##                          one, somewhere in Tokyo
 ## GET  /practice/match     ?match=                      the same match again
 ## POST /practice/play      {match, unit, slot, target | point, level, preview}
 ## POST /practice/walk      {match, unit, points, extend, preview}
@@ -96,7 +98,13 @@ func _route(method: String, path: String, body: Dictionary) -> Dictionary:
 	if method == "POST" and path == "/practice/new":
 		if body.has("level") and not BotLevels.is_level(body["level"]):
 			return _error(400, "level must be one of: %s" % ", ".join(BotLevels.IDS))
-		return _ok(_new_match(BotLevels.clean(body.get("level"), default_level)))
+		var section := {}
+		if body.has("map"):
+			var opened := PracticeMap.open(body["map"])
+			if opened.has("error"):
+				return _error(400, opened["error"])
+			section = opened["section"]
+		return _ok(_new_match(BotLevels.clean(body.get("level"), default_level), section))
 	if not (path in ["/practice/match", "/practice/play", "/practice/walk", "/practice/remove", "/practice/undo", "/practice/lock"]):
 		return _error(404, "not found")
 	if (method == "GET") != (path == "/practice/match"):
@@ -162,10 +170,10 @@ func _route(method: String, path: String, body: Dictionary) -> Dictionary:
 	return _ok(m.remove(unit, TurnPlan.MOVE_LANE if lane == "move" else TurnPlan.ACT_LANE, int(body["index"])))
 
 
-func _new_match(level: String) -> Dictionary:
+func _new_match(level: String, section := {}) -> Dictionary:
 	var seed := next_seed if next_seed >= 0 else randi() & 0x7FFFFFFF
 	next_seed = -1
-	var m := PracticeMatch.new(squad, seed, level)
+	var m := PracticeMatch.new(squad, seed, level, section)
 	m.id = Crypto.new().generate_random_bytes(12).hex_encode()
 	_matches[m.id] = m
 	while _matches.size() > MAX_MATCHES:

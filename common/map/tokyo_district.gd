@@ -63,6 +63,10 @@ static func load_file(path: String) -> TokyoDistrict:
 	if not (data is Dictionary):
 		push_error("Tokyo district data unreadable: %s" % path)
 		return null
+	return from_data(data)
+
+
+static func from_data(data: Dictionary) -> TokyoDistrict:
 	var d := TokyoDistrict.new()
 	d._parse(data)
 	return d
