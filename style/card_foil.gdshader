@@ -2,10 +2,14 @@ shader_type canvas_item;
 // A trigger card held in the light (FoilCard): the flat pixel card turned in
 // space, its dithered shadow, and holographic foil over its art and frame.
 //
-// Everything is worked out per art pixel of the card (its texture's pixels):
-// the foil picks from DosStyle's bright colours, mixes neighbours with a 4x4
-// ordered dither and has four strengths, so it reads as pixel art at any
-// size. `tilt` moves the light: bands run, facets and sparkles light up.
+// The foil is cosmos holo: dots, rings, diamonds, stars and swirls scattered
+// from the card's own seed, in three layers that slide over each other as the
+// card turns. Every shape has grooves at its own angle and is lit whole, by
+// the colour a grating sends to the eye (d (sin L - sin V) = n lambda).
+//
+// Everything is worked out per art pixel of the card (its texture's pixels)
+// in DosStyle's bright colours and four strengths, with a 4x4 ordered dither
+// for the film between the shapes, so it reads as pixel art at any size.
 //
 // Plain canvas_item: works on Forward+ and WebGL 2.
 
@@ -19,7 +23,8 @@ uniform vec2 tilt = vec2(0.0);           // radians about the upright and the le
 uniform float bob = 0.0;                 // how far the card floats up
 uniform float time = 0.0;
 uniform float strength = 1.0;
-uniform int pattern = 0;                 // FoilCard.Foil
+uniform int pattern = 0;                 // FoilCard.Foil: the shape this card has most of
+uniform float seed = 0.0;                // no two cards have the same foil
 uniform vec4 face = vec4(0.0);           // PixelCard.parts: position, end
 uniform vec4 window = vec4(0.0);
 uniform vec4 plate = vec4(0.0);
@@ -66,33 +71,79 @@ vec2 on_card(vec2 s, vec2 turn, float eye) {
 	return vec2(b.x * m[1].y - m[1].x * b.y, m[0].x * b.y - b.x * m[0].y) / det / px;
 }
 
-// The foil at art pixel `q`: hue in steps of the rainbow, y = how strong.
-vec2 foil(vec2 q, float turn) {
-	if (pattern == 0) {
-		// Diagonal bands.
-		float t = (q.x + q.y) / 46.0 + turn * 1.3;
-		return vec2(t * 6.0, 0.62 + 0.38 * sin(t * 6.2832 * 1.5));
+// What grooves at angle `a` show at art pixel `q` of the card: x = place in the
+// rainbow (0 red .. 1 violet), y = how strong, z = 1 for the lamp itself.
+vec3 grating(vec2 q, float a) {
+	// Lamp and eye together, along the card: they shift as it turns.
+	vec2 h = (q / card_size - 0.5) * 0.9 + vec2(tilt.x, -tilt.y) * 1.7 + vec2(-0.3, -0.35);
+	vec2 along = vec2(cos(a), sin(a));
+	float lit = 1.0 - abs(h.x * along.y - h.y * along.x) / 0.3;
+	float path = abs(dot(h, along)) * 2800.0;   // grooves 1400 nm apart
+	if (path < 330.0) {
+		return vec3(0.0, lit, 1.0);
 	}
-	if (pattern == 1) {
-		// Galaxy: a board of small squares, each catching the light on its own.
-		vec2 cell = floor(q / 4.0);
-		float a = hash(cell);
-		float lit = 0.5 + 0.5 * cos(6.2832 * (hash(cell + 41.0) + turn * 1.6));
-		return vec2(a * 3.0 + (q.x - q.y) / 30.0 + turn * 7.0, 0.22 + 0.78 * lit * lit);
+	float wave = path / ceil(path / 700.0);     // the first order that can be seen
+	return vec3(clamp((700.0 - wave) / 330.0, 0.0, 0.999), lit, 0.0);
+}
+
+// Whether shape `kind` of size `r` covers the pixel `d` from its middle.
+bool covers(int kind, vec2 d, float r, float turn) {
+	vec2 a = abs(d);
+	float far = max(a.x, a.y);
+	if (kind == 0) {
+		return far < 0.5;                                        // speck
 	}
-	if (pattern == 2) {
-		// Prism: scan lines, the colours lying across them in waves.
-		float line = mod(floor(q.y / 2.0), 2.0);
-		return vec2(q.y / 13.0 + sin(q.x / 12.0 + turn * 5.0) * 1.2 + turn * 6.0, line < 0.5 ? 0.9 : 0.28);
+	if (kind == 1) {
+		return length(d) < r + 0.3;                              // disc
 	}
-	// Facets: cut like a crystal, every face turned its own way.
-	vec2 d = vec2(q.x + q.y, q.x - q.y) / 13.0;
-	vec2 cell = floor(d);
-	vec2 in_cell = fract(d);
-	float half_face = in_cell.x > in_cell.y ? 0.5 : 0.0;
-	float a = hash(cell + half_face * 37.0);
-	float lit = 0.5 + 0.5 * cos(6.2832 * (a + turn * (0.8 + a)));
-	return vec2(a * 6.0 + turn * 5.0, 0.12 + 0.88 * lit);
+	if (kind == 2) {
+		return abs(length(d) - r) < 0.55;                        // ring
+	}
+	if (kind == 3) {
+		return a.x + a.y < r + 0.5;                              // diamond
+	}
+	if (kind == 4) {
+		return (min(a.x, a.y) < 0.5 && far < r + 0.5) || a.x + a.y < 2.5;    // star of 4
+	}
+	if (kind == 5) {
+		return (min(a.x, a.y) < 0.5 && far < r + 0.5) || (abs(a.x - a.y) < 0.5 && far < r - 0.5);    // star of 8
+	}
+	for (int k = 0; k < 9; k++) {                                // swirl of specks
+		float w = turn + float(k) * 0.85;
+		if (distance(d, round(vec2(cos(w), sin(w)) * (0.6 + float(k) * r / 8.0))) < 0.5) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// The shape of one layer at art pixel `q`: x, y, z as grating(), w = 1 on a
+// shape. Each cell of the layer holds at most one, all of it.
+vec4 cosmos(vec2 q, float cell, float slide, float salt) {
+	vec2 p = q + round(vec2(-tilt.x, tilt.y) * slide);
+	float row = floor(p.y / cell);
+	p.x += floor(hash(vec2(row, salt + seed)) * cell);
+	vec2 at = vec2(floor(p.x / cell), row);
+	vec2 id = at + vec2(salt * 17.0 + seed * 3.0, seed * 7.0 + salt);
+	float pick = hash(id + 5.0);
+	if (hash(id + 71.0) > 0.86) {
+		return vec4(0.0);
+	}
+	int kind = pick < 0.34 ? pattern + 1 : int(hash(id + 13.0) * 7.0);
+	if (pattern == 0 && pick < 0.34) {
+		kind = pick < 0.2 ? 4 : 5;
+	} else if (pattern == 3 && pick < 0.34) {
+		kind = 6;
+	}
+	float most = floor((cell - 1.0) * 0.5);
+	float r = kind == 0 ? 0.0 : clamp(floor(1.5 + hash(id + 29.0) * most), kind >= 4 ? min(3.0, most) : 1.0, most);
+	vec2 mid = floor(r + vec2(hash(id + 3.0), hash(id + 47.0)) * (cell - 2.0 * r));
+	vec2 d = p - at * cell - mid;
+	if (!covers(kind, d, r, pick * 40.0)) {
+		return vec4(0.0);
+	}
+	// Lit as one piece: by where its middle is, not this pixel.
+	return vec4(grating(q - d, hash(id + 91.0) * 3.1416), 1.0);
 }
 
 // A sparkle at art pixel `q`: a small cross that grows as the light finds it.
@@ -135,7 +186,7 @@ void fragment() {
 			bool ink = dot(c.rgb, vec3(0.3, 0.59, 0.11)) < 0.12;
 			if (card && !chips && !within(q, plate)) {
 				if (within(q, window)) {
-					where = ink ? (pattern == 1 ? 0.6 : 0.8) : 0.28;
+					where = ink ? 0.8 : 0.0;    // never the picture itself
 				} else if (within(q, face)) {
 					where = 0.3;
 				} else {
@@ -143,23 +194,30 @@ void fragment() {
 				}
 			}
 			where *= strength;
-			// The light falls on one part of the card and moves across it.
-			vec2 lit_at = card_size * (vec2(0.5) + vec2(-tilt.x, tilt.y) * 1.5);
-			float near = 1.0 - clamp(distance(q, lit_at) / 120.0, 0.0, 1.0);
-			vec2 f = foil(q, turn);
-			float amp = floor(clamp(f.y * (0.45 + 0.75 * near), 0.0, 1.0) * 4.0 + th) / 4.0;
-			float hue = f.x + 60.0;
-			int step_at = int(floor(hue)) % 6;
-			vec3 shine = fract(hue) > 0.5 + 0.5 * th ? rainbow[(step_at + 1) % 6] : rainbow[step_at];
-			vec3 rgb = 1.0 - (1.0 - c.rgb) * (1.0 - shine * amp * where);
+			vec3 rgb = c.rgb;
+			// The plain film between the shapes: one faint sheen, dithered.
+			vec3 film = grating(q, 0.9);
+			float amp = floor(clamp(film.y * 0.42, 0.0, 1.0) * 4.0 + th) / 4.0;
+			rgb = 1.0 - (1.0 - rgb) * (1.0 - rainbow[int(film.x * 5.0 + th) % 6] * amp * where);
+			// The shapes, deepest layer first.
+			for (int k = 2; k >= 0; k--) {
+				float cell = k == 0 ? 6.0 : (k == 1 ? 10.0 : 15.0);
+				vec4 f = cosmos(q, cell, float(k) * 7.0, float(k) + 1.0);
+				if (f.w > 0.0) {
+					// Out of the light a shape still shows, just.
+					float on = f.y > 0.0 ? ceil(f.y * 3.0 + 1.0) / 4.0 : 0.12;
+					vec3 shine = f.z > 0.5 ? vec3(1.0) : rainbow[int(f.x * 6.0)];
+					rgb = mix(rgb, shine, on * min(1.0, where * 1.25));
+				}
+			}
 			// The specular sweep: a hard white band with a dithered edge.
 			float k = abs((q.x + q.y * 0.5) / card_size.x - 0.83 + tilt.x * 2.1 - tilt.y * 0.9);
 			float glare = k < 0.04 ? 1.0 : (k < 0.085 ? 0.4 : 0.0);
 			if (glare > th || glare == 1.0) {
-				rgb = mix(rgb, vec3(1.0), (where > 0.0 ? 0.6 : 0.0) * strength);
+				rgb = mix(rgb, vec3(1.0), (where > 0.0 ? 0.6 : (within(q, plate) || chips ? 0.0 : 0.2)) * strength);
 			}
 			if (where > 0.0) {
-				rgb = mix(rgb, vec3(1.0), sparkle(q, turn, pattern == 1 ? 10.0 : 16.0) * min(strength, 1.0) * (where > 0.3 ? 1.0 : 0.6));
+				rgb = mix(rgb, vec3(1.0), sparkle(q, turn, 22.0) * min(strength, 1.0) * (where > 0.3 ? 1.0 : 0.6));
 			}
 			// Turned from the light, the whole card darkens a step.
 			rgb *= 1.0 - floor(clamp(tilt.x * 0.6 - tilt.y * 0.4, 0.0, 0.5) * 8.0) / 8.0 * 0.5;

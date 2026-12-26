@@ -167,7 +167,7 @@ func _foil() -> void:
 		kinds[FoilCard.foil_of(c)] = true
 	_check(kinds.size() == FoilCard.Foil.size(), "every foil is on some card")
 	f.show_card(TriggerLibrary.get_card("Shield"))
-	_check(f._mat.get_shader_parameter("pattern") == FoilCard.Foil.PRISM and f._face.card.card_name == "Shield", "a shield is a prism")
+	_check(f._mat.get_shader_parameter("pattern") == FoilCard.Foil.RINGS and f._face.card.card_name == "Shield", "a shield has rings")
 	var run := func(seconds: float) -> void:
 		for i in int(seconds * 60.0):
 			f.step(1.0 / 60.0)

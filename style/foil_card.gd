@@ -13,8 +13,8 @@ extends Control
 ## A sideways flick: 1 = the next card, -1 = the one before.
 signal flicked(direction: int)
 
-## What is printed on the foil, by the kind of card (`foil_of`).
-enum Foil { BANDS, GALAXY, PRISM, FACETS }
+## The shape a card's foil has most of, by the kind of card (`foil_of`).
+enum Foil { STARS, DISCS, RINGS, SWIRLS }
 
 ## The size the card is drawn at (3x art), and room round it for its chips.
 const CARD := Vector2(84, 112)
@@ -95,23 +95,24 @@ func show_card(c: TriggerCard, from := 0) -> void:
 	card = c
 	_face.card = c
 	_mat.set_shader_parameter("pattern", foil_of(c))
+	_mat.set_shader_parameter("seed", float(c.id.hash() % 97))
 	if from != 0:
 		tilt = Vector2(1.25 * from, 0.0)
 		_spin = Vector2.ZERO
 	_push()
 
 
-## The foil a card is printed on: blades have running bands, guns a galaxy,
-## shields a prism, everything else cut facets.
+## The foil a card is printed on: blades have the most stars, guns discs,
+## shields rings, everything else swirls.
 static func foil_of(c: TriggerCard) -> Foil:
 	match c.card_type:
 		TriggerCard.CardType.MELEE:
-			return Foil.BANDS
+			return Foil.STARS
 		TriggerCard.CardType.RANGED:
-			return Foil.GALAXY
+			return Foil.DISCS
 		TriggerCard.CardType.SHIELD:
-			return Foil.PRISM
-	return Foil.FACETS
+			return Foil.RINGS
+	return Foil.SWIRLS
 
 
 ## Size of one art pixel on screen.
