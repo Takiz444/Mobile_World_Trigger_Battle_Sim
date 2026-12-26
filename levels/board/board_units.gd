@@ -161,7 +161,33 @@ func _ready() -> void:
 ## Team identity color (DosStyle: light cyan vs light red). The team ring's
 ## shape (circle vs diamond) and the facing chevron back it up.
 static func team_color(team: int) -> Color:
-	return TEAM_COLORS[clampi(team, 0, 1)]
+	return TEAM_COLORS[side(team)]
+
+
+## The team drawn as "ours" (cyan, round ring). The portrait arena sets it, so
+## each player sees their own squad in the same colour.
+static var own_team := 0
+
+
+## 0 for the team drawn as ours, 1 for the rival.
+static func side(team: int) -> int:
+	return 0 if team == own_team else 1
+
+
+## Takes in what the server now tells of the rivals (`squad`, encoded units:
+## the real loadout once one was in sight) and rebuilds the figures if any
+## changed. Returns whether it did.
+func learn_rivals(rivals: Array[UnitState], squad: Array, all: Array[UnitState]) -> bool:
+	var changed := false
+	for i in mini(rivals.size(), squad.size()):
+		if squad[i] is Dictionary and JSON.stringify(PlanCodec.encode_unit(rivals[i].unit_data)) \
+				!= JSON.stringify(PlanCodec.encode_unit(PlanCodec.decode_unit(squad[i]))):
+			rivals[i].unit_data = PlanCodec.decode_unit(squad[i])
+			changed = true
+	if changed:
+		setup(all, _hex_size)
+		refresh()
+	return changed
 
 
 ## Clears existing markers and spawns one per unit.
@@ -726,7 +752,7 @@ func _spawn_sprite(u: UnitState) -> void:
 		add_child(_stage)
 	var sprite := FighterSprite.new()
 	sprite.name = "Sprite_" + u.display_name()
-	sprite.setup(sheet, u.team, u.unit_data.skin)
+	sprite.setup(sheet, side(u.team), u.unit_data.skin)
 	sprite.visible = false
 	_stage.add_fighter(sprite)
 	_sprites[u] = sprite
@@ -1151,13 +1177,13 @@ func _spawn_marker(u: UnitState) -> void:
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.28
 	torus.outer_radius = 0.41
-	torus.rings = 32 if u.team == 0 else 4
+	torus.rings = 32 if side(u.team) == 0 else 4
 	torus.ring_segments = 6
 	base.mesh = torus
 	base.material_override = _make_emissive(team_color, 1.8)
 	base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	base.position.y = 0.03
-	if u.team != 0:
+	if side(u.team) != 0:
 		base.scale = Vector3(1.18, 1.0, 1.18)
 	base.scale *= Vector3(unit_scale, 1.0, unit_scale)
 	root.add_child(base)

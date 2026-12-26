@@ -1,7 +1,7 @@
 class_name BotSquads
 extends RefCounted
-## Loadouts for rivals the game fields itself (arena, board and practice
-## opponents), so a player meets every trigger there is. Each build follows
+## Loadouts for rivals the game fields itself (arena, board, practice
+## and matchmaking bots), so a player meets every trigger there is. Each build follows
 ## one idea and obeys the same rules as a player's (slots, Trion budget,
 ## talent points; card_test checks them all).
 
@@ -26,13 +26,22 @@ const ROLES := [["swordsman", "lancer", "whip", "wall"], ["driller", "flame", "s
 
 
 ## The three rivals of a match: always the same ones for the same `seed`.
-static func pick(seed: int) -> Array[UnitData]:
+## At level easy only one of them brings a build; the other two carry what a
+## new player has, because full squads of these builds beat the starter one.
+static func pick(seed: int, level: String = "") -> Array[UnitData]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([seed, "bot_squads"])
 	var out: Array[UnitData] = []
 	for i in ROLES.size():
 		var names: Array = ROLES[i]
 		out.append(build(names[rng.randi_range(0, names.size() - 1)], TriggerLibrary.default_unit_name(i)))
+	if level == BotLevels.EASY:
+		var starter := TriggerLibrary.sample_units()
+		var one := rng.randi_range(0, ROLES.size() - 1)
+		for i in out.size():
+			if i != one:
+				out[i] = starter[i]
+				out[i].ensure_slot_arrays()
 	return out
 
 

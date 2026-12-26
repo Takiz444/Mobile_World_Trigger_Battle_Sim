@@ -57,6 +57,7 @@ func _ready() -> void:
 			_out = a.trim_prefix("out=").trim_suffix("/") + "/"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out + "runs/"))
 	SquadStore.persist = false
+	PracticeLevel.persist = false
 	Wallet.persist = false   # nor the player's coins
 	WalletClient.offline = true   # and never claim coins from a real server
 	HangarUI.offline = true

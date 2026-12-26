@@ -145,8 +145,9 @@ func wallet(account: Dictionary, match_id := "") -> Dictionary:
 
 
 ## Buys Shop item `item_id` ({bought, wallet}; 409 + {error, wallet} if not).
-func shop_buy(account: Dictionary, item_id: String) -> Dictionary:
-	return await request("POST", "/shop/buy", _with_account({ "item": item_id }, account))
+## `free`: takes it with a free pick from a level.
+func shop_buy(account: Dictionary, item_id: String, free := false) -> Dictionary:
+	return await request("POST", "/shop/buy", _with_account({ "item": item_id, "free": free }, account))
 
 
 ## Wears profile icon `key` ("" = initials).

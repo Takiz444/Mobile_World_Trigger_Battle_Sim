@@ -23,6 +23,7 @@ extends Node
 ##                        real environment variables win over the file
 ##   TT_MATCH_RETENTION_SEC  finished matches stay in memory this long (default 24h)
 ##   TT_TRUST_PROXY       1 = use X-Forwarded-For for rate limits and guest addresses (behind Caddy)
+##   TT_BOT_WAIT_SEC      a bot takes the other seat after a search this long (default 15; -1 = never)
 ##   TT_GUEST_BY_IP       1 = give a returning guest the account tied to their address (default off; see below)
 ##   TT_ADMIN_KEY         enables /admin endpoints (at least 24 characters)
 ##
@@ -54,7 +55,9 @@ extends Node
 ##   POST /queue/{ticket}/accept {secret}             -> confirm a found match (ready check)
 ##   POST /queue/{ticket}/cancel {secret}
 ##   ticket view: {ticket, status, mode, wait_sec, searching, estimated_wait,
-##                 accept_sec_left (found), match_id/team/token/live_url (matched)}
+##                 bot_in (queued: seconds until a bot steps in), accept_sec_left (found),
+##                 bot (found / matched: {level, name} when the opponent is a bot),
+##                 match_id/team/token/live_url (matched)}
 ##
 ## Matchmaking (Matchmaker): a ticket goes queued -> found -> matched.
 ##   - Tickets must be polled (QUEUE_HEARTBEAT): one not seen for
@@ -68,6 +71,17 @@ extends Node
 ##     other goes back into the queue keeping its place, and the no-show's
 ##     ticket expires.
 ## Finished ranked matches update both players' Glicko-2 ratings.
+##
+## Bots: a search nobody suitable answered for `bot_wait_sec` is found an
+## opponent all the same: a bot (BotBrain) takes the other seat. Two players
+## are always paired first. The bot's level follows the account's results
+## against bots (BotLadder), it plans only from its seat's fogged view, and
+## everything that names the opponent says that it is a bot (`bot` in ticket
+## and match, "BOT" names). Such a match is not ranked: no rating change;
+## a win brings Ladder.BOT_TROPHIES up to BOT_TROPHY_CAP; coins and trophies
+## stop at Wallet.FRIENDLY_DAILY paid matches a day. At most one bot plan is
+## computed per frame, so many bots never hold up the clocks, and what a bot
+## remembers is stored with the match, so it plays on after a restart.
 ##
 ## Live ranked play (the competitive ladder, `mode: "live"` on /queue):
 ##   Short simultaneous turns on a server clock (Ladder.LIVE_*), a turn cap
@@ -127,6 +141,14 @@ extends Node
 ##                top_move, mvp, takedowns, damage, squad, badges}]
 ## Older records gain the new fields with zeroes when they load.
 ##
+## Matches against a bot count in `bot_played` / `bot_wins` instead of
+## played / wins and leave streaks, feats and combat totals alone.
+##
+## Agent Level (Progression): `progress` holds the account's XP. It is added
+## where the match is recorded, once per match, and every level reached pays
+## its reward into the wallet there. The wallet view carries it to the client;
+## /account/wallet with a match_id also returns that match's XP summary.
+##
 ## Wallets (coins and the Shop): every account holds `wallet` (Wallet.clean:
 ## coins, owned item ids, worn icon, lifetime earned, paid match keys,
 ## practice-claim counter). The rules are Wallet's static functions, shared
@@ -174,6 +196,9 @@ var live_port := -1
 ## e.g. "wss://play.example.com/live". Empty = clients derive it.
 var public_live_url := ""
 var turn_timeout_sec := DEFAULT_TURN_TIMEOUT_SEC
+## Seconds of searching after which a bot takes the other seat (TT_BOT_WAIT_SEC;
+## negative = never).
+var bot_wait_sec := 15.0
 ## Multiplies every live clock (tests run live matches in seconds).
 var live_clock_scale := 1.0
 ## Tests only: >= 0 makes every new match use this seed (reproducible rolls).
@@ -195,6 +220,11 @@ const NAME_MAX := NameRules.PLAYER_NAME_MAX
 ## (and its stored history) can't grow without bound.
 const ASYNC_MAX_TURNS := 40
 const MIN_ADMIN_KEY_LENGTH := 24
+## Live squads start on opposite sides of the map along this direction: the
+## bottom and the top of the upright arena's screen.
+const LIVE_HOME := Vector2(0.70710678, 0.70710678)
+## What a bot in the other seat is called, by level.
+const BOT_NAMES := { "easy": "Rookie Bot", "normal": "Regular Bot", "hard": "Ace Bot" }
 
 # Per-client abuse limits: [max events, window seconds]. Loopback is exempt
 # (local dev, tests). Mobile carriers put many players behind one address,
@@ -295,6 +325,8 @@ func _ready() -> void:
 		admin_key = ""
 	if OS.get_environment("TT_MATCH_RETENTION_SEC") != "":
 		match_retention_sec = int(OS.get_environment("TT_MATCH_RETENTION_SEC"))
+	if OS.get_environment("TT_BOT_WAIT_SEC").is_valid_float():
+		bot_wait_sec = float(OS.get_environment("TT_BOT_WAIT_SEC"))
 	_http.trust_proxy = OS.get_environment("TT_TRUST_PROXY") == "1"
 	if OS.get_environment("TT_GUEST_BY_IP") != "":
 		guest_by_ip = OS.get_environment("TT_GUEST_BY_IP") == "1"
@@ -366,6 +398,7 @@ func _process(delta: float) -> void:
 	_poll_hash_jobs()
 	_http.poll()
 	_hub.poll()
+	_run_bots()
 	_check_timeouts()
 	_mm_timer += delta
 	if _mm_timer >= MATCHMAKER_INTERVAL:
@@ -559,11 +592,14 @@ func _new_match(squad: Array, seed: int, ranked := false, mode := "async") -> Di
 		"max_turns": Ladder.LIVE_MAX_TURNS if mode == "live" else ASYNC_MAX_TURNS,
 		"radar_key": _new_secret_int(),
 		# The play area: a random part of Tokyo (public, unlike the seed).
-		"map": TokyoMap.random_section(_new_seed()),
+		# Live matches get a compact one: they are short, and also played upright.
+		"map": _live_section() if mode == "live" else TokyoMap.random_section(_new_seed()),
 		"turn": 1,
 		"teams": [PlanCodec.decode_squad(squad), null],
 		"tokens": [_new_token(), ""],
 		"players": ["", ""],
+		# {seat, level, memory} when the server's bot plays a seat.
+		"bot": {},
 		"ranked": ranked,
 		"rating_change": [0, 0],
 		"trophy_change": [0, 0],
@@ -581,10 +617,19 @@ func _new_match(squad: Array, seed: int, ranked := false, mode := "async") -> Di
 		"history": [],
 		# Per-character combat totals (BattleTally); server-side only.
 		"tally": [],
+		# Per team, the rivals (0-2) it has had in sight: only their real
+		# loadouts are sent to it (_rivals_for).
+		"seen": [[], []],
 	}
 	_matches[id] = m
 	_touch("matches", id)
 	return m
+
+
+func _live_section() -> Dictionary:
+	var seed := _new_seed()
+	var s := ArenaPool.pick(seed)   # looking for one now would hold up the other matches
+	return s if not s.is_empty() else TokyoMap.random_section(seed)
 
 
 ## Seats team 1 and starts the match. Returns team 1's token.
@@ -592,8 +637,11 @@ func _seat_second(m: Dictionary, squad: Array) -> String:
 	var token := _new_token()
 	m["teams"][1] = PlanCodec.decode_squad(squad)
 	m["tokens"][1] = token
-	m["ms"] = MatchRunner.build_match(m["teams"][0], m["teams"][1], m["seed"], m["map"])
+	m["ms"] = MatchRunner.build_match(m["teams"][0], m["teams"][1], m["seed"], m["map"],
+		LIVE_HOME if m["mode"] == "live" else Vector2.ZERO)
 	m["tally"] = BattleTally.empty(m["ms"])
+	for team in 2:
+		_note_seen(m, team, Visibility.encode_view(m["ms"], team, 0))
 	_start_turn_clock(m, Ladder.LIVE_LOAD_GRACE_SEC)
 	return token
 
@@ -707,6 +755,7 @@ func _get_match(id: String, token: String, since := 0) -> Dictionary:
 		"end_reason": m.get("end_reason", ""),
 		"ranked": m.get("ranked", false),
 		"players": _player_names(m),
+		"bot": _bot_view(m),
 		"rating_change": m.get("rating_change", [0, 0]),
 		"trophy_change": m.get("trophy_change", [0, 0]),
 		"coins": m.get("coins", [0, 0]),
@@ -715,10 +764,10 @@ func _get_match(id: String, token: String, since := 0) -> Dictionary:
 	if team == -1:
 		return _ok(body)
 	body["team"] = team
-	body["teams"] = [
-		PlanCodec.encode_squad(m["teams"][0]) if m["teams"][0] != null else null,
-		PlanCodec.encode_squad(m["teams"][1]) if m["teams"][1] != null else null,
-	]
+	var teams: Array = [null, null]
+	teams[team] = PlanCodec.encode_squad(m["teams"][team]) if m["teams"][team] != null else null
+	teams[1 - team] = _rivals_for(m, team) if m["teams"][1 - team] != null else null
+	body["teams"] = teams
 	if m["ms"] != null:
 		body["view"] = Visibility.encode_view(m["ms"], team, _view_salt(m, int(m["turn"])), true)
 	# `since` lets a polling client fetch only the turns it has not replayed.
@@ -726,6 +775,8 @@ func _get_match(id: String, token: String, since := 0) -> Dictionary:
 	for entry in m["history"]:
 		if int(entry["turn"]) >= since:
 			history.append(_filter_entry(entry, team))
+	if not history.is_empty():
+		history.back()["rivals"] = teams[1 - team]
 	body["history"] = history
 	body["result"] = _result_for(m, team)
 	return _ok(body)
@@ -759,6 +810,9 @@ func _resolve_turn(m: Dictionary, auto: Array = [false, false]) -> void:
 		# players' move statistics.
 		"auto": [bool(auto[0]), bool(auto[1])],
 	})
+	for team in 2:
+		for frame in frames[team]:
+			_note_seen(m, team, frame.get("view", {}))
 	m["plans"] = [null, null]
 	m["submitted"] = [false, false]
 	if winner == -1:
@@ -767,7 +821,7 @@ func _resolve_turn(m: Dictionary, auto: Array = [false, false]) -> void:
 	for team in 2:
 		_hub.send_to(m["id"], team, {
 			"type": "turn_resolved",
-			"result": _filter_entry(m["history"].back(), team),
+			"result": _result_for(m, team),
 			"turn": m["turn"],
 			"seconds_left": _seconds_left(m),
 		})
@@ -788,6 +842,7 @@ func _end_match(m: Dictionary, winner: int, reason: String) -> void:
 		if m.get("mode", "async") == "live":
 			_apply_trophies(m, winner)
 	_record_history(m, winner, reason)
+	m.erase("brain")
 	for team in 2:
 		_hub.send_to(m["id"], team, {
 			"type": "match_over",
@@ -812,7 +867,30 @@ func _filter_entry(entry: Dictionary, team: int) -> Dictionary:
 func _result_for(m: Dictionary, team: int) -> Variant:
 	if m["history"].is_empty():
 		return null
-	return _filter_entry(m["history"].back(), team)
+	var out := _filter_entry(m["history"].back(), team)
+	out["rivals"] = _rivals_for(m, team)   # who came into sight shows its loadout
+	return out
+
+
+## The rival squad as `team` may know it: the real loadout of those it has
+## had in sight (or of all once the match is over), PlanCodec.encode_unseen
+## of the rest.
+func _rivals_for(m: Dictionary, team: int) -> Array:
+	var out: Array = []
+	var squad: Array = m["teams"][1 - team]
+	for i in squad.size():
+		var known: bool = int(m["winner"]) != -1 or i in m["seen"][team]
+		out.append(PlanCodec.encode_unit(squad[i]) if known else PlanCodec.encode_unseen(squad[i]))
+	return out
+
+
+## Remembers which rivals are in sight in `view` (one of `team`'s own views).
+func _note_seen(m: Dictionary, team: int, view: Dictionary) -> void:
+	var units: Array = view.get("units", [])
+	var first: int = 0 if team == 1 else (m["teams"][0] as Array).size()
+	for i in (m["teams"][1 - team] as Array).size():
+		if first + i < units.size() and int(units[first + i].get("vis", 0)) == Visibility.State.SIGHT and not i in m["seen"][team]:
+			m["seen"][team].append(i)
 
 
 ## Radar salt for the planning-phase view.
@@ -841,6 +919,9 @@ func _check_timeouts() -> void:
 		if now < float(m["deadline"]):
 			continue
 		var auto := [false, false]
+		var bot := _bot_seat(m)
+		if bot != -1 and not bool(m["submitted"][bot]):
+			_plan_bot(m)   # it is never late, however busy the server was
 		for team in 2:
 			if not bool(m["submitted"][team]):
 				m["plans"][team] = MatchRunner.build_fallback_plan(m["teams"][team])
@@ -848,7 +929,7 @@ func _check_timeouts() -> void:
 				m["missed"][team] = int(m["missed"][team]) + 1
 				auto[team] = true
 		_resolve_turn(m, auto)
-		if int(m["winner"]) == -1 and m.get("mode", "async") == "live":
+		if int(m["winner"]) == -1 and (m.get("mode", "async") == "live" or bot != -1):
 			var afk := [int(m["missed"][0]) >= Ladder.LIVE_AFK_FORFEIT_TURNS,
 				int(m["missed"][1]) >= Ladder.LIVE_AFK_FORFEIT_TURNS]
 			if afk[0] and afk[1]:
@@ -857,6 +938,83 @@ func _check_timeouts() -> void:
 				_end_match(m, 1 if afk[0] else 0, "afk")
 		_save()
 		print("Timeout auto-resolved match %s" % id)
+
+
+# --- Bots -------------------------------------------------------------------------
+
+## The seat the server's bot plays in match `m`, or -1.
+static func _bot_seat(m: Dictionary) -> int:
+	var bot: Dictionary = m.get("bot", {})
+	return int(bot["seat"]) if not bot.is_empty() else -1
+
+
+## What everyone may know about the bot in a match ({} = none).
+static func _bot_view(m: Dictionary) -> Dictionary:
+	var bot: Dictionary = m.get("bot", {})
+	return {} if bot.is_empty() else { "seat": int(bot["seat"]), "level": bot["level"], "name": BOT_NAMES[bot["level"]] }
+
+
+## Plans for the bot that has waited longest, one per frame: a plan takes
+## some 30 ms, and the clocks and connections of all matches run in between.
+func _run_bots() -> void:
+	var next := {}
+	for id in _matches:
+		var m: Dictionary = _matches[id]
+		var seat := _bot_seat(m)
+		if seat == -1 or int(m["winner"]) != -1 or m["ms"] == null or bool(m["submitted"][seat]):
+			continue
+		if next.is_empty() or float(m["turn_started"]) < float(next["turn_started"]):
+			next = m
+	if next.is_empty():
+		return
+	_plan_bot(next)
+	if bool(next["submitted"][0]) and bool(next["submitted"][1]):
+		_resolve_turn(next)
+		_save()
+
+
+## Submits the bot's plan for the current turn. It goes through the same
+## check as a player's. The match is written with the next save: planning
+## again after a crash gives the same plan.
+func _plan_bot(m: Dictionary) -> void:
+	var seat := _bot_seat(m)
+	var ms: MatchState = m["ms"]
+	var turn := int(m["turn"])
+	if not (m.get("brain") is BotBrain):
+		var squad: Array[UnitData] = []
+		squad.assign(m["teams"][seat])
+		var brain := BotBrain.new(squad, seat, ms, hash([int(m.get("radar_key", 0)), "bot"]), BotLevels.traits(m["bot"]["level"]))
+		if not (m["bot"]["memory"] as Dictionary).is_empty():
+			brain.memory = (m["bot"]["memory"] as Dictionary).duplicate(true)
+		m["brain"] = brain
+	var plan: TurnPlan = (m["brain"] as BotBrain).plan(Visibility.encode_view(ms, seat, _view_salt(m, turn), true), turn)
+	var checked := PlanCodec.decode_plan_checked(PlanCodec.encode_plan(plan), m["teams"][seat], ms, ms.teams[seat])
+	if str(checked["error"]) != "":
+		push_warning("Bot plan refused in match %s: %s" % [m["id"], checked["error"]])
+		m["plans"][seat] = MatchRunner.build_fallback_plan(m["teams"][seat])
+	else:
+		m["plans"][seat] = checked["plan"]
+	m["submitted"][seat] = true
+	m["bot"]["memory"] = (m["brain"] as BotBrain).memory
+	_touch("matches", m["id"])
+
+
+## The account's standing against bots (BotLadder): until its first such
+## match, where its trophies put it.
+func _bot_ladder(acc: Dictionary) -> Dictionary:
+	return BotLadder.clean(acc.get("bot_ladder"), BotLadder.for_trophies(int(acc["trophies"])))
+
+
+## The bot a search is matched with when no player was found for it.
+func _start_bot_match(t: Dictionary) -> void:
+	# (Not picked by the match's seed: nothing may give the loadouts away.)
+	var squad := PlanCodec.encode_squad(BotSquads.pick(fixed_seed if fixed_seed >= 0 else randi(), BotLevels.clean(t["bot"])))
+	var m := _new_match(t["squad"], fixed_seed if fixed_seed >= 0 else _new_seed(), false, str(t["mode"]))
+	m["bot"] = { "seat": 1, "level": BotLevels.clean(t["bot"]), "memory": {} }
+	_seat_second(m, squad)
+	m["players"] = [t["player_id"], ""]
+	t.merge({ "status": "matched", "match_id": m["id"], "team": 0, "token": m["tokens"][0] }, true)
+	_touch("tickets", t["ticket"])
 
 
 # --- Persistence ------------------------------------------------------------
@@ -964,11 +1122,13 @@ func _open_store() -> bool:
 		ticket["accepted"] = bool(ticket.get("accepted", false))
 		ticket["partner"] = str(ticket.get("partner", ""))
 		ticket["found_at"] = float(ticket.get("found_at", 0.0))
+		ticket["bot"] = str(ticket.get("bot", ""))
 		# Searches that were open during the restart: give their clients a
 		# fresh heartbeat window, and re-run any unconfirmed pairing.
 		if ticket["status"] == "queued" or ticket["status"] == "found":
 			ticket["status"] = "queued"
 			ticket["partner"] = ""
+			ticket["bot"] = ""
 			ticket["accepted"] = false
 			ticket["last_seen"] = now
 		_tickets[id] = ticket
@@ -1052,7 +1212,8 @@ func _normalize_account(a: Dictionary) -> Dictionary:
 	var st: Dictionary = a.get("stats") if a.get("stats") is Dictionary else {
 		"played": a["wins"] + a["losses"] + a["draws"],
 		"wins": a["wins"], "losses": a["losses"], "draws": a["draws"] }
-	for key in ["played", "wins", "losses", "draws", "streak", "best_streak", "takedowns", "damage", "hits"]:
+	for key in ["played", "wins", "losses", "draws", "streak", "best_streak", "takedowns", "damage", "hits",
+			"bot_played", "bot_wins"]:
 		st[key] = int(st.get(key, 0))
 	a["stats"] = st
 	var chars := {}
@@ -1083,6 +1244,10 @@ func _normalize_account(a: Dictionary) -> Dictionary:
 		if a.get("history") is Array else []
 	# Coins and the Shop (accounts from before the Shop start fresh).
 	a["wallet"] = Wallet.clean(a.get("wallet"))
+	# Agent Level (accounts from before it start at level 1).
+	a["progress"] = Progression.clean(a.get("progress"))
+	if a.has("bot_ladder"):
+		a["bot_ladder"] = BotLadder.clean(a["bot_ladder"])
 	return a
 
 
@@ -1114,14 +1279,25 @@ func _serialize(m: Dictionary) -> Dictionary:
 		"created_at": m.get("created_at", 0.0),
 		"ended_at": m.get("ended_at", 0.0),
 		"players": m.get("players", ["", ""]),
+		"bot": m.get("bot", {}),
 		"ranked": m.get("ranked", false),
 		"rating_change": m.get("rating_change", [0, 0]),
 		"trophy_change": m.get("trophy_change", [0, 0]),
 		"coins": m.get("coins", [0, 0]),
 		"history": m["history"],
 		"tally": m.get("tally", []),
+		"seen": m["seen"],
 		"state": PlanCodec.encode_state(m["ms"]) if m["ms"] != null else null,
 	}
+
+
+static func _seen_from(v: Variant) -> Array:
+	var out: Array = [[], []]
+	if v is Array and (v as Array).size() == 2:
+		for team in 2:
+			if v[team] is Array:
+				out[team] = (v[team] as Array).map(func(i: Variant) -> int: return int(i))
+	return out
 
 
 func _deserialize(d: Dictionary) -> Dictionary:
@@ -1146,6 +1322,10 @@ func _deserialize(d: Dictionary) -> Dictionary:
 		if p is Dictionary and teams[team] != null:
 			plans[team] = PlanCodec.decode_plan(p, teams[team])
 	var turn_started := float(d["turn_started"])
+	var bot := {}
+	if d.get("bot") is Dictionary and BotLevels.is_level(d["bot"].get("level")):
+		bot = { "seat": clampi(int(d["bot"].get("seat", 1)), 0, 1), "level": d["bot"]["level"],
+			"memory": d["bot"]["memory"] if d["bot"].get("memory") is Dictionary else {} }
 	# Older stores had no deadline: it was always turn_started + timeout.
 	var deadline := float(d.get("deadline", turn_started + turn_timeout_sec if turn_started >= 0.0 else -1.0))
 	return {
@@ -1169,11 +1349,13 @@ func _deserialize(d: Dictionary) -> Dictionary:
 		"created_at": float(d.get("created_at", 0.0)),
 		"ended_at": float(d.get("ended_at", 0.0)),
 		"players": [str(d.get("players", ["", ""])[0]), str(d.get("players", ["", ""])[1])],
+		"bot": bot,
 		"ranked": bool(d.get("ranked", false)),
 		"rating_change": [int(d.get("rating_change", [0, 0])[0]), int(d.get("rating_change", [0, 0])[1])],
 		"trophy_change": [int(d.get("trophy_change", [0, 0])[0]), int(d.get("trophy_change", [0, 0])[1])],
 		"coins": [int(d.get("coins", [0, 0])[0]), int(d.get("coins", [0, 0])[1])],
 		"history": d["history"],
+		"seen": _seen_from(d.get("seen")),
 		"tally": BattleTally.from_json(d.get("tally"), ms) if ms != null else [],
 	}
 
@@ -1490,6 +1672,7 @@ func _profile_body(acc: Dictionary) -> Dictionary:
 		"guest": str(acc["email"]) == "",
 		"created_at": acc["created_at"],
 		"season": _season,
+		"progress": Progression.view(acc["progress"], Wallet.day_of(Time.get_unix_time_from_system())),
 		"rank": {
 			"trophies": acc["trophies"],
 			"arena": Ladder.arena_name(int(acc["trophies"])),
@@ -1508,6 +1691,8 @@ func _profile_body(acc: Dictionary) -> Dictionary:
 			"win_rate": float(st["wins"]) / played if played > 0 else 0.0,
 			"streak": st["streak"],
 			"best_streak": st["best_streak"],
+			"bot_played": st["bot_played"],
+			"bot_wins": st["bot_wins"],
 			"ranked": { "wins": acc["wins"], "losses": acc["losses"], "draws": acc["draws"] },
 			"favorite_move": moves[0]["card"] if not moves.is_empty() else "",
 			"top_moves": moves.slice(0, 5),
@@ -1720,6 +1905,7 @@ func _record_history(m: Dictionary, winner: int, reason: String) -> void:
 		for u in ms.teams[team]:
 			if not u.is_bailed:
 				standing[team] += 1
+	var bot := _bot_view(m)
 	for seat in 2:
 		var pid := str(players[seat])
 		if pid == "" or not _accounts.has(pid):
@@ -1731,16 +1917,19 @@ func _record_history(m: Dictionary, winner: int, reason: String) -> void:
 		# Coins: once per match per account, more for a win.
 		var both := _accounts.has(str(players[0])) and _accounts.has(str(players[1]))
 		var pay := Wallet.pay_match(acc["wallet"], "match:%s" % m["id"], result, bool(m.get("ranked", false)),
-			reason, (m["history"] as Array).size(), both, Wallet.day_of(Time.get_unix_time_from_system()))
+			reason, (m["history"] as Array).size(), both, Wallet.day_of(Time.get_unix_time_from_system()), not bot.is_empty())
 		var paid := int(pay["paid"])
 		if not (m.get("coins") is Array) or (m["coins"] as Array).size() != 2:
 			m["coins"] = [0, 0]
 		m["coins"][seat] = paid
 		m["coin_notes"] = m.get("coin_notes", ["", ""])
 		m["coin_notes"][seat] = pay["note"]
+		if not bot.is_empty():
+			_record_bot_result(m, seat, acc, result, paid)
 		var st: Dictionary = acc["stats"]
-		st["played"] = int(st["played"]) + 1
-		match result:
+		if bot.is_empty():
+			st["played"] = int(st["played"]) + 1
+		match result if bot.is_empty() else "":
 			"win":
 				st["wins"] = int(st["wins"]) + 1
 				st["streak"] = int(st["streak"]) + 1
@@ -1748,7 +1937,7 @@ func _record_history(m: Dictionary, winner: int, reason: String) -> void:
 			"loss":
 				st["losses"] = int(st["losses"]) + 1
 				st["streak"] = 0
-			_:
+			"draw":
 				st["draws"] = int(st["draws"]) + 1
 				st["streak"] = 0
 		var used := _moves_used(m, seat)
@@ -1776,17 +1965,27 @@ func _record_history(m: Dictionary, winner: int, reason: String) -> void:
 			takedowns += r_takedowns
 			damage += r_damage
 			best_takedowns = maxi(best_takedowns, r_takedowns)
-			st["hits"] = int(st["hits"]) + int(row.get("hits", 0))
+			if bot.is_empty():
+				st["hits"] = int(st["hits"]) + int(row.get("hits", 0))
 			lineup.append({ "name": u.unit_data.unit_name, "takedowns": r_takedowns, "damage": r_damage,
 				"survived": not u.is_bailed })
 			_add_character(acc, u, row, result == "win", i == mvp, float(m["ended_at"]),
 				not named.has(u.unit_data.unit_name))
 			named[u.unit_data.unit_name] = true
-		st["takedowns"] = int(st["takedowns"]) + takedowns
-		st["damage"] = int(st["damage"]) + damage
+		if bot.is_empty():
+			st["takedowns"] = int(st["takedowns"]) + takedowns
+			st["damage"] = int(st["damage"]) + damage
 
+		# XP, on the same terms as coins but with its own daily limit.
+		var kind := "bot" if not bot.is_empty() else ("player" if m.get("ranked", false) else "friend")
+		var turns := (m["history"] as Array).size()
+		if str(Wallet.match_terms(result, bool(m.get("ranked", false)), reason, turns, both, not bot.is_empty())["why"]) == "":
+			_add_xp(acc, Progression.add_match(acc["progress"], "match:%s" % m["id"], kind, result, takedowns,
+				Wallet.day_of(Time.get_unix_time_from_system())))
+
+		# Feats are for matches between players.
 		var earned := _award_badges(acc, { "result": result, "reason": reason, "turns": int(m["turn"]),
-			"standing": standing[seat], "squad_size": units.size(), "best_takedowns": best_takedowns },
+			"standing": standing[seat], "squad_size": units.size(), "best_takedowns": best_takedowns } if bot.is_empty() else {},
 			float(m["ended_at"]))
 		var opp := str(players[1 - seat])
 		var history: Array = acc["history"]
@@ -1798,7 +1997,8 @@ func _record_history(m: Dictionary, winner: int, reason: String) -> void:
 			"result": result,
 			"reason": reason,
 			"turns": int(m["turn"]),
-			"opponent": str(_accounts[opp]["name"]) if _accounts.has(opp) else "",
+			"opponent": str(bot["name"]) if not bot.is_empty() else (str(_accounts[opp]["name"]) if _accounts.has(opp) else ""),
+			"bot": str(bot.get("level", "")),
 			"units_left": [standing[seat], standing[1 - seat]],
 			"trophy_change": int(m.get("trophy_change", [0, 0])[seat]),
 			"rating_change": int(m.get("rating_change", [0, 0])[seat]),
@@ -1814,6 +2014,30 @@ func _record_history(m: Dictionary, winner: int, reason: String) -> void:
 		while history.size() > HISTORY_MAX:
 			history.pop_back()
 		_touch("accounts", pid)
+
+
+## A match against a bot: its own totals, the level of the next bot, and a few
+## trophies for a win that paid coins (so both stop at the same daily limit),
+## never past BOT_TROPHY_CAP: the first real arena takes a win over a player.
+func _record_bot_result(m: Dictionary, seat: int, acc: Dictionary, result: String, paid: int) -> void:
+	var st: Dictionary = acc["stats"]
+	st["bot_played"] = int(st["bot_played"]) + 1
+	acc["bot_ladder"] = BotLadder.after(_bot_ladder(acc), str(m["bot"]["level"]), result)
+	if result != "win":
+		return
+	st["bot_wins"] = int(st["bot_wins"]) + 1
+	var before := int(acc["trophies"])
+	if paid <= 0 or before >= Ladder.BOT_TROPHY_CAP or m.get("mode", "async") != "live":
+		return
+	acc["trophies"] = mini(before + Ladder.BOT_TROPHIES, Ladder.BOT_TROPHY_CAP)
+	acc["best_trophies"] = maxi(int(acc["best_trophies"]), int(acc["trophies"]))
+	m["trophy_change"][seat] = int(acc["trophies"]) - before
+
+
+## Pays what the levels in a Progression summary bring.
+func _add_xp(acc: Dictionary, got: Dictionary) -> void:
+	for level in got.get("levels", []):
+		Wallet.level_up(acc["wallet"], int(level))
 
 
 ## Adds one match to the account's record of character `u` (keyed by unit
@@ -1921,7 +2145,7 @@ func _account_matches(body: Dictionary) -> Dictionary:
 
 func _resume_info(m: Dictionary, seat: int) -> Dictionary:
 	var info := { "match_id": m["id"], "team": seat, "token": m["tokens"][seat],
-		"mode": m.get("mode", "async"), "turn": m["turn"] }
+		"mode": m.get("mode", "async"), "turn": m["turn"], "ranked": bool(m.get("ranked", false)), "bot": _bot_view(m) }
 	if public_live_url != "":
 		info["live_url"] = public_live_url
 	return info
@@ -2024,7 +2248,7 @@ func _enqueue(body: Dictionary) -> Dictionary:
 	var now := Time.get_unix_time_from_system()
 	var ticket := { "ticket": _new_id(), "player_id": pid, "status": "queued", "mode": mode, "squad": squad,
 		"queued_at": now, "last_seen": now, "partner": "", "seat": -1, "found_at": 0.0, "accepted": false,
-		"match_id": "", "team": -1, "token": "" }
+		"bot": "", "match_id": "", "team": -1, "token": "" }
 	_tickets[ticket["ticket"]] = ticket
 	_touch("tickets", ticket["ticket"])
 	_run_matchmaker()
@@ -2071,6 +2295,16 @@ func _run_matchmaker() -> int:
 		_touch("tickets", a["ticket"])
 		_touch("tickets", b["ticket"])
 		changes += 1
+	# Nobody suitable for a while: a bot. The ready check still runs, so a
+	# search nobody is watching any more starts no match.
+	for f in fresh:
+		var t: Dictionary = _tickets[f["ticket"]]
+		if bot_wait_sec < 0.0 or t["status"] != "queued" or float(f["wait"]) < bot_wait_sec:
+			continue
+		t.merge({ "status": "found", "partner": "", "seat": 0, "found_at": now, "accepted": false,
+			"bot": _bot_ladder(_accounts[t["player_id"]])["level"] }, true)
+		_touch("tickets", t["ticket"])
+		changes += 1
 	return changes
 
 
@@ -2085,6 +2319,10 @@ func _accept_ticket(id: String, secret: String) -> Dictionary:
 		return _ok(_ticket_view(t))
 	t["accepted"] = true
 	_touch("tickets", id)
+	if str(t.get("bot", "")) != "":
+		_start_bot_match(t)
+		_save()
+		return _ok(_ticket_view(t))
 	var partner: Dictionary = _tickets.get(str(t["partner"]), {})
 	if not partner.is_empty() and partner["status"] == "found" and bool(partner["accepted"]):
 		if int(t["seat"]) == 0:
@@ -2114,7 +2352,7 @@ func _start_found_match(host: Dictionary, guest: Dictionary) -> void:
 ## Puts a found ticket back in the queue (its partner didn't confirm). It
 ## keeps its original queue time, so it's first in line.
 func _requeue(t: Dictionary) -> void:
-	t.merge({ "status": "queued", "partner": "", "seat": -1, "found_at": 0.0, "accepted": false }, true)
+	t.merge({ "status": "queued", "partner": "", "bot": "", "seat": -1, "found_at": 0.0, "accepted": false }, true)
 	_touch("tickets", t["ticket"])
 
 
@@ -2167,6 +2405,10 @@ func _ticket_view(t: Dictionary) -> Dictionary:
 	var out := { "ticket": t["ticket"], "status": t["status"], "mode": mode,
 		"wait_sec": snappedf(now - float(t["queued_at"]), 0.1), "searching": searching,
 		"estimated_wait": snappedf(float(_avg_wait.get(mode, -1.0)), 0.1) }
+	if t["status"] == "queued" and bot_wait_sec >= 0.0:
+		out["bot_in"] = snappedf(maxf(0.0, bot_wait_sec - (now - float(t["queued_at"]))), 0.1)
+	if t["status"] in ["found", "matched"] and BotLevels.is_level(t.get("bot", "")):
+		out["bot"] = { "level": t["bot"], "name": BOT_NAMES[t["bot"]] }
 	if t["status"] == "found":
 		out["accept_sec_left"] = snappedf(maxf(0.0, ACCEPT_SEC - (now - float(t["found_at"]))), 0.1)
 		out["accepted"] = bool(t["accepted"])
@@ -2263,13 +2505,19 @@ static func _same(a: String, b: String) -> bool:
 func _public_account(a: Dictionary) -> Dictionary:
 	return { "player_id": a["id"], "name": a["name"], "rating": roundi(float(a["rating"])), "trophies": a["trophies"],
 		"best_trophies": a["best_trophies"], "arena": Ladder.arena_name(int(a["best_trophies"])),
-		"wins": a["wins"], "losses": a["losses"], "draws": a["draws"], "icon": a["wallet"]["icon"] }
+		"wins": a["wins"], "losses": a["losses"], "draws": a["draws"], "icon": a["wallet"]["icon"],
+		"level": Progression.at(int(a["progress"]["xp"]))["level"] }
 
 
 # --- Wallet and Shop ------------------------------------------------------------
 
 func _wallet_view(acc: Dictionary) -> Dictionary:
-	return Wallet.view(acc["wallet"], Wallet.day_of(Time.get_unix_time_from_system()))
+	var today := Wallet.day_of(Time.get_unix_time_from_system())
+	var out := Wallet.view(acc["wallet"], today)
+	out["progress"] = Progression.view(acc["progress"], today)
+	out["rank"] = { "trophies": int(acc["trophies"]), "best_trophies": int(acc["best_trophies"]),
+		"arena": Ladder.arena_name(int(acc["best_trophies"])) }
+	return out
 
 
 ## Why `squad` can't be played by the account in `body` (player_id +
@@ -2280,7 +2528,8 @@ func _squad_owner_error(squad: Array, body: Dictionary) -> String:
 	return Wallet.squad_error(w, squad)
 
 
-## The account's wallet. With `match_id`, also what that match paid it.
+## The account's wallet. With `match_id`, also what that match paid it and
+## the XP it brought (`xp`: a Progression summary).
 func _wallet(body: Dictionary) -> Dictionary:
 	var pid := str(body.get("player_id", ""))
 	if not _authed(pid, str(body.get("secret", ""))):
@@ -2290,6 +2539,7 @@ func _wallet(body: Dictionary) -> Dictionary:
 	var mid: Variant = body.get("match_id")
 	if mid is String and mid != "":
 		out["reward"] = int((acc["wallet"]["rewards"] as Dictionary).get("match:%s" % mid, 0))
+		out["xp"] = (acc["progress"]["grants"] as Dictionary).get("match:%s" % mid, {})
 		# Why it paid nothing, while the match is still in memory.
 		var m: Dictionary = _matches.get(mid, {})
 		var seat := (m.get("players", []) as Array).find(pid)
@@ -2316,6 +2566,7 @@ func _claim_reward(body: Dictionary) -> Dictionary:
 	var w: Dictionary = acc["wallet"]
 	var paid := 0
 	var note := ""
+	var xp := {}
 	match kind:
 		"tutorial":
 			if result != "win":
@@ -2325,6 +2576,7 @@ func _claim_reward(body: Dictionary) -> Dictionary:
 			else:
 				paid = Wallet.pay_into(w, ShopCatalog.TUTORIAL_REWARD, "tutorial")
 				w["tutorial_paid"] = true
+				xp = Progression.add_tutorial(acc["progress"])
 		"practice":
 			var today := Wallet.day_of(Time.get_unix_time_from_system())
 			if str(w["practice_day"]) != today:
@@ -2336,12 +2588,14 @@ func _claim_reward(body: Dictionary) -> Dictionary:
 				paid = Wallet.pay_into(w, ShopCatalog.reward(result), "practice:%s" % key)
 				if paid > 0:
 					w["practice_count"] = int(w["practice_count"]) + 1
+					xp = Progression.add_match(acc["progress"], "practice:%s" % key, "practice", result, 0, today)
 		_:
 			return _err(400, "kind must be practice or tutorial")
 	if paid > 0:
+		_add_xp(acc, xp)
 		_touch("accounts", pid)
 		_save()
-	return _ok({ "paid": paid, "note": note, "wallet": _wallet_view(acc) })
+	return _ok({ "paid": paid, "note": note, "xp": xp, "wallet": _wallet_view(acc) })
 
 
 func _shop_buy(body: Dictionary) -> Dictionary:
@@ -2350,7 +2604,9 @@ func _shop_buy(body: Dictionary) -> Dictionary:
 		return _err(403, "invalid player credentials")
 	var acc: Dictionary = _accounts[pid]
 	var id: Variant = body.get("item")
-	var why := Wallet.buy_into(acc["wallet"], str(id) if id is String else "")
+	# `free`: with a pick from a level instead of coins.
+	var why := Wallet.pick_into(acc["wallet"], str(id) if id is String else "") if body.get("free") is bool and body["free"] \
+		else Wallet.buy_into(acc["wallet"], str(id) if id is String else "")
 	if why != "":
 		var res := _err(409, why)
 		res["body"]["wallet"] = _wallet_view(acc)
@@ -2378,6 +2634,9 @@ func _player_names(m: Dictionary) -> Array:
 	var out: Array = []
 	for pid in m.get("players", ["", ""]):
 		out.append(str(_accounts[pid]["name"]) if _accounts.has(pid) else "")
+	var bot := _bot_view(m)
+	if not bot.is_empty():
+		out[int(bot["seat"])] = "BOT · %s" % bot["name"]
 	return out
 
 
@@ -2439,6 +2698,9 @@ func _on_live_close(conn: Dictionary) -> void:
 ## Tells both players who is connected (for the "opponent reconnecting" UI).
 func _push_presence(match_id: String) -> void:
 	var connected := _hub.presence(match_id)
+	var bot := _bot_seat(_matches.get(match_id, {}))
+	if bot != -1:
+		connected[bot] = true
 	for team in 2:
 		_hub.send_to(match_id, team, { "type": "presence", "connected": connected })
 

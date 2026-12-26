@@ -39,6 +39,7 @@ func _ready() -> void:
 		_want = TokyoMap.district_ids()
 	DirAccess.make_dir_recursive_absolute(_out)
 	SquadStore.persist = false
+	PracticeLevel.persist = false
 	Wallet.persist = false
 	WalletClient.offline = true
 	SquadStore.reset_to_defaults()

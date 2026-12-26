@@ -1,7 +1,8 @@
 class_name ArenaController
 extends Node
-## Portrait Clash-style arena (local match vs EnemyAI) on a compact square
-## cut from a Tokyo battle zone. Your squad starts at the bottom of the screen,
+## Portrait Clash-style arena on a compact square cut from a Tokyo battle
+## zone: a local match against a bot, or a live match on the server when
+## MatchSession is online (LiveMatch; the server's clock runs the turns). Your squad starts at the bottom of the screen,
 ## the rival squad at the top.
 ##
 ## Turn loop: one character is planned at a time (it is drawn larger and
@@ -13,7 +14,8 @@ extends Node
 ##
 ## Rules are the shared ones: TurnPlan, MatchRunner.record_turn on a hidden
 ## `_truth` (the real match), and our fog-filtered view in `_ms`, like
-## MatchController's local mode. The hand, and what a played card or a drawn
+## MatchController's local mode. Online there is no `_truth`: the server
+## resolves and sends our view. The hand, and what a played card or a drawn
 ## path turns into, are ArenaRules. Only presentation and input live here.
 
 const OFFBOARD := Vector2(100000, 100000)
@@ -33,7 +35,13 @@ const PATH_COLOR := Color(1.0, 0.97, 0.82, 1.0)
 const PATH_OTHER := Color(0.35, 0.7, 1.0, 0.55)
 const TARGET_COLOR := Color(1.0, 0.35, 0.3, 0.95)
 
-enum Phase { PLAN, RESOLVE, OVER }
+## Online: lock in what is planned this long before the server's clock ends.
+const AUTO_LOCK_SEC := 1.5
+## A second tap on the exit within this time surrenders an online match.
+const SURRENDER_SEC := 3.0
+
+## WAIT: online, our plan is in and the server has not resolved the turn yet.
+enum Phase { PLAN, WAIT, RESOLVE, OVER }
 
 var _board: CityBoard
 var _hud: ArenaHUD
@@ -56,6 +64,12 @@ var _active := 0
 var _done: Array[bool] = []
 ## Per character: {hand: [4 TriggerCard or null], queue: [TriggerCard]}.
 var _decks: Array = []
+var _level := BotLevels.EASY   # how good the rival bot is this match
+var _live: LiveMatch           # online matches only
+var _rival := "RIVAL"
+var _rival_is_bot := false
+var _refused := false          # the server turned this turn's plan down
+var _surrender_ms := -100000
 var _clock := PLAN_SECONDS
 var _advance_serial := 0
 var _feed: Array[String] = []
@@ -97,8 +111,11 @@ func setup(board: CityBoard, hud: ArenaHUD, camera: BoardCamera) -> void:
 		if _phase == Phase.PLAN:
 			_advance())
 	_hud.rematch_pressed.connect(_start_match)
-	_hud.exit_pressed.connect(_exit)
-	_start_match()
+	_hud.exit_pressed.connect(_on_exit_pressed)
+	if MatchSession.mode == MatchSession.Mode.ONLINE:
+		_start_online()
+	else:
+		_start_match()
 
 
 # --- Match ---------------------------------------------------------------------
@@ -107,9 +124,12 @@ func _start_match() -> void:
 	Engine.time_scale = 1.0
 	_hud.hide_result()
 	_squad = SquadStore.get_squad()
-	var seed := randi() & 0x7FFFFFFF
-	var enemy_data := BotSquads.pick(seed)
-	var section := TokyoMap.arena_section(seed)
+	_level = PracticeLevel.current()
+	_hud.set_rival("BOT · %s" % BotLevels.name_of(_level).to_upper())
+	var seed := MatchSession.local_seed if MatchSession.local_seed >= 0 else randi() & 0x7FFFFFFF
+	MatchSession.local_seed = -1   # a rematch is a new map
+	var enemy_data := BotSquads.pick(seed, _level)
+	var section := ArenaPool.pick(seed)
 	if section.is_empty():
 		section = TokyoMap.random_section(seed)
 	# Screen-down on the board is toward the camera: our squad starts there.
@@ -121,6 +141,13 @@ func _start_match() -> void:
 	_salt_base = randi()
 	_turn = 1
 	Visibility.apply_view(_ms, Visibility.encode_view(_truth, _team, _salt(0), true), OFFBOARD)
+	_show_board()
+	_hud.toast("FIGHT!", "%s bot · %s" % [BotLevels.name_of(_level), TokyoMap.place_name(_ms.section)], 1.4)
+	_begin_turn()
+
+
+## Puts `_ms` on the board, with fresh hands.
+func _show_board() -> void:
 	_board.set_city(_ms)
 	_board.set_placed(_ms)
 	_shown_destroyed = []
@@ -134,8 +161,126 @@ func _start_match() -> void:
 		_decks.append(ArenaRules.new_deck(u))
 	_feed.clear()
 	_hud.set_feed([])
-	_hud.toast("FIGHT!", TokyoMap.place_name(_ms.section), 1.4)
+
+
+## Joins the server's live match MatchSession points at (also mid-match).
+func _start_online() -> void:
+	_phase = Phase.WAIT
+	_hud.set_online()
+	_hud.set_locked(true)
+	_hud.set_hint("Connecting…")
+	_live = LiveMatch.new()
+	_live.name = "LiveMatch"
+	add_child(_live)
+	_live.submit_refused.connect(_on_submit_refused)
+	_live.waiting.connect(func(code: String) -> void: _hud.set_hint("Waiting for your friend · room code %s" % code))
+	_live.lost.connect(func(reason: String) -> void:
+		if _phase != Phase.OVER:
+			_phase = Phase.OVER
+			_hud.show_result("DISCONNECTED", reason, ArenaHUD.TEXT))
+	var body := await _live.open()
+	if not is_inside_tree():
+		return
+	if body.is_empty():
+		_phase = Phase.OVER
+		_hud.show_result("NO CONNECTION", "%s\nThe match goes on: rejoin it from the Hangar." % _live.last_error, ArenaHUD.TEXT)
+		return
+	_team = _live.team
+	_turn = _live.turn
+	BoardUnits.own_team = _team
+	_presenter.team = _team
+	# Our side of the map is at the bottom of the screen for both players.
+	if _team == 1:
+		_camera.yaw += PI
+	var names: Variant = body.get("players")
+	if names is Array and (names as Array).size() == 2 and str(names[1 - _team]) != "":
+		_rival = str(names[1 - _team])
+	if body.get("bot") is Dictionary and not (body["bot"] as Dictionary).is_empty():
+		_rival_is_bot = true
+		_rival = "BOT · %s" % BotLevels.name_of(str(body["bot"].get("level", ""))).to_upper()
+	_hud.set_rival(_rival)
+	var teams: Array = body["teams"]
+	var squads: Array = [PlanCodec.decode_squad(teams[0]), PlanCodec.decode_squad(teams[1])]
+	_squad = squads[_team]
+	_ms = MatchRunner.build_match(squads[0], squads[1], 1, TokyoMap.section_from(body.get("map")))
+	_player_states = _ms.teams[_team]
+	_enemy_states = _ms.teams[1 - _team]
+	if body.get("view") is Dictionary:
+		Visibility.apply_view(_ms, body["view"], OFFBOARD)
+	_show_board()
+	if not _live.over.is_empty():
+		_show_over(int(_live.over["winner"]))
+		return
+	_hud.toast("FIGHT!" if _turn == 1 else "TURN %d" % _turn, "vs %s · %s" % [_rival, TokyoMap.place_name(_ms.section)], 1.4)
 	_begin_turn()
+
+
+## Online, every frame: the server's clock, the buzzer, and results to show.
+func _process_online() -> void:
+	if _phase == Phase.OVER or _phase == Phase.RESOLVE or _ms == null:
+		return
+	var left := _live.seconds_left()
+	_clock = maxf(0.0, left)
+	var result := _live.next_result()
+	if not result.is_empty():
+		_play_result(result)
+		return
+	if not _live.over.is_empty():
+		_show_over(int(_live.over["winner"]))
+		return
+	if _phase == Phase.PLAN and _plan != null and not _refused and left >= 0.0 and left <= AUTO_LOCK_SEC:
+		_resolve()
+	_refresh_top()
+
+
+## Plays back a turn the server resolved, then plans the next one.
+func _play_result(result: Dictionary) -> void:
+	if _phase == Phase.PLAN:
+		_close_planning()   # the server's clock was ahead of ours
+	_phase = Phase.RESOLVE
+	_turn = _live.turn
+	_refresh_top()
+	_hud.set_hint("")
+	_hud.toast("GO!", "Turn %d plays out" % _turn, 0.45)
+	_units_view.learn_rivals(_enemy_states, result.get("rivals", []), _ms.all_units())
+	await _play_frames(result.get("frames", []))
+	if not is_inside_tree() or _phase == Phase.OVER:
+		return
+	var winner := int(result.get("winner", -1))
+	_live.turn_done()
+	if winner != -1:
+		# The closing message brings the reason and the trophies.
+		for i in 40:
+			if not _live.over.is_empty():
+				break
+			await get_tree().create_timer(0.05).timeout
+			if not is_inside_tree():
+				return
+		_show_over(winner)
+		return
+	_turn = _live.turn
+	_units_view.refresh()
+	_begin_turn()
+
+
+func _on_submit_refused(reason: String) -> void:
+	if _phase != Phase.WAIT:
+		return
+	_hud.toast("Plan refused", reason, 1.6)
+	_begin_turn()
+	_refused = true   # no automatic second try at the buzzer
+
+
+func _on_exit_pressed() -> void:
+	if _live == null or _phase == Phase.OVER or not _live.is_connected_now():
+		_exit()
+		return
+	var now := Time.get_ticks_msec()
+	if now - _surrender_ms > SURRENDER_SEC * 1000.0:
+		_surrender_ms = now
+		_hud.toast("Surrender?", "Tap the cross again to give up", SURRENDER_SEC - 0.4)
+		return
+	_live.forfeit()
 
 
 func _salt(n: int) -> int:
@@ -144,6 +289,7 @@ func _salt(n: int) -> int:
 
 func _begin_turn() -> void:
 	_phase = Phase.PLAN
+	_refused = false
 	_plan = TurnPlan.new(_squad)
 	_done.clear()
 	for u in _player_states:
@@ -215,6 +361,9 @@ func _check_full() -> void:
 
 func _process(delta: float) -> void:
 	_units_view.tag_area = _hud.field_rect()
+	if _live != null:
+		_process_online()
+		return
 	if _phase != Phase.PLAN or _plan == null:
 		return
 	_clock -= delta
@@ -531,7 +680,19 @@ func _refresh_top() -> void:
 	var rival: Array = []
 	for e in _enemy_states:
 		rival.append(not e.is_bailed)
-	var clock := "PLAN 0:%02d" % int(ceil(_clock)) if _phase == Phase.PLAN else ("PLAYING" if _phase == Phase.RESOLVE else "")
+	var clock := ""
+	match _phase:
+		Phase.PLAN:
+			clock = "PLAN %d:%02d" % [int(ceil(_clock)) / 60, int(ceil(_clock)) % 60]
+		Phase.WAIT:
+			clock = "LOCKED %d:%02d" % [int(ceil(_clock)) / 60, int(ceil(_clock)) % 60]
+		Phase.RESOLVE:
+			clock = "PLAYING"
+	if _live != null and _phase in [Phase.PLAN, Phase.WAIT]:
+		if not _live.is_connected_now():
+			clock = "RECONNECTING…"
+		_hud.set_rival(_rival + ("" if _rival_is_bot else
+			(" · AWAY" if not _live.opponent_online and _live.opponent_seen else (" · READY" if _live.opponent_locked else ""))))
 	_hud.set_top(_turn, clock, own, rival)
 
 
@@ -582,30 +743,19 @@ func _draw_overlays(finger := Vector2.INF) -> void:
 func _resolve() -> void:
 	if _phase != Phase.PLAN:
 		return
+	_close_planning()
+	if _live != null:
+		_phase = Phase.WAIT
+		_live.submit(_plan)
+		_hud.set_hint("Locked in" if _rival_is_bot else "Locked in · waiting for %s" % _rival)
+		_refresh_top()
+		return
 	_phase = Phase.RESOLVE
-	_advance_serial += 1
-	_drawing = false
-	_hud.set_hand_floating(false)
-	_hud.set_locked(true)
-	_hud.set_hint("")
-	_plan.sanitize(_ms, _player_states)
-	var rows := _plan_rows()
-	_units_view.set_focus_unit(null)
-	_units_view.set_selected(null)
-	_units_view.clear_ghost()
-	_draw_overlays()
-	_hud.set_resolve_rows(rows)
 	_refresh_top()
 	_hud.toast("GO!", "Turn %d plays out" % _turn, 0.45)
-	var enemy_plan := EnemyAI.plan_for(_truth, 1 - _team, _turn)
+	var enemy_plan := EnemyAI.plan_for(_truth, 1 - _team, _turn, _level)
 	var frames := MatchRunner.record_turn(_truth, _plan, enemy_plan, func(n: int) -> int: return _salt(n))
-	await get_tree().create_timer(0.5).timeout
-	_board.clear_overlays()
-	Engine.time_scale = REPLAY_SPEED
-	_presenter.play_speed = REPLAY_SPEED
-	await _replay(frames[_team])
-	_presenter.play_speed = 1.0
-	Engine.time_scale = 1.0
+	await _play_frames(frames[_team])
 	if not is_inside_tree():
 		return
 	var winner := MatchRunner.winner(_truth)
@@ -620,6 +770,34 @@ func _resolve() -> void:
 	_board.set_placed(_ms)
 	_sync_destroyed()
 	_begin_turn()
+
+
+## Ends planning: the plan is final, and the panel shows it as it will play.
+func _close_planning() -> void:
+	_phase = Phase.RESOLVE
+	_advance_serial += 1
+	_drawing = false
+	_hud.set_hand_floating(false)
+	_hud.set_locked(true)
+	_hud.set_hint("")
+	_plan.sanitize(_ms, _player_states)
+	var rows := _plan_rows()
+	_units_view.set_focus_unit(null)
+	_units_view.set_selected(null)
+	_units_view.clear_ghost()
+	_draw_overlays()
+	_hud.set_resolve_rows(rows)
+
+
+## Plays one turn's frames of our side, a little faster than real time.
+func _play_frames(frames: Array) -> void:
+	await get_tree().create_timer(0.5).timeout
+	_board.clear_overlays()
+	Engine.time_scale = REPLAY_SPEED
+	_presenter.play_speed = REPLAY_SPEED
+	await _replay(frames)
+	_presenter.play_speed = 1.0
+	Engine.time_scale = 1.0
 
 
 func _plan_rows() -> Array:
@@ -700,7 +878,7 @@ func _add_feed(events: Array) -> void:
 		var phase := int(ev.get("phase", -1))
 		if phase != CombatEvent.Phase.ATTACK and phase != CombatEvent.Phase.RESOLUTION:
 			continue
-		var msg := str(ev.get("message", "")).replace("T0.", "").replace("T1.", "Rival ")
+		var msg := str(ev.get("message", "")).replace("T%d." % _team, "").replace("T%d." % (1 - _team), "Rival ")
 		_feed.append(msg)
 	while _feed.size() > 2:
 		_feed.pop_front()
@@ -735,10 +913,25 @@ func _show_over(winner: int) -> void:
 		_hud.show_result("DEFEAT", "Turn %d" % _turn, ArenaHUD.RED)
 	if _camera != null:
 		_camera.shake(0.6)
+	if _live != null:
+		_hud.set_locked(true)
+		_hud.set_hint("")
+		_hud.add_result_line("Against %s" % _rival)
+		if _live.over_text() != "":
+			_hud.add_result_line(_live.over_text())
+		var paid := await WalletClient.settle(self, result, "practice", _live.match_id)
+		if is_inside_tree():
+			_hud.show_reward(int(paid.get("paid", 0)), str(paid.get("note", "")))
+			_hud.show_xp(paid.get("xp", {}))
+		return
+	var next := PracticeLevel.record(_level, result)
+	if next != "":
+		_hud.add_result_line(next)
 	# Coins live on the server account: an arena match claims practice coins.
 	var got := await WalletClient.settle(self, result, "practice")
 	if is_inside_tree():
 		_hud.show_reward(int(got.get("paid", 0)), str(got.get("note", "")))
+		_hud.show_xp(got.get("xp", {}))
 
 
 func _exit() -> void:
@@ -752,3 +945,4 @@ func _exit() -> void:
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
+	BoardUnits.own_team = 0

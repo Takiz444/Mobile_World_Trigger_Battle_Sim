@@ -79,6 +79,7 @@ func _ready() -> void:
 		return
 
 	SquadStore.persist = false
+	PracticeLevel.persist = false
 	Wallet.persist = false   # nor the player's coins
 	WalletClient.offline = true   # and never claim coins from a real server
 	HangarUI.offline = true

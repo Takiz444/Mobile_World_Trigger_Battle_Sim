@@ -31,6 +31,10 @@ const TROPHY_MIN := 20
 const TROPHY_MAX := 40
 ## Trophy gap (opponent - you) worth one extra trophy.
 const TROPHY_GAP_STEP := 12
+## A win over a bot that filled the seat, and how far such wins can carry: just
+## below the first arena, which takes a win over a player.
+const BOT_TROPHIES := 15
+const BOT_TROPHY_CAP := 299
 
 # --- Live match clock --------------------------------------------------------
 # A live match targets ~6-8 minutes: short simultaneous planning windows,

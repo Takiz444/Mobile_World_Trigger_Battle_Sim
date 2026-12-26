@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://test/match_flow_headed.gd" id="1"]
+
+[node name="MatchFlow" type="Node"]
+script = ExtResource("1")

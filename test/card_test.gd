@@ -102,7 +102,8 @@ static func rules_fingerprint() -> String:
 		parts.append([n, row])
 	for script in [TurnEngine, TurnPlan, CityGeometry, Visibility, MatchState, Talents, ArenaRules]:
 		var consts: Dictionary = (script as Script).get_script_constant_map()
-		var keys: Array = consts.keys()
+		# As Strings: StringNames sort by where they are in memory, not by letter.
+		var keys: Array = consts.keys().map(func(k: StringName) -> String: return String(k))
 		keys.sort()
 		for k in keys:
 			if typeof(consts[k]) in [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]:
@@ -429,6 +430,11 @@ func _bot_squads() -> void:
 		_check(fielded.has(card.card_name), "some rival carries %s" % card.card_name)
 	var a := PlanCodec.encode_squad(BotSquads.pick(9))
 	_check(a == PlanCodec.encode_squad(BotSquads.pick(9)) and PlanCodec.validate_squad(a) == "", "the same seed fields the same rivals, a legal squad")
+	var starter: Array = PlanCodec.encode_squad(TriggerLibrary.sample_units())
+	var fresh := range(20).map(func(seed: int) -> int:
+		var easy: Array = PlanCodec.encode_squad(BotSquads.pick(seed, BotLevels.EASY))
+		return range(3).filter(func(k: int) -> bool: return easy[k]["main"] != starter[k]["main"]).size())
+	_check(fresh.all(func(n: int) -> bool: return n == 1), "an easy bot brings one build and two starter loadouts")
 
 
 func _bots_use_them() -> void:

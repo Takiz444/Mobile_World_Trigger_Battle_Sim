@@ -22,7 +22,8 @@ extends RefCounted
 ## streets its squad has not looked at for longest.
 ##
 ## `traits` is the place for skill tiers and personalities: every knob of
-## the scoring is in TRAITS, and a caller can override any of them.
+## the scoring is in TRAITS, and a caller can override any of them. BotLevels
+## holds the ones that make an easy, a normal and a hard opponent.
 
 const TRAITS := {
 	"aggression": 1.0,   # weight of the damage it could do
@@ -31,6 +32,10 @@ const TRAITS := {
 	"stealth": 0.5,      # chance to hide from radar on a turn without a shot
 	"noise": 2.0,        # random spread between places of similar worth
 	"samples": 12,       # places tried around the character, besides its route
+	"reaction": 0.0,     # up to this many seconds into the turn before it attacks at all
+	"shots": 12,         # most attacks one character plans in a turn
+	"guard": 1.0,        # chance per character and turn that it thinks of its Shield
+	"memory": 2,         # turns a spot where it lost an enemy is worth going back to
 }
 
 const OFFBOARD := Vector2(-9999, -9999)
@@ -45,8 +50,6 @@ const PING := 0.5
 const GUESS := 0.25
 ## Radar turns in one place after which it looks for an enemy off the street.
 const CAMP_TURNS := 2
-## Turns a remembered spot is worth going back to.
-const MEMORY_TURNS := 2
 ## Damage per second it expects from an enemy that has a line to it, and how
 ## far it expects an enemy to shoot (it does not know their triggers).
 const THREAT := 7.0
@@ -102,6 +105,8 @@ var _taken: Array = []        # per squad mate planned so far: where it is every
 var _quiet := 0
 var _weapons: Array[TriggerCard] = []   # of the character being planned
 var _taste := {}                        # card -> how much it fancies it this turn (about 1)
+var _guards := true                     # whether that one uses its Shield
+var _late := 0.0                        # when that one's first attack may start
 
 
 ## `city` only lends its map (public: every client draws it). `seed` is any
@@ -259,7 +264,7 @@ func _known_enemies(turn: int) -> Array:
 		var age := turn - int(s["turn"])
 		var at := Vector2(float(s["pos"][0]), float(s["pos"][1]))
 		var level := int(s["level"])
-		if age > MEMORY_TURNS or (age > 0 and _would_notice(at, level)):
+		if age > int(traits["memory"]) or (age > 0 and _would_notice(at, level)):
 			continue
 		out.append({ "index": i, "pos": at, "level": level, "hp": int(s["hp"]),
 			"sure": float(s["sure"]) if age == 0 else GUESS, "claimed": 0.0 })
@@ -288,6 +293,8 @@ func _best_option(us: UnitState, turn: int) -> Dictionary:
 	_taste.clear()
 	for card in _weapons:
 		_taste[card] = 1.0 + (_rng.randf() - 0.5) * 2.0 * MIX
+	_guards = float(traits["guard"]) >= 1.0 or _rng.randf() < float(traits["guard"])
+	_late = float(traits["reaction"]) * _rng.randf() if float(traits["reaction"]) > 0.0 else 0.0
 	var goal := _goal_for(us, turn)
 	var best := {}
 	for moves in _places(us, goal):
@@ -575,7 +582,7 @@ func _good_range(distance: float) -> float:
 func _fill_actions(us: UnitState, at: Array, move_end: float, clear: Array, danger: Array, goal: Dictionary) -> Dictionary:
 	var data := us.unit_data
 	var limit := TurnPlan.TURN_SECONDS - LANE_SLACK
-	var shield := _card_of(data, TriggerCard.CardType.SHIELD)
+	var shield := _card_of(data, TriggerCard.CardType.SHIELD) if _guards else null
 	var look := _go(TriggerLibrary.get_look_card(), _watch_spot(at.back(), clear.back(), goal), 0)
 	var acts: Array = [look]
 	var t := look.card.action_time / data.tempo
@@ -583,7 +590,8 @@ func _fill_actions(us: UnitState, at: Array, move_end: float, clear: Array, dang
 	var covered: Array = []   # shielded [from, to]
 	var trion := us.trion_hp
 	while true:
-		var shot := _best_shot(us, at, clear, t, limit, trion, out["claims"])
+		var shot := _best_shot(us, at, clear, maxf(t, _late), limit, trion, out["claims"]) \
+			if int(out["shots"]) < int(traits["shots"]) else {}
 		var until: float = limit if shot.is_empty() else float(shot["start"])
 		if not shot.is_empty() and shield != null:
 			# Is keeping the shield up worth more than this shot?

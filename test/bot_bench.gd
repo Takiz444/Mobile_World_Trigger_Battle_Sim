@@ -8,27 +8,38 @@ extends Node
 ## map=zone   a whole battle zone, everyone at a random spot, up to 20 turns
 ## ai=PATH    plan with another script that has EnemyAI's plan_for (to
 ##            compare with an older version kept outside the project)
-## vs=PATH    the other side plans with that script instead: which side is
+## ai=LEVEL   plan at a BotLevels level (easy, normal, hard), or as the
+##            simple scripted player (naive), or with traits of its own:
+##            ai='{"reaction":1.5,"shots":2}'
+## vs=PATH    (or a level, or naive) the other side plans with that script instead: which side is
 ##            which changes with every seed, and wins are counted per script
+## squads=...  starter (default: both sides), picked (both sides the same
+##            BotSquads), rival (ai: starter, vs: BotSquads, as a new player
+##            meets them)
 ## verbose=1  also prints every turn of a stalled match (2: of all)
 ##
 ## A match is "stalled" when STALL_TURNS turns in a row pass without damage
 ## from a hit (Trion spent on the bot's own triggers does not count).
 
+const Naive := preload("res://test/naive_player.gd")
 const STALL_TURNS := 3
 const CAPS := { "arena": 10, "zone": 20 }
+static var squads := "starter"
+static var rival_level := ""
 ## Where the arena puts team 0 (ArenaController: toward the camera, yaw 45).
 const HOME := Vector2(0.70710678, 0.70710678)
 
 
 func _ready() -> void:
-	var opt := { "map": "arena", "from": "1", "count": "50", "ai": "", "vs": "", "verbose": "0" }
+	var opt := { "map": "arena", "from": "1", "count": "50", "ai": "", "vs": "", "verbose": "0", "squads": "starter" }
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
 			opt[kv[0]] = kv[1]
-	var ai: GDScript = EnemyAI if opt["ai"] == "" else load(opt["ai"])
-	var vs: GDScript = ai if opt["vs"] == "" else load(opt["vs"])
+	squads = opt["squads"]
+	rival_level = opt["vs"] if squads == "rival" else ""
+	var ai: Variant = side(opt["ai"])
+	var vs: Variant = ai if opt["vs"] == "" else side(opt["vs"])
 	if ai == null or vs == null:
 		get_tree().quit(1)
 		return
@@ -46,14 +57,42 @@ func _ready() -> void:
 	get_tree().quit(0)
 
 
+## What plays one side: something with plan_for (see `ai` above).
+static func side(what: String) -> Variant:
+	if what == "":
+		return EnemyAI
+	if what == "naive":
+		return Naive
+	if BotLevels.is_level(what):
+		return TraitSide.new(BotLevels.traits(what))
+	if what.begins_with("{"):
+		return TraitSide.new(JSON.parse_string(what))
+	return load(what)
+
+
+class TraitSide extends RefCounted:
+	var traits: Dictionary
+
+	func _init(p_traits: Dictionary) -> void:
+		traits = BotBrain.TRAITS.merged(p_traits, true)
+
+	func plan_for(truth: MatchState, team: int, turn: int) -> TurnPlan:
+		EnemyAI.brain(truth, team).traits = traits
+		return EnemyAI.plan_for(truth, team, turn)
+
+
 static func build(map: String, seed: int) -> MatchState:
-	var squads: Array = [TriggerLibrary.sample_units(), TriggerLibrary.sample_units()]
-	for squad in squads:
+	var sides: Array = []
+	for team in 2:
+		# (_ready puts `ai` on team 0 for even seeds.)
+		var starter := squads == "starter" or (squads == "rival" and team == seed % 2)
+		sides.append(TriggerLibrary.sample_units() if starter else BotSquads.pick(seed, rival_level))
+	for squad in sides:
 		for u in squad:
 			(u as UnitData).ensure_slot_arrays()
 	if map == "arena":
-		return MatchRunner.build_match(squads[0], squads[1], seed, TokyoMap.arena_section(seed), HOME)
-	return MatchRunner.build_match(squads[0], squads[1], seed, TokyoMap.random_section(seed))
+		return MatchRunner.build_match(sides[0], sides[1], seed, TokyoMap.arena_section(seed), HOME)
+	return MatchRunner.build_match(sides[0], sides[1], seed, TokyoMap.random_section(seed))
 
 
 ## One whole match, team t planned by `ais[t]` (a script with plan_for). Every plan also goes through

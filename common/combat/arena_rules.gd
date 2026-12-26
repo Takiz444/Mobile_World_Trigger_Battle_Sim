@@ -152,6 +152,7 @@ static func play(plan: TurnPlan, ms: MatchState, us: UnitState, unit: int, card:
 		if p == Vector2.INF:
 			var e := nearest_known(enemies, where["pos"], offboard)
 			p = known_pos(enemies[e], offboard) if e != -1 else (where["pos"] as Vector2) + us.forward() * 6.0
+			p = p.clamp(ms.bounds().position, ms.bounds().end)   # facing the edge of the map
 		a.set_point(p, 0)
 	elif card.places != "":
 		var p: Vector2 = aim.point if aim.aimed else where["pos"]

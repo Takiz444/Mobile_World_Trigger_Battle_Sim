@@ -246,7 +246,7 @@ func _enter_step(step: int) -> void:
 			_set_prompt(
 				"TURN 2 · STEP 5/%d" % TOTAL_STEPS,
 				"Chain a Counter-Attack",
-				"Actions in the same lane run back-to-back. Tap 'Asteroid' below to fire right after your Shield drops (1.5 s + 1.4 s fits this 5 s turn)."
+				"Actions in the same lane run back-to-back. Tap 'Asteroid' below to fire right after your Shield drops (1.5 s + 1.5 s fits this 5 s turn)."
 			)
 
 		Step.T2_AIM_BOT:
@@ -260,7 +260,7 @@ func _enter_step(step: int) -> void:
 			_set_prompt(
 				"TURN 2 · STEP 7/%d" % TOTAL_STEPS,
 				"Block & Fire Back!",
-				"Shield blocks first (0.0–1.5 s), then Asteroid counter-fires (1.5–2.9 s). Tap 'Submit Turn' to watch it play out!"
+				"Shield blocks first (0.0–1.5 s), then Asteroid counter-fires (1.5–3.0 s). Tap 'Submit Turn' to watch it play out!"
 			)
 
 		Step.T3_TAP_MOVE:

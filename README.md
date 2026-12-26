@@ -243,6 +243,13 @@ line) switches the whole game between the pixel look and the classic one.
   WebSocket (`TT_LIVE_PORT`, default `TT_PORT + 1`) instead of polled.
 - 8-turn cap with a tiebreak (units standing, then Trion left, else draw);
   surrender; a player auto-filled 2 turns in a row forfeits (AFK).
+- **Bots fill empty queues:** nobody found in 15 s means a match against a
+  bot, marked BOT everywhere. New players meet the easy one; three wins in a
+  row bring the next level, two losses the one below. Bot matches never touch
+  the rating, and their coins, XP and trophies stop at a daily limit (trophies
+  also below the first arena).
+- **Agent Level:** every match gives XP, once. Levels bring coins, titles and
+  free picks in the Shop, never stronger characters.
 - **Trophies & arenas** on top of the hidden rating: ±20–40 per match, arena
   floors, season soft reset (`POST /admin/season/reset`, needs `TT_ADMIN_KEY`).
 - Matchmaking pairs by hidden rating with a search window that widens while
@@ -358,7 +365,9 @@ line) switches the whole game between the pixel look and the classic one.
 **Local play:** open the project in Godot and press F5 (main scene is the
 Welcome screen; Continue as guest leads to the Hangar). Hangar → Home →
 **Practice** has the landscape practice match (BATTLE), **Play Tutorial**, and
-**Arena (portrait)**. The portrait arena also runs on its own:
+**Arena (portrait)**, against an easy, normal or hard bot (Auto follows your
+results). With the phone upright the Hangar has its own layout, and live and
+practice matches are played in the portrait arena. The portrait arena also runs on its own:
 `godot --path . res://levels/arena/arena.tscn`.
 
 **Flow:**
@@ -409,6 +418,7 @@ godot --headless --path . res://server/server.tscn
 #   TT_PORT=9090               change the port (default 8080)
 #   TT_TURN_TIMEOUT_SEC=60     turn timer before auto-fill (default 43200 = 12h)
 #   TT_DATA_FILE=matches.json  where matches are saved (default user://matches.json)
+#   TT_BOT_WAIT_SEC=15         a search nobody answers gets a labelled bot after this (-1: never)
 #   TT_LIVE_PORT=8081          live WebSocket port (default TT_PORT + 1)
 #   TT_PUBLIC_LIVE_URL=wss://play.example.com/live   advertised to clients
 #   TT_ADMIN_KEY=<secret>      enables /admin endpoints (season reset)

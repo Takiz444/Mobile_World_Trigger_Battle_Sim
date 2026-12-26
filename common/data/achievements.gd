@@ -14,9 +14,9 @@ extends RefCounted
 const TIERS: Array[String] = ["bronze", "silver", "gold"]
 
 const BADGES: Array[Dictionary] = [
-	{ "id": "first_sortie", "name": "First Sortie", "tier": "bronze", "stat": "played", "goal": 1,
+	{ "id": "first_sortie", "name": "First Sortie", "tier": "bronze", "stat": "any_played", "goal": 1,
 		"desc": "Finish your first match." },
-	{ "id": "first_win", "name": "First Victory", "tier": "bronze", "stat": "wins", "goal": 1,
+	{ "id": "first_win", "name": "First Victory", "tier": "bronze", "stat": "any_wins", "goal": 1,
 		"desc": "Win a match." },
 	{ "id": "ranked_debut", "name": "Ranked Debut", "tier": "bronze", "stat": "ranked_wins", "goal": 1,
 		"desc": "Win a ranked match." },
@@ -71,6 +71,9 @@ static func totals(acc: Dictionary) -> Dictionary:
 	return {
 		"played": int(st.get("played", 0)),
 		"wins": int(st.get("wins", 0)),
+		# With the matches against online bots; every other total leaves them out.
+		"any_played": int(st.get("played", 0)) + int(st.get("bot_played", 0)),
+		"any_wins": int(st.get("wins", 0)) + int(st.get("bot_wins", 0)),
 		"best_streak": int(st.get("best_streak", 0)),
 		"takedowns": int(st.get("takedowns", 0)),
 		"ranked_wins": int(acc.get("wins", 0)),

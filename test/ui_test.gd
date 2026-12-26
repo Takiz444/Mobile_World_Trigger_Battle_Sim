@@ -16,6 +16,7 @@ func _run() -> void:
 	var root := get_tree().root
 	var process_frame := get_tree().process_frame
 	SquadStore.persist = false
+	PracticeLevel.persist = false
 	Wallet.persist = false   # nor the player's coins
 	WalletClient.offline = true   # and never claim coins from a real server
 	HangarUI.offline = true

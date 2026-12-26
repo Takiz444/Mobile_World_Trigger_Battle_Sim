@@ -16,8 +16,12 @@ extends Node
 ## starter squad instead of the one saved in the Hangar, TT_PRACTICE_SEED
 ## fixes the first match.
 ##
-## GET  /practice           {service, version}
-## POST /practice/new       {}                          a fresh match
+## TT_PRACTICE_LEVEL sets the bot's level when a request names none.
+##
+## GET  /practice           {service, version, levels: [{id, name, pitch}], level}
+## POST /practice/new       {level?: "easy" | "normal" | "hard"}
+##                          a fresh match; without a level an easy bot. The
+##                          answer and GET /practice/match say which: "level"
 ## GET  /practice/match     ?match=                      the same match again
 ## POST /practice/play      {match, unit, slot, target | point, level, preview}
 ## POST /practice/walk      {match, unit, points, extend, preview}
@@ -36,6 +40,8 @@ var port := DEFAULT_PORT
 ## Seed of the next match, or -1 for a random one.
 var next_seed := -1
 var squad: Array[UnitData] = []
+## The bot's level when a request names none.
+var default_level := BotLevels.EASY
 
 var _http := HttpServer.new()
 var _matches := {}        # id -> PracticeMatch, oldest first
@@ -48,6 +54,7 @@ func _ready() -> void:
 		port = int(OS.get_environment("TT_PRACTICE_PORT"))
 	if OS.get_environment("TT_PRACTICE_SEED").is_valid_int():
 		next_seed = int(OS.get_environment("TT_PRACTICE_SEED"))
+	default_level = BotLevels.clean(OS.get_environment("TT_PRACTICE_LEVEL"), default_level)
 	if squad.is_empty():
 		squad = TriggerLibrary.sample_units() if OS.get_environment("TT_PRACTICE_SQUAD") == "starter" else SquadStore.get_squad()
 	for u in squad:
@@ -83,9 +90,13 @@ func _handle(method: String, path: String, body: Dictionary, ctx: Dictionary) ->
 
 func _route(method: String, path: String, body: Dictionary) -> Dictionary:
 	if method == "GET" and path == "/practice":
-		return _ok({ "service": "trion-practice", "version": VERSION })
+		return _ok({ "service": "trion-practice", "version": VERSION, "level": default_level,
+			"levels": BotLevels.IDS.map(func(id: String) -> Dictionary:
+				return { "id": id, "name": BotLevels.LEVELS[id]["name"], "pitch": BotLevels.LEVELS[id]["pitch"] }) })
 	if method == "POST" and path == "/practice/new":
-		return _ok(_new_match())
+		if body.has("level") and not BotLevels.is_level(body["level"]):
+			return _error(400, "level must be one of: %s" % ", ".join(BotLevels.IDS))
+		return _ok(_new_match(BotLevels.clean(body.get("level"), default_level)))
 	if not (path in ["/practice/match", "/practice/play", "/practice/walk", "/practice/remove", "/practice/undo", "/practice/lock"]):
 		return _error(404, "not found")
 	if (method == "GET") != (path == "/practice/match"):
@@ -151,10 +162,10 @@ func _route(method: String, path: String, body: Dictionary) -> Dictionary:
 	return _ok(m.remove(unit, TurnPlan.MOVE_LANE if lane == "move" else TurnPlan.ACT_LANE, int(body["index"])))
 
 
-func _new_match() -> Dictionary:
+func _new_match(level: String) -> Dictionary:
 	var seed := next_seed if next_seed >= 0 else randi() & 0x7FFFFFFF
 	next_seed = -1
-	var m := PracticeMatch.new(squad, seed)
+	var m := PracticeMatch.new(squad, seed, level)
 	m.id = Crypto.new().generate_random_bytes(12).hex_encode()
 	_matches[m.id] = m
 	while _matches.size() > MAX_MATCHES:

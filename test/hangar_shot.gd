@@ -16,6 +16,7 @@ func _ready() -> void:
 		size = Vector2i(str(args[1]).get_slice("x", 0).to_int(), str(args[1]).get_slice("x", 1).to_int())
 	get_window().size = size
 	SquadStore.persist = false
+	PracticeLevel.persist = false
 	Wallet.persist = false
 	WalletClient.offline = true   # and never claim coins from a real server
 	HangarUI.offline = true

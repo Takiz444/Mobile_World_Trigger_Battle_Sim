@@ -47,6 +47,10 @@ jobs:
         run: godot --headless --path . res://test/online_test.tscn
       - name: Live play
         run: godot --headless --path . res://test/live_test.tscn
+      - name: Bots in matchmaking, levels
+        run: godot --headless --path . res://test/bot_match_test.tscn
+      - name: Portrait online play
+        run: godot --headless --path . res://test/arena_online_test.tscn
       - name: Accounts and profiles
         run: godot --headless --path . res://test/account_test.tscn
       - name: Auth0 sign-in (fake Auth0)

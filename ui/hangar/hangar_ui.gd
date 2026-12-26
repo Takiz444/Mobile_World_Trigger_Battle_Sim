@@ -24,6 +24,13 @@ const NAV := [
 	{ "id": "profile", "label": "Profile", "icon": "profile" },
 ]
 const SIDEBAR_W := 212.0
+## Layout sizes: the wide one, and the one for a phone held upright (Home,
+## the search and the match-found splash are laid out for it; the other pages
+## are shown at PAGE_SIZE.x wide, scaled down).
+const WIDE := Vector2i(1280, 720)
+const UPRIGHT := Vector2i(390, 844)
+const PAGE_W := 1010.0
+const NAV_H := 58.0
 const DELETE_CONFIRM_MS := 4000
 
 var units: Array[UnitData] = []
@@ -38,6 +45,8 @@ var _nav_pill: Panel
 var _player_badge: UiKit.UnitBadge
 var _player_name: Label
 var _player_rank: Label
+var _level_bar: LevelBar
+var _levels: LevelsOverlay
 var _coins: CoinCounter
 var _sign_in_btn: Button
 var _delete_btn: Button
@@ -54,6 +63,10 @@ var resumable: Array = []
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	UiKit.portrait = _is_upright()
+	if UiKit.portrait:
+		get_tree().root.content_scale_size = UPRIGHT
+	get_tree().root.size_changed.connect(_on_window_resized)
 	UiTheme.install(get_tree())
 	GameStyle.apply_menu(self)
 	MatchSession.test_stage = false
@@ -74,19 +87,40 @@ func _ready() -> void:
 	_check_resumable()
 
 
+func _exit_tree() -> void:
+	get_tree().root.size_changed.disconnect(_on_window_resized)   # the change below is not a turn of the phone
+	if UiKit.portrait:
+		UiKit.portrait = false
+		get_tree().root.content_scale_size = WIDE   # what the other scenes are laid out for
+
+
 # --- Layout -------------------------------------------------------------------
+
+func _is_upright() -> bool:
+	var s := get_window().size
+	return s.y > s.x
+
+
+## Turning the phone lays the menu out again (not while searching).
+func _on_window_resized() -> void:
+	if is_inside_tree() and _is_upright() != UiKit.portrait and not _searching and not _busy and get_tree().current_scene == self:
+		UiTheme.change_scene(get_tree(), "res://ui/hangar/hangar.tscn")
+
 
 func _build() -> void:
 	add_child(BaseFx.backdrop())
-	var row := HBoxContainer.new()
+	var row := UiKit.flow_box(0)
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.add_theme_constant_override("separation", 0)
 	add_child(row)
-	row.add_child(_build_sidebar())
+	row.add_child(_build_top_bar() if UiKit.portrait else _build_sidebar())
 	_content = Control.new()
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_content.clip_contents = true
 	row.add_child(_content)
+	if UiKit.portrait:
+		row.add_child(_build_bottom_nav())
+		_content.resized.connect(_fit_pages)
 	for id in PAGES:
 		var page: BasePage
 		match id:
@@ -106,6 +140,11 @@ func _build() -> void:
 		page.offset_right = -26
 		page.offset_top = 22
 		page.offset_bottom = -20
+		if UiKit.portrait and id == "home":
+			page.offset_left = 12
+			page.offset_right = -12
+			page.offset_top = 8
+			page.offset_bottom = -4
 		page.visible = false
 		_content.add_child(page)
 		page.build()
@@ -114,9 +153,100 @@ func _build() -> void:
 	_queue.hub = self
 	_queue.visible = false
 	add_child(_queue)
+	_levels = LevelsOverlay.new()
+	_levels.visible = false
+	add_child(_levels)
 	_queue.cancel_pressed.connect(func() -> void: _searching = false)
 	_refresh_player_chip()
 	Wallet.listen(_on_wallet)
+
+
+## Upright: the wide pages keep their layout and are scaled to the screen.
+func _fit_pages() -> void:
+	for id in _pages:
+		if id == "home":
+			continue
+		var page: Control = _pages[id]
+		var k := (_content.size.x - 12.0) / PAGE_W
+		page.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		page.position = Vector2(6, 6)
+		page.scale = Vector2(k, k)
+		page.size = Vector2(PAGE_W, (_content.size.y - 10.0) / k)
+
+
+## Upright: who is playing, the level and the coins in one strip.
+func _build_top_bar() -> Control:
+	var bar := PanelContainer.new()
+	var sb := UiTheme.box(Color(0.04, 0.055, 0.095, 0.95), Color(0, 0, 0, 0), 0, 8)
+	sb.border_color = UiTheme.LINE
+	sb.border_width_bottom = 2
+	bar.add_theme_stylebox_override("panel", sb)
+	var col := UiKit.vbox(6)
+	bar.add_child(col)
+	var row := UiKit.hbox(8)
+	col.add_child(row)
+	_player_badge = UiKit.UnitBadge.new("P1", UiTheme.ACCENT, 36)
+	row.add_child(_player_badge)
+	var who := UiKit.vbox(0)
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(who)
+	_player_name = UiKit.bold("", 15)
+	_player_rank = UiTheme.label("", 12, UiTheme.TEXT_DIM)
+	for l in [_player_name, _player_rank]:
+		(l as Label).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		(l as Label).clip_text = true
+		who.add_child(l)
+	_coins = CoinCounter.new(Wallet.balance(), 16, 16)
+	row.add_child(_coins)
+	_level_bar = LevelBar.new(200)
+	col.add_child(_tap_level(_level_bar))
+	# Account links live on the wide sidebar; here Profile leads to them.
+	_sign_in_btn = UiKit.link_button("Sign in", UiTheme.ACCENT, 13)
+	_sign_in_btn.pressed.connect(func() -> void: UiTheme.change_scene(get_tree(), "res://ui/welcome/welcome.tscn"))
+	_delete_btn = UiKit.link_button("Delete account", Color(UiTheme.DANGER, 0.8), 12)
+	_delete_btn.pressed.connect(_on_delete_account_pressed)
+	return bar
+
+
+func _build_bottom_nav() -> Control:
+	var bar := PanelContainer.new()
+	var sb := UiTheme.box(Color(0.04, 0.055, 0.095, 0.95), Color(0, 0, 0, 0), 0, 2)
+	sb.border_color = UiTheme.LINE
+	sb.border_width_top = 2
+	bar.add_theme_stylebox_override("panel", sb)
+	bar.custom_minimum_size = Vector2(0, NAV_H)
+	var row := UiKit.hbox(0)
+	bar.add_child(row)
+	for item in NAV:
+		var b := Button.new()
+		b.icon = UiTheme.hud_icon(str(item["icon"]))
+		b.tooltip_text = str(item["label"])
+		b.flat = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.text = str(item["label"])
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, NAV_H - 6)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_override("font", UiTheme.bold_font())
+		b.add_theme_font_size_override("font_size", 10)
+		b.add_theme_constant_override("icon_max_width", 24)
+		for s in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
+		var id := str(item["id"])
+		b.pressed.connect(_open_profile if id == "profile" else go.bind(id))
+		row.add_child(b)
+		_nav_buttons[id] = b
+	return bar
+
+
+## A level bar that opens the list of what every level brings.
+func _tap_level(bar: LevelBar) -> Control:
+	var hit := UiKit.HoverCard.new(LevelBar.LEVEL_COLOR, Color(0, 0, 0, 0), 4, 0)
+	hit.tooltip_text = "Your Agent Level: see what every level brings"
+	hit.pressed.connect(func() -> void: _levels.open(int(Wallet.progress["level"])))
+	hit.add_child(bar)
+	return hit
 
 
 func _on_wallet() -> void:
@@ -209,6 +339,8 @@ func _build_sidebar() -> Control:
 
 	col.add_child(UiKit.spacer(false))
 
+	_level_bar = LevelBar.new(SIDEBAR_W - 32.0)
+	col.add_child(_tap_level(_level_bar))
 	# Who is playing: badge, name, trophies / arena (opens Profile).
 	var chip := UiKit.HoverCard.new(UiTheme.ACCENT, UiTheme.SURFACE, 12, 10)
 	chip.tooltip_text = "Your rank, win rate, favorite move, and match history"
@@ -355,8 +487,12 @@ func active_preset_name() -> String:
 	return ""
 
 
+## The account saved here, with its ladder standing once the server told it.
 func account() -> Dictionary:
-	return AccountStore.load_for(MatchSession.server_url)
+	var acc := AccountStore.load_for(MatchSession.server_url)
+	if not acc.is_empty():
+		acc.merge(Wallet.rank)
+	return acc
 
 
 func is_signed_in() -> bool:
@@ -380,8 +516,9 @@ func refresh_wallet() -> void:
 		await WalletClient.refresh(_conn.backend)
 
 
-## Buys Shop item `id` on the server. "" on success, else why not.
-func buy_item(id: String) -> String:
+## Buys Shop item `id` on the server (`free`: with a pick from a level). "" on
+## success, else why not.
+func buy_item(id: String, free := false) -> String:
 	if _busy:
 		return "One moment…"
 	_busy = true
@@ -390,7 +527,7 @@ func buy_item(id: String) -> String:
 		why = _conn.last_error if _conn.status == GameConnection.Status.OUTDATED \
 			else "Can't reach the server: coins and Shop items live on your account."
 	else:
-		why = await WalletClient.buy(_conn.backend, id, "Player%04d" % (randi() % 10000))
+		why = await WalletClient.buy(_conn.backend, id, "Player%04d" % (randi() % 10000), free)
 		_refresh_player_chip()
 	_busy = false
 	return why
@@ -426,6 +563,7 @@ func _refresh_player_chip() -> void:
 		_player_rank.text = "Signed in"
 	else:
 		_player_rank.text = "Playing as a guest"
+	_level_bar.show_at(Wallet.progress)
 	_player_rank.tooltip_text = str(saved.get("email", ""))
 	_sign_in_btn.visible = not is_signed_in()
 	_delete_btn.visible = not saved.is_empty()
@@ -454,8 +592,9 @@ func start_practice() -> void:
 	# The battlefield is picked now so the splash can show it; the Training
 	# AI fields the BotSquads pick for it (MatchController).
 	MatchSession.local_seed = randi() & 0x7FFFFFFF
-	_launch({ "mode": "PRACTICE · VS AI", "opponent": "Training AI", "note": "Offline · no clock",
-		"enemy": BotSquads.pick(MatchSession.local_seed), "map": TokyoMap.random_section(MatchSession.local_seed) })
+	var level := PracticeLevel.current()
+	_launch({ "mode": "PRACTICE · VS BOT", "opponent": "Bot · %s" % BotLevels.name_of(level), "bot": level, "note": "Offline · no clock",
+		"enemy": BotSquads.pick(MatchSession.local_seed, level), "map": ArenaPool.pick(MatchSession.local_seed) if UiKit.portrait else TokyoMap.random_section(MatchSession.local_seed) })
 
 
 ## The guided 3-turn tutorial match on the compact courtyard (no account).
@@ -469,7 +608,7 @@ func start_tutorial() -> void:
 	_start_match_scene()
 
 
-## The portrait Clash-style arena against the built-in AI.
+## The portrait Clash-style arena against a bot.
 func start_arena() -> void:
 	if _searching or _busy:
 		return
@@ -584,7 +723,8 @@ func find_ranked(mode: String, guest_name: String) -> void:
 			status(_conn.last_error)
 		return
 	MatchSession.live = str(ticket.get("mode", mode)) == "live"
-	MatchSession.ranked = true
+	var bot: Dictionary = ticket["bot"] if ticket.get("bot") is Dictionary else {}
+	MatchSession.ranked = bot.is_empty()
 	MatchSession.live_url = str(ticket.get("live_url", ""))
 	MatchSession.match_id = str(ticket["match_id"])
 	MatchSession.team = int(ticket["team"])
@@ -592,13 +732,13 @@ func find_ranked(mode: String, guest_name: String) -> void:
 	var scout := await _scout_match()
 	if not is_inside_tree():
 		return
-	_queue.show_battlefield(scout.get("map", {}), scout.get("enemy", []))
+	_queue.show_battlefield(scout.get("map", {}), scout.get("enemy", []), not bot.is_empty())
 	await _queue.show_found()
 	if not is_inside_tree():
 		return
 	var acc := account()
-	_launch({ "mode": "RANKED · %s" % ("LIVE" if MatchSession.live else "SLOW MATCH"),
-		"opponent": "Opponent", "note": "%s · fog of war" % ("%d s turns" % Ladder.LIVE_TURN_SEC if MatchSession.live else "Turns over hours"),
+	_launch({ "mode": "%s · %s" % ["RANKED" if bot.is_empty() else "BOT MATCH", "LIVE" if MatchSession.live else "SLOW MATCH"],
+		"opponent": str(scout.get("name", "Opponent")) if bot.is_empty() else str(bot["name"]), "bot": str(bot.get("level", "")), "note": "%s · fog of war" % ("%d s turns" % Ladder.LIVE_TURN_SEC if MatchSession.live else "Turns over hours"),
 		"rank": str(acc.get("arena", "")), "enemy": scout.get("enemy", []), "map": scout.get("map", {}) })
 
 
@@ -614,6 +754,9 @@ func _scout_match() -> Dictionary:
 	var out := { "map": TokyoMap.section_from(body.get("map")) }
 	var teams: Variant = body.get("teams")
 	var other := 1 - MatchSession.team
+	var names: Variant = body.get("players")
+	if names is Array and (names as Array).size() > other and str(names[other]) != "":
+		out["name"] = str(names[other])
 	if teams is Array and (teams as Array).size() > other and teams[other] is Array:
 		out["enemy"] = PlanCodec.decode_squad(teams[other])
 	return out
@@ -648,15 +791,22 @@ func _search(mode: String, guest_name: String) -> Dictionary:
 static func search_status_text(t: Dictionary) -> String:
 	match str(t.get("status", "")):
 		"found":
-			return "Opponent found!  Getting ready…"
+			return "You play a bot this time." if _has_bot(t) else "Opponent found!  Getting ready…"
 		"matched":
-			return "Opponent found!  Starting the battle…"
+			return "You play a bot. Starting…" if _has_bot(t) else "Opponent found!  Starting the battle…"
 		"expired":
 			return "Reconnecting to the queue…"
 	var others := int(t.get("searching", 1)) - 1
 	if others > 0:
 		return "%d other player%s searching" % [others, "" if others == 1 else "s"]
+	if t.has("bot_in"):
+		return "Nobody else is searching yet"
 	return "Waiting for another player"
+
+
+## Whether a ticket's opponent is a bot.
+static func _has_bot(t: Dictionary) -> bool:
+	return t.get("bot") is Dictionary and not (t["bot"] as Dictionary).is_empty()
 
 
 static func clock(sec: float) -> String:
@@ -677,7 +827,11 @@ func _launch(info: Dictionary) -> void:
 func _start_match_scene() -> void:
 	for u in units:
 		u.ensure_slot_arrays()
-	UiTheme.change_scene(get_tree(), "res://levels/board/main.tscn")
+	# Upright, live matches and practice are played in the portrait arena; the
+	# tutorial, the test stage and slow matches still need the wide board.
+	var slow := MatchSession.mode == MatchSession.Mode.ONLINE and not MatchSession.live
+	var arena := UiKit.portrait and not slow and not MatchSession.tutorial and not MatchSession.test_stage
+	UiTheme.change_scene(get_tree(), "res://levels/arena/arena.tscn" if arena else "res://levels/board/main.tscn")
 
 
 # --- Resume ----------------------------------------------------------------------
