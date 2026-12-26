@@ -26,7 +26,7 @@ var delay: float = 0.0
 func _init(p_card: TriggerCard = null) -> void:
 	card = p_card
 	if card != null:
-		if card.card_name == "Wait":
+		if card.pause:
 			hold = TurnPlan.DEFAULT_WAIT
 		elif card.card_type == TriggerCard.CardType.SHIELD:
 			hold = TurnPlan.DEFAULT_SHIELD_HOLD
@@ -45,7 +45,7 @@ func is_attack() -> bool:
 
 
 func uses_hold() -> bool:
-	return card != null and (card.card_name == "Wait" or card.card_type == TriggerCard.CardType.SHIELD)
+	return card != null and (card.pause or card.card_type == TriggerCard.CardType.SHIELD)
 
 
 ## Whether this attack picks its own target when it fires (no enemy locked
@@ -61,7 +61,7 @@ func needs_target() -> bool:
 		return false
 	if is_attack():
 		return false
-	if TurnPlan.is_move_card(card) or card.card_name == "Look" or card.card_name == "Spider":
+	if TurnPlan.is_move_card(card) or card.takes_spot():
 		return not has_point
 	return false
 

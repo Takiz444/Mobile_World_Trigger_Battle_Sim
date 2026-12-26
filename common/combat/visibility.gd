@@ -42,6 +42,8 @@ const CLOAK_REVEAL_RANGE := 1.5 * HEX
 ## Radar ghost offset range (metres from the true position).
 const PING_MIN := 1.5
 const PING_MAX := 3.5
+## ... and how far off it is at most for a squad with Radar Boost running.
+const PING_SHARP := 0.5
 ## How often the radar re-rolls a contact (seconds): a blip holds still for
 ## this long, then jumps to its next ghost position, instead of twitching on
 ## every simulation tick / replay frame.
@@ -202,16 +204,30 @@ static func team_sees_point(ms: MatchState, team: int, p: Vector2, level: int = 
 	return false
 
 
-## Radar ghost position for an unseen enemy: a few metres off its true
-## position, deterministic per (salt, unit, PING_SECONDS bucket), so a blip
+## What `team`'s radar shows of an enemy it doesn't see: the spot a blip is
+## drawn around, or Vector2.INF for nothing. A Dummy Beacon draws the blip to
+## itself, also while its owner hides with Bagworm; Radar Boost sees through
+## it.
+static func radar_spot(ms: MatchState, team: int, enemy: UnitState, state: int) -> Vector2:
+	if state != State.SIGHT and float(ms.radar_boost[team]) <= 0.0:
+		for b in ms.beacons:
+			if int(b["team"]) == enemy.team and ms.teams[enemy.team][int(b["unit"])] == enemy:
+				return b["pos"]
+	return enemy.pos if state == State.RADAR else Vector2.INF
+
+
+## Radar ghost position for an unseen enemy: a few metres off `spot`
+## (radar_spot), deterministic per (salt, unit, PING_SECONDS bucket), so a blip
 ## stays put for one radar beat and then re-rolls.
-static func radar_ping(ms: MatchState, enemy: UnitState, unit_index: int, salt: int, time: float = 0.0) -> Vector2:
+static func radar_ping(ms: MatchState, enemy: UnitState, unit_index: int, salt: int, time: float = 0.0, spot: Vector2 = Vector2.INF) -> Vector2:
 	var beat := int(floor(maxf(time, 0.0) / PING_SECONDS))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = salt * 1000003 + enemy.team * 7919 + unit_index * 104729 + beat * 2654435761
 	var angle := rng.randf_range(-PI, PI)
 	var dist := rng.randf_range(PING_MIN, PING_MAX)
-	var p := enemy.pos + Vector2.from_angle(angle) * dist
+	if float(ms.radar_boost[1 - enemy.team]) > 0.0:
+		dist *= PING_SHARP / PING_MAX
+	var p := (spot if spot != Vector2.INF else enemy.pos) + Vector2.from_angle(angle) * dist
 	var b := ms.bounds().grow(-0.5)
 	return Vector2(clampf(p.x, b.position.x, b.end.x), clampf(p.y, b.position.y, b.end.y))
 
@@ -231,6 +247,10 @@ static func encode_view(ms: MatchState, team: int, salt: int, fog_wires: bool = 
 	var index := 0
 	for u in ms.all_units():
 		var vis: int = State.SIGHT if u.team == team else int(states[u])
+		var spot := Vector2.INF
+		if vis != State.SIGHT:
+			spot = radar_spot(ms, team, u, vis)
+			vis = State.RADAR if spot != Vector2.INF else State.HIDDEN
 		match vis:
 			State.SIGHT:
 				units.append({
@@ -244,10 +264,12 @@ static func encode_view(ms: MatchState, team: int, salt: int, fog_wires: bool = 
 					"cloak": u.cloaked,
 					"weight": snappedf(u.weight_time, 0.01),
 					"mark": snappedf(u.mark_time, 0.01),
+					"steady": snappedf(u.steady_time, 0.01),
 					"shield": u.shield_active,
+					"wall": u.wall_up,
 				})
 			State.RADAR:
-				var ping := radar_ping(ms, u, index, salt, time)
+				var ping := radar_ping(ms, u, index, salt, time, spot)
 				units.append({ "vis": State.RADAR, "ping": [snappedf(ping.x, 0.01), snappedf(ping.y, 0.01)] })
 			_:
 				units.append({ "vis": State.HIDDEN })
@@ -258,8 +280,32 @@ static func encode_view(ms: MatchState, team: int, salt: int, fog_wires: bool = 
 		if fog_wires and owner != team and not team_sees_point(ms, team, w["pos"]):
 			continue
 		wires.append([snappedf((w["pos"] as Vector2).x, 0.001), snappedf((w["pos"] as Vector2).y, 0.001), owner])
+	# Rivals' beacons are never told (that is their point), their traps once seen.
+	var beacons: Array = []
+	for b in ms.beacons:
+		if int(b["team"]) == team:
+			beacons.append(_placed_row(b))
+	var traps: Array = []
+	for b in ms.traps:
+		if int(b["team"]) == team or bool(b["seen"]) or not fog_wires:
+			traps.append(_placed_row(b))
 	# Collapsed buildings are public: everyone sees a building come down.
-	return { "units": units, "wires": wires, "destroyed": ms.destroyed_list() }
+	return { "units": units, "wires": wires, "beacons": beacons, "traps": traps,
+		"radar": snappedf(float(ms.radar_boost[team]), 0.01), "destroyed": ms.destroyed_list() }
+
+
+static func _placed_row(b: Dictionary) -> Array:
+	return [snappedf((b["pos"] as Vector2).x, 0.001), snappedf((b["pos"] as Vector2).y, 0.001), int(b["team"]), int(b["unit"])]
+
+
+## Rows of _placed_row (or PlanCodec's, with `seen`) back as MatchState has them.
+static func placed_from(rows: Variant) -> Array:
+	var out: Array = []
+	for w in (rows if rows is Array else []):
+		if w is Array and w.size() >= 4:
+			out.append({ "pos": Vector2(float(w[0]), float(w[1])), "team": int(w[2]), "unit": int(w[3]),
+				"seen": bool(w[4]) if w.size() >= 5 else true })
+	return out
 
 
 ## The client side of encode_view: writes a received view into the client's
@@ -284,7 +330,9 @@ static func apply_view(ms: MatchState, view: Dictionary, offboard: Vector2) -> v
 				u.cloaked = bool(row.get("cloak", false))
 				u.weight_time = float(row.get("weight", 0.0))
 				u.mark_time = float(row.get("mark", 0.0))
+				u.steady_time = float(row.get("steady", 0.0))
 				u.shield_active = bool(row.get("shield", false))
+				u.wall_up = bool(row.get("wall", false))
 			State.RADAR:
 				var ping: Array = row.get("ping", [0, 0])
 				u.ping_pos = Vector2(float(ping[0]), float(ping[1]))
@@ -295,6 +343,11 @@ static func apply_view(ms: MatchState, view: Dictionary, offboard: Vector2) -> v
 	for w in view.get("wires", []):
 		if w is Array and w.size() >= 3:
 			ms.wires.append({ "pos": Vector2(float(w[0]), float(w[1])), "team": int(w[2]) })
+	ms.beacons = placed_from(view.get("beacons", []))
+	ms.traps = placed_from(view.get("traps", []))
+	# (The team this view is for is whoever it holds "radar" for; only the
+	# rules use the other side's.)
+	ms.radar_boost = [float(view.get("radar", 0.0)), float(view.get("radar", 0.0))]
 	# Buildings Ibis brought down (the board redraws them: CityBoard.set_destroyed).
 	if view.has("destroyed"):
 		ms.set_destroyed(view["destroyed"])

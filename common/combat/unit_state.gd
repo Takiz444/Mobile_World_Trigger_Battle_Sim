@@ -20,6 +20,8 @@ var stealth_active: bool = false   # Bagworm
 var cloaked: bool = false
 ## Seconds left weighed down by Lead Bullet (no moving, no dodging).
 var weight_time: float = 0.0
+## Seconds until another Lead Bullet can take hold (it can't be chained).
+var steady_time: float = 0.0
 ## Seconds left marked by Starmaker (the other team sees it through walls).
 var mark_time: float = 0.0
 
@@ -31,6 +33,8 @@ var ping_pos: Vector2 = Vector2.ZERO
 # Moment-to-moment state, maintained by the engine while a turn resolves.
 var shield_active: bool = false
 var full_guard: bool = false
+## Raygust Guard: the shield in front is a stronger one.
+var wall_up: bool = false
 var moving: bool = false
 ## Look: keep facing this point (even while moving) until the turn ends.
 var watching: bool = false

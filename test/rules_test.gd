@@ -88,7 +88,7 @@ func _test_timing() -> void:
 	fast.talent_stamina = 2
 	Talents.apply(fast)
 	var kogetsu := PlanAction.new(TriggerLibrary.get_card("Kogetsu"))
-	_check(is_equal_approx(TurnPlan.action_time(data, kogetsu), 1.8), "Kogetsu takes 1.8 s")
+	_check(is_equal_approx(TurnPlan.action_time(data, kogetsu), 1.4), "Kogetsu takes 1.4 s")
 	_check(TurnPlan.action_time(fast, kogetsu) < TurnPlan.action_time(data, kogetsu), "Stamina makes every action take less time")
 	_check(TurnPlan.speed(fast) > TurnPlan.speed(data), "Stamina makes characters faster on foot")
 
@@ -414,6 +414,29 @@ func _test_collisions() -> void:
 	_check(results[0] == results[1], "collisions don't favour either team (%s vs %s)" % [results[0], results[1]])
 	_check(absf((float(results[0][0]) - 5.0) - (15.0 - float(results[0][1]))) < 0.01, "both walkers stop the same distance short")
 
+	# A squad mate walks into one who sets off later: neither may be held up
+	# for the whole turn.
+	var ms := _arena()
+	var first := UnitState.new(TestUnits.legacy()[1], 0, Vector2(5, 10))
+	var second := UnitState.new(TestUnits.legacy()[1], 0, Vector2(5.64, 10))
+	ms.teams[0].assign([first, second])
+	ms.teams[1].assign([UnitState.new(TestUnits.legacy()[1], 1, Vector2(24, 22))])
+	var mates := _plan_for(ms, 0)
+	mates.add(0, _point("Move", Vector2(9, 10)))
+	mates.add(1, _point("Move", Vector2(11, 10)))
+	(mates.lane(1, TurnPlan.MOVE_LANE)[0] as PlanAction).delay = 0.6
+	TurnEngine.new().resolve(ms, mates, _plan_for(ms, 1))
+	_check(second.pos.distance_to(Vector2(11, 10)) < 0.1 and first.pos.x > 7.0, "a mate waiting to set off still sets off when bumped into (%s, %s)" % [first.pos, second.pos])
+	# Side by side, one path cutting in on the other's: whoever closes in
+	# waits, whoever walks off goes on.
+	first.pos = Vector2(5, 20)
+	second.pos = Vector2(5.64, 20)
+	mates = _plan_for(ms, 0)
+	mates.add(0, _point("Move", Vector2(12.3, 5.2)))
+	mates.add(1, _point("Move", Vector2(8.4, 10)))
+	TurnEngine.new().resolve(ms, mates, _plan_for(ms, 1))
+	_check(first.pos.y < 11.0 and second.pos.y < 11.0, "mates walking side by side don't hold each other up (%s, %s)" % [first.pos, second.pos])
+
 
 # --- Attacks --------------------------------------------------------------------
 
@@ -421,7 +444,7 @@ func _test_attacks() -> void:
 	# Asteroid (5 + 5 power) x3 into an unshielded target: 30 damage.
 	_check(_shot("Asteroid", Vector2(5, 10), Vector2(10, 10)) == FULL - 30, "a ranged hit in range deals (attack + power) x3")
 	_check(_shot("Asteroid", Vector2(5, 10), Vector2(15, 10)) == FULL, "out of range: no shot")
-	_check(_shot("Kogetsu", Vector2(5, 10), Vector2(6.5, 10)) == FULL - 33, "melee hits within reach ((5 + 6) x3)")
+	_check(_shot("Kogetsu", Vector2(5, 10), Vector2(6.5, 10)) == FULL - 42, "melee hits within reach ((5 + 9) x3)")
 	_check(_shot("Kogetsu", Vector2(5, 10), Vector2(8, 10)) == FULL, "melee can't reach 3 m")
 
 	# A building between shooter and target blocks the shot; Viper curves
@@ -474,7 +497,7 @@ func _test_shields() -> void:
 	_check(is_equal_approx(engine._mitigation(guard, Vector2(5, 10), TriggerLibrary.get_card("Asteroid")), 5.0)
 		and is_equal_approx(engine._mitigation(guard, Vector2(5, 10), TriggerLibrary.get_card("Scorpion")), 0.0),
 		"Scorpion strikes around a front shield")
-	_check(_shot("Ibis", Vector2(2, 10), Vector2(10, 10), PI, "shield_still") == FULL - 28, "Ibis pierces: Full Guard only halves ((13 - 3.75) x3)")
+	_check(_shot("Ibis", Vector2(2, 10), Vector2(10, 10), PI, "shield_still") == FULL - 22, "Ibis pierces: Full Guard only halves ((11 - 3.75) x3)")
 	var u := UnitState.new(TestUnits.legacy()[0], 0, Vector2.ZERO, 0.0)
 	_check(TurnEngine.in_shield_arc(u, Vector2(3, 1)) and not TurnEngine.in_shield_arc(u, Vector2(-3, 0.5)), "a shield covers the front half")
 

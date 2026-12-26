@@ -52,10 +52,9 @@ func _init(squad: Array[UnitData], seed: int) -> void:
 			mine.unit_name += "'"
 		names[mine.unit_name] = true
 		_squad.append(mine)
-	var rivals := TriggerLibrary.sample_units()
+	var rivals := BotSquads.pick(seed)
 	var blanks: Array[UnitData] = []
 	for i in rivals.size():
-		rivals[i].ensure_slot_arrays()
 		var blank := UnitData.new()
 		blank.unit_name = rivals[i].unit_name
 		Talents.apply(blank)
@@ -163,7 +162,7 @@ static func card_info(c: TriggerCard) -> Dictionary:
 		"roof_or_street":
 			reach = CityGeometry.JUMP_RANGE if c.jump else CityGeometry.TELEPORT_RANGE
 		"street":
-			reach = CityGeometry.DASH_RANGE if c.dash else 0.0
+			reach = c.dash_range() if c.dash else 0.0
 	# Look and Spider may be aimed at a spot, but don't have to be.
 	return {
 		"name": c.card_name,
@@ -171,7 +170,7 @@ static func card_info(c: TriggerCard) -> Dictionary:
 		"type": TriggerCard._type_name(c.card_type),
 		"lane": "move" if TurnPlan.is_move_card(c) else "act",
 		"needs": needs,
-		"may_aim": c.card_name in ["Look", "Spider"],
+		"may_aim": c.takes_spot(),
 		"reach": snappedf(reach, 0.1),
 		"cost": c.trion_use_cost,
 		"text": c.trait_text(),
@@ -546,51 +545,29 @@ func lock() -> Dictionary:
 	return { "ok": true, "turn": played, "frames": frames, "state": state() }
 
 
+## The group a page draws each CombatEvent as.
+const KINDS := {
+	CombatEvent.LOOK: "state", CombatEvent.STEALTH: "state", CombatEvent.CLOAK: "state", CombatEvent.PLACE: "state",
+	CombatEvent.NO_TRION: "state", CombatEvent.NO_SPOT: "state", CombatEvent.SPEND: "spend",
+	CombatEvent.MOVE: "move", CombatEvent.BLOCKED: "move", CombatEvent.LEAP: "leap",
+	CombatEvent.HIT: "hit", CombatEvent.TAG: "hit", CombatEvent.SPLASH: "hit",
+	CombatEvent.BLAST: "blast", CombatEvent.REVEAL: "reveal", CombatEvent.MISS: "miss",
+	CombatEvent.WEIGHT: "effect", CombatEvent.STEADY: "effect", CombatEvent.TRAP: "hit", CombatEvent.RADAR: "state", CombatEvent.FOUND: "state", CombatEvent.STAGGER: "effect", CombatEvent.TRIP: "state", CombatEvent.MARK: "effect", CombatEvent.DAMAGE: "damage", CombatEvent.BAIL: "bailout",
+}
+
+
 ## An encoded combat event with numbers and a kind in place of names:
-## {time, kind, actor, target, card, weapon, damage, text}. It holds nothing the
-## player's own event did not say.
+## {time, kind, event, actor, target, card, weapon, damage, stopped, text}.
+## `kind` is one of a few groups (KINDS), `event` the exact one (CombatEvent). It
+## holds nothing the player's own event did not say.
 func _event(ev: Dictionary) -> Dictionary:
 	var text := str(ev["message"])
-	var actor := _index_of(ev["actor"])
-	# Names are free text and could contain a card's.
-	var card := _card_in(text.replace(str(ev["actor"]), "").replace(str(ev["target"]), ""))
+	var actor := int(ev["a"])
+	var card := str(ev["card"])
 	var weapon := weapon_of(TriggerLibrary.get_card(card))
 	if actor >= SQUAD and card != "":
 		_known[actor - SQUAD]["cards"][card] = true
 		if weapon != "":
 			_known[actor - SQUAD]["weapon"] = weapon
-	return { "time": ev["time"], "kind": _kind_of(int(ev["phase"]), text, ev), "actor": actor, "target": _index_of(ev["target"]),
+	return { "time": ev["time"], "kind": "effect" if ev["kind"] == CombatEvent.DAMAGE and int(ev["damage"]) == 0 else KINDS[ev["kind"]], "event": ev["kind"], "stopped": ev["stopped"], "actor": actor, "target": int(ev["t"]),
 		"card": card, "weapon": weapon, "damage": ev["damage"], "text": text.replace("T0.", "").replace("T1.", "Rival ") }
-
-
-func _index_of(display: Variant) -> int:
-	if display == null:
-		return -1
-	for u in _ms.all_units():
-		if u.display_name() == str(display):
-			return u.team * SQUAD + _ms.teams[u.team].find(u)
-	return -1
-
-
-static func _card_in(text: String) -> String:
-	var best := ""
-	for c in TriggerLibrary.all_cards():
-		if text.contains(c.card_name) and c.card_name.length() > best.length():
-			best = c.card_name
-	return best
-
-
-static func _kind_of(phase: int, text: String, ev: Dictionary) -> String:
-	match phase:
-		CombatEvent.Phase.MOVEMENT:
-			return "leap" if text.contains("(") and not text.contains("(path") and not text.contains("(move") \
-				and not text.contains("(building") else "move"
-		CombatEvent.Phase.ATTACK:
-			if ev["target"] != null:
-				return "hit"
-			return "blast" if text.contains("blasts through") else ("reveal" if text.contains("reveals itself") else "miss")
-		CombatEvent.Phase.RESOLUTION:
-			if text.contains("bails out"):
-				return "bailout"
-			return "damage" if int(ev["damage"]) > 0 else "effect"
-	return "spend" if text.contains(" spends ") else "state"

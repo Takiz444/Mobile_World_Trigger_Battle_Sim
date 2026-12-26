@@ -257,7 +257,7 @@ static func _add_frames(ms: MatchState, frames: Array, events: Array[CombatEvent
 				seen.append(ev)
 		frames[team].append({
 			"t": snappedf(t, 0.001),
-			"events": PlanCodec.encode_events(seen),
+			"events": PlanCodec.encode_events(seen, ms),
 			"view": Visibility.encode_view(ms, team, salt, true, t),
 		})
 

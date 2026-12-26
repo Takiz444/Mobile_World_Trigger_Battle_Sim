@@ -353,7 +353,7 @@ func _refresh_hand() -> void:
 		return
 	var k := 0
 	for card in _plan.get_available_actions(_current_unit):
-		if card.card_name == "Wait":
+		if card.pause:
 			continue   # each lane has its own + Wait button
 		if GameStyle.pixel():
 			_hand_row.add_child(_pixel_card(card, k))
@@ -377,7 +377,7 @@ func _pixel_card(card: TriggerCard, k: int) -> PixelCard:
 	pc.tooltip_text = card.describe()
 	pc.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	if TurnPlan.is_move_card(card) and not card.is_leap():
-		pc.chip_text = "%.1fM/S" % (TurnPlan.speed(data) * (CityGeometry.DASH_BOOST if card.dash else 1.0))
+		pc.chip_text = "%.1fM/S" % (TurnPlan.speed(data) * ((CityGeometry.CUT_BOOST if card.cuts else CityGeometry.DASH_BOOST) if card.dash else 1.0))
 	pc.tapped.connect(func(c: TriggerCard) -> void: _on_pixel_card_tapped(pc, c))
 	return pc
 
@@ -439,17 +439,7 @@ func _refresh_guide(error: String = "") -> void:
 		text = "%s: tap an action below. It goes on the end of its lane; you have %.0f seconds." % [who, TurnPlan.TURN_SECONDS]
 	elif sel.needs_target():
 		color = GameStyle.warn_color()
-		match sel.card.card_name:
-			"Move":
-				text = "Tap the street or a roof to send %s there (tap a building again for lower floors)." % who
-			"Grasshopper":
-				text = "Tap the street or a roof within %.1f m to jump there." % CityGeometry.JUMP_RANGE
-			"Look":
-				text = "Tap the spot %s should keep watching." % who
-			"Spider":
-				text = "Tap a street spot within %.0f m to string the wire." % TurnEngine.SPIDER_RANGE
-			_:
-				text = "Tap an enemy to target with %s." % sel.card.card_name
+		text = sel.card.aim_text(who)
 	elif sel.is_attack():
 		color = GameStyle.ready_color()
 		if sel.card.demolish and sel.has_point and sel.target_unit < 0:
@@ -817,7 +807,7 @@ class Block extends Button:
 		clip_text = true
 		text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var label := a.card.card_name
-		if a.card.card_name == "Grasshopper":
+		if a.card.jump:
 			label = "Jump"
 		text = "%s · aim" % label if needs_aim else "%s %.1fs" % [label, seconds]
 		tooltip_text = a.card.describe() + "\nDrag to slide it in time. Right-click or double-tap to remove."

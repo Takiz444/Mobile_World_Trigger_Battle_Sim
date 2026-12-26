@@ -135,7 +135,10 @@ func _agents() -> void:
 		"Viper": K.CUBE, "Hound": K.CUBE, "Lead Bullet": K.CUBE, "Egret": K.RIFLE, "Ibis": K.RIFLE_HEAVY,
 		"Shield": K.SHIELD, "Bagworm": K.CLOAK, "Grasshopper": K.JUMP, "Spider": K.WIRE,
 		"Senku": K.BLADE, "Lightning": K.RIFLE, "Meteora": K.CUBE, "Starmaker": K.CUBE, "Tomahawk": K.CUBE,
-		"Thruster": K.JUMP, "Teleporter": K.JUMP, "Chameleon": K.CLOAK }
+		"Thruster": K.JUMP, "Teleporter": K.JUMP, "Chameleon": K.CLOAK,
+		"Gimlet": K.CUBE, "Salamander": K.CUBE, "Mantis": K.BLADE_SHORT, "Kogetsu Spear": K.BLADE,
+		"Raygust Throw": K.BLADE_BROAD, "Mole Claw": K.BLADE, "Raygust Guard": K.SHIELD, "Radar Boost": K.WIRE,
+		"Dummy Beacon": K.WIRE, "Switchbox: Blade": K.WIRE, "Idaten": K.BLADE }
 	for card in TriggerLibrary.all_cards():
 		_check(PixelAgent.kind_of(card) == int(want.get(card.card_name, -1)), "%s is drawn as its kind" % card.card_name)
 	# A trigger the art has never seen is drawn from its rules.
@@ -200,7 +203,7 @@ func _agents() -> void:
 	for item in ShopCatalog.items("trigger"):
 		var tname: String = item["key"]
 		_check(TriggerLibrary.get_card(tname) != null and DosStyle.ART.has(tname)
-			and ResourceLoader.exists("res://ui/icons/triggers/%s.svg" % tname.to_lower()), "shop trigger %s has art" % tname)
+			and ResourceLoader.exists("res://ui/icons/triggers/%s.svg" % TriggerLibrary.get_card(tname).id), "shop trigger %s has art" % tname)
 	_check(AgentView.art_scale(Vector2(262, 290)) == 4 and AgentView.art_scale(Vector2(254, 190)) == 3
 		and AgentView.art_scale(Vector2(10, 10)) == 1, "stage scale fits the space in whole pixels")
 

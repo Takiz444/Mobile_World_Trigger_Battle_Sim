@@ -5,7 +5,7 @@ extends Node3D
 ## tiles). Tapping the board picks a point on the street or on a roof.
 ##
 ## Planning overlays: range circles, planned routes, target markers, and the
-## Spider wires on the ground.
+## Spider wires, traps and beacons on the ground.
 
 signal point_hovered(point: Vector2, level: int)
 ## A tap on the street (level 0) or a roof (level = its floors); building is
@@ -377,24 +377,54 @@ func add_marker(p: Vector2, level: int, color: Color, size: float = 0.35, trails
 	_overlay_parent(trails).add_child(mi)
 
 
-## Spider wires on the street: a glowing disc per wire, in its team colour.
-func set_wires(wires: Array) -> void:
+## What characters left on the street, as the player's side knows it: Spider
+## wires (a glowing disc), Switchbox blades (a small tile with blades up) and
+## its own Dummy Beacons (a box with an aerial), each in its team's colour.
+func set_placed(ms: MatchState) -> void:
 	for c in _wires.get_children():
 		c.queue_free()
-	for w in wires:
-		var color := BoardUnits.team_color(int(w["team"]))
-		var mi := MeshInstance3D.new()
-		mi.mesh = _disc_mesh(MatchState.WIRE_RADIUS, Color(color, 0.16))
-		mi.position = world_at(w["pos"], 0) + Vector3(0, 0.02, 0)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.material_override = _vertex_material()
-		_wires.add_child(mi)
-		var ring := MeshInstance3D.new()
-		ring.mesh = _ring_mesh(MatchState.WIRE_RADIUS, 0.05, Color(color, 0.7))
-		ring.position = mi.position + Vector3(0, 0.005, 0)
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ring.material_override = _vertex_material()
-		_wires.add_child(ring)
+	for w in ms.wires:
+		_mark_spot(w["pos"], MatchState.WIRE_RADIUS, BoardUnits.team_color(int(w["team"])))
+	for b in ms.traps:
+		var color := BoardUnits.team_color(int(b["team"]))
+		_mark_spot(b["pos"], 0.55, color)
+		for k in 3:
+			var h := 1.25 if k == 1 else 0.85
+			_block(b["pos"], Vector3((k - 1) * 0.42, h * 0.5, 0), Vector3(0.16, h, 0.16), Color.WHITE)
+		_block(b["pos"], Vector3(0, 0.08, 0), Vector3(1.2, 0.16, 0.5), color)
+	for b in ms.beacons:
+		var color := BoardUnits.team_color(int(b["team"]))
+		_mark_spot(b["pos"], 0.7, color)
+		_block(b["pos"], Vector3(0, 0.4, 0), Vector3(0.95, 0.8, 0.7), DosStyle.c(DosStyle.LGRAY))
+		_block(b["pos"], Vector3(0, 0.45, 0.36), Vector3(0.65, 0.35, 0.04), color)
+		_block(b["pos"], Vector3(0, 1.1, 0), Vector3(0.15, 0.7, 0.15), DosStyle.c(DosStyle.DGRAY))
+		_block(b["pos"], Vector3(0, 1.55, 0), Vector3(0.36, 0.36, 0.36), DosStyle.c(DosStyle.LRED))
+
+
+func _mark_spot(p: Vector2, radius: float, color: Color) -> void:
+	var at := world_at(p, 0) + Vector3(0, 0.02, 0)
+	_lay_down(_disc_mesh(radius, Color(color, 0.16)), at)
+	_lay_down(_ring_mesh(radius, 0.05, Color(color, 0.7)), at + Vector3(0, 0.005, 0))
+
+
+func _block(p: Vector2, offset: Vector3, size: Vector3, color: Color) -> void:
+	var box := BoxMesh.new()
+	box.size = size
+	var mi := _lay_down(box, world_at(p, 0) + offset)
+	var mat := _vertex_material()
+	mat.vertex_color_use_as_albedo = false
+	mat.albedo_color = color
+	mi.material_override = mat
+
+
+func _lay_down(mesh: Mesh, at: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = at
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.material_override = _vertex_material()
+	_wires.add_child(mi)
+	return mi
 
 
 func _vertex_material() -> StandardMaterial3D:

@@ -23,7 +23,7 @@ var _sb: StyleBoxFlat
 
 ## Classic accent colour of a card (by type; Jump as a move, Wait grey).
 static func accent(c: TriggerCard) -> Color:
-	if c == null or c.card_name == "Wait":
+	if c == null or c.pause:
 		return Color(0.5, 0.55, 0.65)
 	if c.jump:
 		return TYPE_COLORS[TriggerCard.CardType.MOVE]

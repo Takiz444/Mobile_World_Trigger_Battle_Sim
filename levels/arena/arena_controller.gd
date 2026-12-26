@@ -107,10 +107,8 @@ func _start_match() -> void:
 	Engine.time_scale = 1.0
 	_hud.hide_result()
 	_squad = SquadStore.get_squad()
-	var enemy_data := TriggerLibrary.sample_units()
-	for u in enemy_data:
-		u.ensure_slot_arrays()
 	var seed := randi() & 0x7FFFFFFF
+	var enemy_data := BotSquads.pick(seed)
 	var section := TokyoMap.arena_section(seed)
 	if section.is_empty():
 		section = TokyoMap.random_section(seed)
@@ -124,7 +122,7 @@ func _start_match() -> void:
 	_turn = 1
 	Visibility.apply_view(_ms, Visibility.encode_view(_truth, _team, _salt(0), true), OFFBOARD)
 	_board.set_city(_ms)
-	_board.set_wires(_ms.wires)
+	_board.set_placed(_ms)
 	_shown_destroyed = []
 	_board.set_destroyed(_ms)   # a rematch starts with every building up
 	_units_view.setup(_ms.all_units(), _board.hex_size)
@@ -619,7 +617,7 @@ func _resolve() -> void:
 	_turn += 1
 	Visibility.apply_view(_ms, Visibility.encode_view(_truth, _team, _salt(0), true), OFFBOARD)
 	_units_view.refresh()
-	_board.set_wires(_ms.wires)
+	_board.set_placed(_ms)
 	_sync_destroyed()
 	_begin_turn()
 
@@ -651,7 +649,7 @@ func _replay(frames: Array) -> void:
 		for u in _ms.all_units():
 			before[u] = { "fog": u.fog, "pos": u.pos }
 		Visibility.apply_view(_ms, frame.get("view", {}), OFFBOARD)
-		_board.set_wires(_ms.wires)
+		_board.set_placed(_ms)
 		_sync_destroyed()
 		var events: Array = frame.get("events", [])
 		_add_feed(events)

@@ -16,7 +16,7 @@ extends RefCounted
 ## "icon:tower"). Wallet keeps the coins and what is owned; the art lives in
 ## style/ (ShopArt, PixelAgent, DosStyle), never here.
 
-enum Rarity { COMMON, RARE, EPIC, LEGENDARY }
+const Rarity := TriggerCard.Rarity
 
 const RARITY_NAMES: Array[String] = ["Common", "Rare", "Epic", "Legendary"]
 
@@ -48,31 +48,11 @@ static func reward(result: String, ranked := false) -> int:
 
 # --- Triggers -----------------------------------------------------------------
 
-## The triggers every player owns from the start.
-const STARTER_TRIGGERS: Array[String] = [
-	"Kogetsu", "Scorpion", "Raygust", "Asteroid", "Viper", "Hound", "Lead Bullet",
-	"Egret", "Ibis", "Shield", "Bagworm", "Grasshopper", "Spider",
-]
-
-## Shop triggers: card name -> {price, rarity, pitch}.
-const TRIGGERS := {
-	"Lightning": { "price": 250, "rarity": Rarity.COMMON,
-		"pitch": "A light rifle that fires twice as fast as Egret. Chip enemies down from afar." },
-	"Starmaker": { "price": 300, "rarity": Rarity.RARE,
-		"pitch": "Tracer rounds: a tagged enemy can't hide behind walls. Pair it with Viper or Tomahawk." },
-	"Thruster": { "price": 300, "rarity": Rarity.RARE,
-		"pitch": "A Trion jet: dash along the street at 2.5x speed to close in or escape." },
-	"Senku": { "price": 450, "rarity": Rarity.EPIC,
-		"pitch": "Kogetsu's extending slash: a heavy blade that reaches two buildings' width." },
-	"Meteora": { "price": 450, "rarity": Rarity.EPIC,
-		"pitch": "Explosive cubes: the blast also hits everyone standing near the target." },
-	"Chameleon": { "price": 600, "rarity": Rarity.EPIC,
-		"pitch": "Optical camouflage: vanish from enemy eyes until you strike." },
-	"Teleporter": { "price": 600, "rarity": Rarity.EPIC,
-		"pitch": "Blink up to 6 m: through walls, onto rooftops, out of a trap." },
-	"Tomahawk": { "price": 900, "rarity": Rarity.LEGENDARY,
-		"pitch": "Viper + Meteora: explosive bullets that curve around buildings." },
-}
+## The triggers every player owns from the start, and the shop triggers (card
+## name -> {price, rarity, pitch}), cheapest first. Both are read from
+## TriggerLibrary.TABLE, which owns every card.
+static var STARTER_TRIGGERS: Array[String] = TriggerLibrary.starter_names()
+static var TRIGGERS: Dictionary = TriggerLibrary.shop_rows()
 
 
 static func is_starter(card_name: String) -> bool:

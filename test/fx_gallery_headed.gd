@@ -3,20 +3,23 @@ extends Node
 ## puts one of your agents and one rival a few metres apart on the street,
 ## feeds CombatPresenter the events each card produces (the same path a
 ## replay uses) and grabs three frames per card: wind-up, release, impact.
-## Writes one strip per card and a contact sheet to OUT_DIR. Refuses
-## --headless.
+## Writes one strip per card and a contact sheet to OUT_DIR, or to `out=`.
+## Refuses --headless.
 ##
-##   godot --path . res://test/fx_gallery_headed.tscn
+##   godot --path . res://test/fx_gallery_headed.tscn -- [out=/some/dir] [cards=Gimlet,Mantis]
 
-const OUT_DIR := "res://docs/tutorial/2026-11-30-pixel-style/"
-const ATTACKS := ["Kogetsu", "Scorpion", "Raygust", "Asteroid", "Viper", "Hound", "Lead Bullet", "Egret", "Ibis"]
-const ACTIONS := ["Bagworm", "Spider", "Look"]
+const OUT_DIR := "user://fx_gallery/"
+## What a card does when it is not an attack: the event it is shown by.
+const ACTIONS := { "Bagworm": CombatEvent.STEALTH, "Chameleon": CombatEvent.CLOAK, "Spider": CombatEvent.PLACE,
+	"Dummy Beacon": CombatEvent.PLACE, "Switchbox: Blade": CombatEvent.TRAP, "Radar Boost": CombatEvent.RADAR,
+	"Teleporter": CombatEvent.LEAP, "Thruster": CombatEvent.LEAP, "Look": CombatEvent.LOOK }
 const FRAME := Vector2i(300, 300)   # window pixels cropped around the action
 
 var _arena: Node
 var _ctl: ArenaController
 var _strips: Array[Image] = []
 var _fail := 0
+var _out := OUT_DIR
 
 
 func _ready() -> void:
@@ -24,7 +27,13 @@ func _ready() -> void:
 		push_error("fx_gallery_headed must run headed")
 		get_tree().quit(2)
 		return
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
+	var only: PackedStringArray = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("out="):
+			_out = a.trim_prefix("out=").trim_suffix("/") + "/"
+		elif a.begins_with("cards="):
+			only = a.trim_prefix("cards=").split(",")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out))
 	_arena = load("res://levels/arena/arena.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(_arena)
 	await _wait(2.5)
@@ -32,8 +41,11 @@ func _ready() -> void:
 	_ctl._clock = 99999.0   # stay in planning; nothing resolves on its own
 	var me: UnitState = _ctl._player_states[0]
 	var rival: UnitState = _ctl._ms.teams[1][0]
-	for card_name in ATTACKS + ACTIONS:
-		await _play(card_name, me, rival)
+	var shown: Array = TriggerLibrary.TABLE.keys() + ["Look"]
+	for card_name in shown:
+		var card := TriggerLibrary.get_card(card_name)
+		if (only.is_empty() or card_name in only) and (ACTIONS.has(card_name) or card.power > 0 or card.effect != ""):
+			await _play(card_name, me, rival)
 	_sheet()
 	print("FX GALLERY %s (%d failures)" % ["PASS" if _fail == 0 else "FAIL", _fail])
 	get_tree().quit(0 if _fail == 0 else 1)
@@ -41,7 +53,7 @@ func _ready() -> void:
 
 func _play(card_name: String, me: UnitState, rival: UnitState) -> void:
 	var card := TriggerLibrary.get_card(card_name)
-	var gap := 1.5
+	var gap := 1.5 if card.card_type != TriggerCard.CardType.MELEE else maxf(1.5, card.melee_reach() - 0.2)
 	if card.card_type == TriggerCard.CardType.RANGED:
 		gap = 7.0 if card.attack_range > 12.0 else 4.5
 	_place(me, rival, gap)
@@ -49,25 +61,32 @@ func _play(card_name: String, me: UnitState, rival: UnitState) -> void:
 	var events: Array = []
 	var impact := 0.36
 	if ACTIONS.has(card_name):
-		var msg: String = { "Bagworm": "%s activates Bagworm (stealth)", "Spider": "%s strings a Spider wire", "Look": "%s turns to keep watch" }[card_name] % me.display_name()
+		var kind: String = ACTIONS[card_name]
 		events = [
-			{ "phase": CombatEvent.Phase.STATE, "message": "%s spends 2 Trion on %s" % [me.display_name(), card_name], "actor": me, "target": me, "damage": 2 },
-			{ "phase": CombatEvent.Phase.STATE, "message": msg, "actor": me, "target": null, "damage": 0 },
+			_event(CombatEvent.Phase.STATE, CombatEvent.SPEND, card, me, me, 2),
+			_event(CombatEvent.Phase.MOVEMENT if kind == CombatEvent.LEAP else CombatEvent.Phase.STATE, kind, card, me, null),
 		]
 		impact = 0.3
+		if kind == CombatEvent.TRAP:
+			events = [_event(CombatEvent.Phase.ATTACK, kind, card, me, rival, TurnEngine.TRAP_DAMAGE),
+				_event(CombatEvent.Phase.RESOLUTION, CombatEvent.DAMAGE, null, rival, rival, TurnEngine.TRAP_DAMAGE)]
+			impact = 0.36
 	else:
-		var dmg := card.power + 5
+		var dmg := TurnEngine.hit_damage(card.power + 5, 0.0)
 		var fx := str(DosStyle.art(card)["fx"])
 		events = [
-			{ "phase": CombatEvent.Phase.STATE, "message": "%s spends %d Trion on %s" % [me.display_name(), card.trion_use_cost, card_name], "actor": me, "target": me, "damage": card.trion_use_cost },
-			{ "phase": CombatEvent.Phase.ATTACK, "message": "%s hits %s with %s for %d (mitigated 0.0)" % [me.display_name(), rival.display_name(), card_name, dmg], "actor": me, "target": rival, "damage": dmg },
+			_event(CombatEvent.Phase.STATE, CombatEvent.SPEND, card, me, me, card.trion_use_cost),
+			_event(CombatEvent.Phase.ATTACK, CombatEvent.TAG if card.effect != "" else CombatEvent.HIT, card, me, rival, dmg),
 		]
-		if card.effect == "weight":
-			events[1]["message"] = "%s tags %s with Lead Bullet" % [me.display_name(), rival.display_name()]
-			events.append({ "phase": CombatEvent.Phase.RESOLUTION, "message": "%s is weighed down" % rival.display_name(), "actor": rival, "target": rival, "damage": 0 })
+		if card.cuts:
+			events.insert(0, _event(CombatEvent.Phase.MOVEMENT, CombatEvent.LEAP, card, me, null))
+		if card.staggers:
+			events.append(_event(CombatEvent.Phase.STATE, CombatEvent.STAGGER, null, rival, null))
+		if card.effect != "":
+			events.append(_event(CombatEvent.Phase.RESOLUTION, CombatEvent.WEIGHT if card.effect == "weight" else CombatEvent.MARK, null, rival, rival))
 		else:
-			events.append({ "phase": CombatEvent.Phase.RESOLUTION, "message": "%s takes %d damage" % [rival.display_name(), dmg], "actor": rival, "target": rival, "damage": dmg })
-		impact = { "cubes": 0.62, "cubes_curve": 0.7, "cubes_homing": 0.95, "cube_heavy": 0.85, "beam": 0.3, "beam_heavy": 0.3 }.get(fx, 0.34)
+			events.append(_event(CombatEvent.Phase.RESOLUTION, CombatEvent.DAMAGE, null, rival, rival, dmg))
+		impact = { "cubes": 0.62, "cubes_curve": 0.7, "cubes_homing": 0.95, "cubes_homing_blast": 0.95, "cubes_blast": 0.62, "cubes_curve_blast": 0.7, "tracer": 0.95, "drill": 0.85, "blade_throw": 0.45, "cube_heavy": 0.85, "beam": 0.3, "beam_heavy": 0.3 }.get(fx, 0.34)
 	pres.present(events)
 	var frames: Array[Image] = []
 	var marks := [0.1, 0.24 if not ACTIONS.has(card_name) else 0.16, impact]
@@ -79,6 +98,10 @@ func _play(card_name: String, me: UnitState, rival: UnitState) -> void:
 	_strips.append(_strip(card_name, frames))
 	await _wait(0.9)
 	Engine.time_scale = 1.0
+
+
+static func _event(phase: int, kind: String, card: TriggerCard, actor: UnitState, target: UnitState, damage := 0) -> Dictionary:
+	return { "phase": phase, "kind": kind, "card": card, "actor": actor, "target": target, "damage": damage, "stopped": 0 }
 
 
 ## Puts `rival` `gap` metres from `me` on open street, both in plain sight,
@@ -132,7 +155,7 @@ func _strip(card_name: String, frames: Array[Image]) -> Image:
 	var title := DosStyle.text_image("%s  WIND-UP / RELEASE / IMPACT" % card_name, DosStyle.ACTIVE)
 	title.resize(title.get_width() * 2, title.get_height() * 2, Image.INTERPOLATE_NEAREST)
 	img.blend_rect(title, Rect2i(Vector2i.ZERO, title.get_size()), Vector2i(4, 2))
-	var path := ProjectSettings.globalize_path(OUT_DIR + "fx_%s.png" % card_name.to_lower().replace(" ", "_"))
+	var path := ProjectSettings.globalize_path(_out + "fx_%s.png" % card_name.to_lower().replace(":", "").replace(" ", "_"))
 	if img.save_png(path) != OK:
 		_fail += 1
 	print("strip: ", path)
@@ -147,7 +170,7 @@ func _sheet() -> void:
 	var sheet := Image.create(w, h * _strips.size(), false, Image.FORMAT_RGBA8)
 	for i in _strips.size():
 		sheet.blit_rect(_strips[i], Rect2i(Vector2i.ZERO, _strips[i].get_size()), Vector2i(0, i * h))
-	var path := ProjectSettings.globalize_path(OUT_DIR + "fx_contact_sheet.png")
+	var path := ProjectSettings.globalize_path(_out + "fx_contact_sheet.png")
 	if sheet.save_png(path) != OK:
 		_fail += 1
 	print("sheet: ", path)

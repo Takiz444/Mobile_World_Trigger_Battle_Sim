@@ -140,20 +140,22 @@ func _draw() -> void:
 	draw_texture_rect(DosStyle.sprite(card.card_name), art_rect, false)
 	if not mini:
 		_shine(art_rect, t + phase)
-	# Name plate (a long name drops to its first word).
+	# Name plate (a long name drops to its short one, or its first word).
 	var plate := Rect2(face.position.x + s, face.end.y - (12.0 if mini else 16.0), face.size.x - s * 2.0, 12.0 if mini else 14.0)
 	draw_rect(Rect2(plate.position.round(), plate.size.round()), DosStyle.INK)
 	var name_text := label_of(card).to_upper()
 	if DosStyle.text_width(name_text) > plate.size.x:
-		name_text = name_text.get_slice(" ", 0)
+		name_text = card.short_name.to_upper() if card.short_name != "" else name_text.get_slice(" ", 0)
 	DosStyle.draw_text(self, Vector2(plate.position.x, plate.end.y - (3.0 if mini else 4.0)).round(), name_text, 1,
 		DosStyle.TEXT, plate.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	if mini:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		DosStyle.draw_text(self, Vector2(0, -4), "NEXT", 1, DosStyle.DIM, size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		return
-	# Seconds of the 5 s lane (yellow chip) and Trion per use (magenta chip).
-	_chip(o + Vector2(-4, -5), chip_text if chip_text != "" else card_time(card, tempo), DosStyle.ACTIVE)
+	# Seconds of the 5 s lane (yellow chip; a dash takes as long as its route,
+	# so it shows its reach) and Trion per use (magenta chip).
+	var time := "%.0fM" % card.dash_range() if card.dash else card_time(card, tempo)
+	_chip(o + Vector2(-4, -5), chip_text if chip_text != "" else time, DosStyle.ACTIVE)
 	if card.trion_use_cost > 0:
 		var cost := str(card.trion_use_cost)
 		_chip(o + Vector2(size.x - maxf(22.0, DosStyle.text_width(cost) + 8.0) + 4.0, -5), cost, DosStyle.TRION)

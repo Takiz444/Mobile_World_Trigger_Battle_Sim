@@ -8,7 +8,7 @@ on:
 jobs:
   headless:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       GODOT_VERSION: 4.7.2
     steps:
@@ -25,6 +25,18 @@ jobs:
 
       - name: Rules
         run: godot --headless --path . res://test/rules_test.tscn
+      - name: Triggers (every card, its counter, rules version)
+        run: godot --headless --path . res://test/card_test.tscn
+      - name: Shop and wallet
+        run: godot --headless --path . res://test/shop_test.tscn
+      - name: Pixel style
+        run: godot --headless --path . res://test/dos_style_test.tscn
+      - name: Bot
+        run: godot --headless --path . res://test/bot_test.tscn
+      - name: Battle log
+        run: godot --headless --path . res://test/battle_log_test.tscn
+      - name: Practice server
+        run: godot --headless --path . res://test/practice_test.tscn
       - name: Tokyo map tests
         run: godot --headless --path . res://test/tokyo_test.tscn
       - name: Security

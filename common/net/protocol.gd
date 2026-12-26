@@ -53,8 +53,21 @@ extends RefCounted
 ##     character skins in squads ("skin"), and the server-held wallet
 ##     (/account/wallet, /account/reward, /shop/buy, /shop/wear; matches
 ##     report "coins"). Older clients resolve turns differently.
-const VERSION := 17
-const MIN_SUPPORTED := 17
+## 18: triggers rebalanced and 11 new ones (Gimlet, Salamander, Mantis,
+##     Kogetsu Spear, Raygust Throw, Mole Claw, Raygust Guard, Radar Boost,
+##     Dummy Beacon, Switchbox: Blade, Idaten); Hound homes, Spider trips,
+##     Lead Bullet can't be chained, Ibis pays for buildings, walking squad
+##     mates no longer hold each other up. Views and
+##     snapshots carry "beacons", "traps", "radar", "steady" and "wall";
+##     events carry "kind", "card", "a", "t" and "stopped". Older clients
+##     resolve turns differently.
+const VERSION := 18
+const MIN_SUPPORTED := 18
+
+## Fingerprint of the card table and the rules' numbers this version plays by
+## (card_test works it out and compares). A change here changes how turns
+## resolve, so it needs a new VERSION and MIN_SUPPORTED.
+const RULES := "df5357db74aa"
 
 
 static func is_supported(client_version: int, min_supported: int = MIN_SUPPORTED) -> bool:

@@ -4,7 +4,7 @@ extends Node
 ## so it can be recorded with Godot's Movie Maker at a fixed frame rate.
 ##
 ##   godot --path . --fixed-fps 30 --write-movie /abs/out.avi \
-##       res://test/match_film_headed.tscn -- seed=7
+##       res://test/match_film_headed.tscn -- seed=7 [squad=lancer,flame,trapper] [out=/dir]
 ##
 ## A portrait movie needs the window size set before start-up (Movie Maker
 ## ignores --resolution here): put a temporary override.cfg in the project
@@ -19,8 +19,10 @@ extends Node
 ##     it is in hand, otherwise another attack card in hand);
 ##   - drags Look onto the AI's look point when the AI had no target;
 ##   - taps Shield when the AI bunkers; fills the rest with what fits;
+##   - drops traps, wires, beacons and dashes where the AI wanted them;
 ##   - presses LOCK if the lane still has room.
-## Uses the default squad (not the player's saved one) and a fixed RNG seed,
+## Uses the default squad (not the player's saved one), or three BotSquads
+## builds (`squad=`), and a fixed RNG seed,
 ## so a seed replays the same match. The receipt is written to OUT_DIR during
 ## the run: runs/seed_<n>.json. Refuses --headless.
 
@@ -32,6 +34,8 @@ var _arena: Node
 var _ctl: ArenaController
 var _hud: ArenaHUD
 var _seed := 7
+var _out := OUT_DIR
+var _builds: PackedStringArray = []
 var _ai: TurnPlan
 var _receipt := {}
 var _turns: Array = []
@@ -47,12 +51,19 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("seed="):
 			_seed = int(a.trim_prefix("seed="))
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR + "runs/"))
+		elif a.begins_with("squad="):
+			_builds = a.trim_prefix("squad=").split(",")
+		elif a.begins_with("out="):
+			_out = a.trim_prefix("out=").trim_suffix("/") + "/"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out + "runs/"))
 	SquadStore.persist = false
 	Wallet.persist = false   # nor the player's coins
 	WalletClient.offline = true   # and never claim coins from a real server
 	HangarUI.offline = true
 	SquadStore.reset_to_defaults()
+	var squad := SquadStore.get_squad()
+	for i in mini(_builds.size(), squad.size()):
+		squad[i] = BotSquads.build(_builds[i], squad[i].unit_name)
 	seed(_seed)
 	_arena = load("res://levels/arena/arena.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(_arena)
@@ -136,6 +147,7 @@ func _plan_agent(i: int) -> void:
 			look = a.point
 		elif a.card.card_type == TriggerCard.CardType.SHIELD:
 			shield = true
+	await _play_gadgets(i)
 	var tries := 0
 	while _ctl._phase == ArenaController.Phase.PLAN and _ctl._active == i and not _ctl._done[i] and tries < 8:
 		tries += 1
@@ -164,6 +176,27 @@ func _plan_agent(i: int) -> void:
 	await get_tree().create_timer(0.3).timeout
 	if _ctl._phase == ArenaController.Phase.PLAN and _ctl._active == i and not _ctl._done[i]:
 		await _tap_at(_hud._lock_btn.get_global_rect().get_center())
+
+
+## Cards that go to a spot or just go off: one of each the AI planned, when
+## it is in hand.
+func _play_gadgets(i: int) -> void:
+	for lane in [TurnPlan.MOVE_LANE, TurnPlan.ACT_LANE]:
+		for a in _ai.lane(i, lane):
+			var card: TriggerCard = a.card
+			if a.is_attack() or card.free_action or card.card_type == TriggerCard.CardType.SHIELD:
+				continue
+			var slot := _hand_slot(i, func(c: TriggerCard) -> bool: return c == card)
+			if slot == -1 or _ctl._active != i or _ctl._phase != ArenaController.Phase.PLAN:
+				continue
+			var name := card.card_name
+			if a.has_point:
+				await _drag_card_to(slot, a.point)
+			else:
+				await _tap_card(slot)
+			if _ctl._plan.lane(i, lane).any(func(b: PlanAction) -> bool: return b.card == card):
+				_cards_played[name] = int(_cards_played.get(name, 0)) + 1
+			await get_tree().create_timer(0.22).timeout
 
 
 func _act_count(i: int) -> int:
@@ -291,7 +324,7 @@ func _result() -> String:
 
 
 func _save() -> void:
-	var path := OUT_DIR + "runs/seed_%d.json" % _seed
+	var path := _out + "runs/seed_%d.json" % _seed
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(_receipt, "  "))
 	f.close()

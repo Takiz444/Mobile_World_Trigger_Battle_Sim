@@ -127,6 +127,8 @@ static func play(plan: TurnPlan, ms: MatchState, us: UnitState, unit: int, card:
 	var where: Dictionary = TurnPlan.position_at(plan.move_schedule(ms, us, unit), us, start, data)
 	if not plan.can_afford(us, unit, card):
 		return _no("Not enough Trion", "%s needs Trion to spend; this plan leaves %d" % [card.card_name, us.trion_hp - plan.planned_spend(us, unit)])
+	if card.once and plan.lane(unit, lane).any(func(b: PlanAction) -> bool: return b.card == card):
+		return _no("%s is planned already" % card.card_name, "It works once a turn")
 	if card.is_leap() or card.dash:
 		# Grasshopper / Teleporter land on the spot aimed at (street or
 		# roof); a Thruster dash runs along the street to it.
@@ -145,16 +147,16 @@ static func play(plan: TurnPlan, ms: MatchState, us: UnitState, unit: int, card:
 		if target == -1:
 			return _no("No rival spotted", "Move up, or Look to find them")
 		a.target_unit = target
-	elif card.card_name == "Look":
+	elif card.watch:
 		var p := aim.point if aim.aimed else Vector2.INF
 		if p == Vector2.INF:
 			var e := nearest_known(enemies, where["pos"], offboard)
 			p = known_pos(enemies[e], offboard) if e != -1 else (where["pos"] as Vector2) + us.forward() * 6.0
 		a.set_point(p, 0)
-	elif card.card_name == "Spider":
+	elif card.places != "":
 		var p: Vector2 = aim.point if aim.aimed else where["pos"]
 		if not geo.ground_ok(p):
-			return _no("Spider wires go on the street")
+			return _no("%s goes on the street" % card.card_name)
 		a.set_point(p, 0)
 	if lane == TurnPlan.ACT_LANE:
 		if a.uses_hold():
@@ -171,7 +173,7 @@ static func play(plan: TurnPlan, ms: MatchState, us: UnitState, unit: int, card:
 			if card.teleport:
 				return _no("Can't teleport there", "Teleporter reaches %.1f m" % CityGeometry.TELEPORT_RANGE)
 			if card.dash:
-				return _no("Can't dash there", "Thruster dashes up to %.0f m along the street" % CityGeometry.DASH_RANGE)
+				return _no("Can't dash there", "%s dashes up to %.0f m %s" % [card.card_name, card.dash_range(), "in a straight line" if card.cuts else "along the street"])
 			return _no("Can't jump there", "Jumps reach %.1f m" % CityGeometry.JUMP_RANGE)
 	return { "ok": true, "title": "", "sub": "", "lane": lane,
 		"start": start if lane == TurnPlan.ACT_LANE else plan.move_used(ms, us, unit) }

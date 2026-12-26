@@ -452,10 +452,10 @@ func start_practice() -> void:
 	MatchSession.mode = MatchSession.Mode.LOCAL
 	MatchSession.live = false
 	# The battlefield is picked now so the splash can show it; the Training
-	# AI fields the sample squad (MatchController).
+	# AI fields the BotSquads pick for it (MatchController).
 	MatchSession.local_seed = randi() & 0x7FFFFFFF
 	_launch({ "mode": "PRACTICE · VS AI", "opponent": "Training AI", "note": "Offline · no clock",
-		"enemy": TriggerLibrary.sample_units(), "map": TokyoMap.random_section(MatchSession.local_seed) })
+		"enemy": BotSquads.pick(MatchSession.local_seed), "map": TokyoMap.random_section(MatchSession.local_seed) })
 
 
 ## The guided 3-turn tutorial match on the compact courtyard (no account).

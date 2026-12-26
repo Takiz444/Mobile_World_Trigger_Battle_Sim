@@ -122,7 +122,7 @@ static func _resolve(ms: MatchState, plan0: TurnPlan, plan1: TurnPlan, r: Dictio
 				elif ev.message.contains("has no shot at"):
 					var why := _why_no_shot(ms, ev)
 					r["why"][why] = int(r["why"].get(why, 0)) + 1
-				elif ev.message.contains("finds no"):
+				elif ev.kind == CombatEvent.MISS:
 					r["why"]["no target"] = int(r["why"].get("no target", 0)) + 1
 	return damage
 
@@ -131,17 +131,16 @@ static func _why_no_shot(ms: MatchState, ev: CombatEvent) -> String:
 	var u: UnitState = ev.actor
 	for e in ms.teams[1 - u.team]:
 		var foe: UnitState = e
-		for name in TriggerLibrary.sample_cards():
-			if ev.message.ends_with("no shot at %s with %s" % [foe.display_name(), name]):
-				var card := TriggerLibrary.get_card(name)
-				var d := u.pos.distance_to(foe.pos)
-				if card.card_type == TriggerCard.CardType.MELEE:
-					return "blade: out of reach" if d > card.melee_reach() else "blade: other level"
-				if d > card.attack_range:
-					return "gun: out of range"
-				if not Visibility.has_los(ms, u.pos, u.level, foe.pos, foe.level):
-					return "gun: building in the way"
-				return "gun: target not seen"
+		if ev.message.contains("no shot at %s with" % foe.display_name()):
+			var card := ev.card
+			var d := u.pos.distance_to(foe.pos)
+			if card.card_type == TriggerCard.CardType.MELEE:
+				return "blade: out of reach" if d > card.melee_reach() else "blade: other level"
+			if d > card.attack_range:
+				return "gun: out of range"
+			if not Visibility.has_los(ms, u.pos, u.level, foe.pos, foe.level):
+				return "gun: building in the way"
+			return "gun: target not seen"
 	return "?"
 
 

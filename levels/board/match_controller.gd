@@ -172,16 +172,14 @@ func setup(board: CityBoard, timeline: TimelineUI, event_log: EventLogUI, ui_lay
 ## Resets to a fresh local match (also used by the Rematch button).
 func _start_match() -> void:
 	var player_data := SquadStore.get_squad()
-	_enemy_data = TriggerLibrary.sample_units()
-	for u in _enemy_data:
-		u.ensure_slot_arrays()
-	_data_teams = [player_data, _enemy_data]
 	# A new seed every match: the play area, start positions, and hit rolls
 	# all differ each time.
 	var seed := randi() & 0x7FFFFFFF
 	if MatchSession.local_seed >= 0:
 		seed = MatchSession.local_seed
 		MatchSession.local_seed = -1
+	_enemy_data = BotSquads.pick(seed)
+	_data_teams = [player_data, _enemy_data]
 	var section := TokyoMap.random_section(seed)
 	if MatchSession.test_stage:
 		# Development test stage: a random half of the original map sheet
@@ -360,7 +358,7 @@ func _build_board_view() -> void:
 	_board.set_city(_ms)
 	if _place != null:
 		_place.show_place(_ms.section)
-	_board.set_wires(_ms.wires)
+	_board.set_placed(_ms)
 	_units_view.setup(_ms.all_units(), _board.hex_size)
 	_units_view.set_map_bounds(_ms.bounds())
 	_units_view.refresh()
@@ -539,8 +537,8 @@ func _place_point(a: PlanAction, p: Vector2, level: int, building: int) -> void:
 			return
 	else:
 		target_level = 0
-	if a.card.card_name == "Spider" and not geo.ground_ok(p):
-		_timeline.flash("Spider wires go on the street.")
+	if a.card.places != "" and not geo.ground_ok(p):
+		_timeline.flash("%s goes on the street." % a.card.card_name)
 		return
 	var old := a.duplicate_action()
 	a.set_point(p, target_level)
@@ -566,7 +564,7 @@ static func _reach_note(card: TriggerCard) -> String:
 	if card.teleport:
 		return " (Teleporter reaches %.1f m)" % CityGeometry.TELEPORT_RANGE
 	if card.dash:
-		return " (Thruster dashes up to %.0f m along the street)" % CityGeometry.DASH_RANGE
+		return " (%s dashes up to %.0f m %s)" % [card.card_name, card.dash_range(), "in a straight line" if card.cuts else "along the street"]
 	return ""
 
 
@@ -707,7 +705,7 @@ func _predict_auto(a: PlanAction, pos: Vector2, lvl: int) -> int:
 
 
 static func _wants_point(a: PlanAction) -> bool:
-	return TurnPlan.is_move_card(a.card) or a.card.card_name == "Look" or a.card.card_name == "Spider"
+	return TurnPlan.is_move_card(a.card) or a.card.takes_spot()
 
 
 func _own_near(p: Vector2) -> int:
@@ -1021,7 +1019,7 @@ func _facing_at(plan: TurnPlan, idx: int, sched: Array, t: float) -> float:
 	var watch := Vector2.INF
 	for e in plan.act_schedule(idx):
 		var a: PlanAction = e["action"]
-		if a.card.card_name == "Look" and a.has_point and float(e["end"]) <= t + 0.001:
+		if a.card.watch and a.has_point and float(e["end"]) <= t + 0.001:
 			watch = a.point
 	var at := TurnPlan.position_at(sched, u, t, u.unit_data)
 	if watch != Vector2.INF:
@@ -1050,8 +1048,8 @@ func _draw_reach(a: PlanAction, pos: Vector2, lvl: int, color: Color) -> void:
 	elif a.card.is_leap():
 		reach = _leap_reach(a.card)
 	elif a.card.dash:
-		reach = CityGeometry.DASH_RANGE
-	elif a.card.card_name == "Spider":
+		reach = a.card.dash_range()
+	elif a.card.places != "":
 		reach = TurnEngine.SPIDER_RANGE
 	if reach > 0.0:
 		_board.add_range(pos, lvl, reach, Color(1.0, 0.6, 0.3, 0.8))
@@ -1277,7 +1275,7 @@ func _replay_frames(frames: Array) -> int:
 		for u in _ms.all_units():
 			before[u] = { "fog": u.fog, "pos": u.pos }
 		_apply_view(frame.get("view", {}))
-		_board.set_wires(_ms.wires)
+		_board.set_placed(_ms)
 		var events: Array = frame.get("events", [])
 		for ev in events:
 			_event_log.add_event_dict(ev)
@@ -1345,7 +1343,7 @@ func _after_resolution(winner: int) -> void:
 	if not _online:
 		_apply_view(Visibility.encode_view(_truth, _team, _salt(0), true))
 		_units_view.refresh()
-		_board.set_wires(_ms.wires)
+		_board.set_placed(_ms)
 	_event_log.set_turn(_turn)
 	_event_log.add_message("Turn %d — plan your next move." % _turn, Color(0.6, 0.9, 0.6))
 	_resolving = false

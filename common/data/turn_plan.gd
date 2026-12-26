@@ -2,8 +2,8 @@ class_name TurnPlan
 extends RefCounted
 ## One turn's plan for a squad: every character gets TURN_SECONDS of time and
 ## two lanes that run side by side:
-##   Movement lane   Move, Jump (Grasshopper), Wait   (where it goes)
-##   Action lane     attacks, Shield, Look, Bagworm, Spider, Wait (what it does)
+##   Movement lane   Move, jumps, dashes, Wait           (where it goes)
+##   Action lane     attacks, shields, everything else   (what it does)
 ## Each lane is a sequence: an action starts when the one before it ends, and
 ## the whole lane must fit in the turn. Stamina (UnitData.tempo) makes every
 ## action shorter and movement faster, so a fitter character does more.
@@ -25,7 +25,7 @@ const DEFAULT_SHIELD_HOLD := 1.5
 ## Walking speed in metres per second at tempo 1.
 const BASE_SPEED := 2.5
 ## Melee Penchant: a blade in a Main slot makes the character this much faster on foot.
-const MELEE_SPEED_BONUS := 0.1
+const MELEE_SPEED_BONUS := 0.25
 ## Slack for float rounding when checking that a lane fits the turn.
 const TIME_EPSILON := 0.005
 
@@ -84,7 +84,7 @@ static func is_move_card(card: TriggerCard) -> bool:
 static func fits_lane(card: TriggerCard, lane_id: int) -> bool:
 	if card == null:
 		return false
-	if card.card_name == "Wait":
+	if card.pause:
 		return true
 	return lane_for(card) == lane_id
 
@@ -136,12 +136,25 @@ func act_schedule(unit: int) -> Array:
 	return out
 
 
-## Trion this character's Action lane spends if every action goes off.
+## Trion this character spends if every action goes off.
 func trion_spend(unit: int) -> int:
 	var total := 0
-	for a in lane(unit, ACT_LANE):
-		total += a.card.trion_use_cost
+	for lane_id in [MOVE_LANE, ACT_LANE]:
+		for a in lane(unit, lane_id):
+			total += a.card.trion_use_cost
 	return total
+
+
+## Where the Movement lane plans a once-a-turn card (Idaten) again: the index
+## of the second one, or -1.
+func repeated(unit: int) -> int:
+	var seen := {}
+	var l := lane(unit, MOVE_LANE)
+	for k in l.size():
+		if l[k].card.once and seen.has(l[k].card):
+			return k
+		seen[l[k].card] = true
+	return -1
 
 
 ## What the planned triggers will actually take from `us`: never the last
@@ -177,7 +190,7 @@ func move_schedule(ms: MatchState, us: UnitState, unit: int) -> Array:
 		var e := { "action": a, "start": t, "ok": true, "segments": [], "from_pos": p, "from_level": lvl,
 			"to_pos": p, "to_level": lvl }
 		var d := 0.0
-		if a.card.card_name == "Wait":
+		if a.card.pause:
 			d = clampf(a.hold, MIN_HOLD, TURN_SECONDS)
 		elif not a.has_point:
 			e["ok"] = false
@@ -207,7 +220,7 @@ static func _route_for(geo: CityGeometry, card: TriggerCard, p: Vector2, lvl: in
 	if card.teleport:
 		return geo.teleport_route(p, lvl, to, to_level)
 	if card.dash:
-		return geo.dash_route(p, lvl, to, to_level)
+		return geo.dash_route(p, lvl, to, to_level, card.cuts)
 	return geo.route(p, lvl, to, to_level)
 
 
@@ -261,6 +274,8 @@ func unit_error(ms: MatchState, us: UnitState, unit: int) -> String:
 		for a in lane(unit, lane_id):
 			if a.needs_target():
 				return "%s has no target" % a.card.card_name
+	if repeated(unit) >= 0:
+		return "%s only works once a turn" % lane(unit, MOVE_LANE)[repeated(unit)].card.card_name
 	for e in move_schedule(ms, us, unit):
 		if not bool(e["ok"]):
 			return "%s can't reach that spot" % (e["action"] as PlanAction).card.card_name
@@ -279,6 +294,8 @@ func unit_problem(ms: MatchState, us: UnitState, unit: int) -> Dictionary:
 		for k in l.size():
 			if l[k].needs_target():
 				return { "lane": lane_id, "index": k, "text": "%s has no target" % _label(l[k].card) }
+	if repeated(unit) >= 0:
+		return { "lane": MOVE_LANE, "index": repeated(unit), "text": "%s only works once a turn" % _label(lane(unit, MOVE_LANE)[repeated(unit)].card) }
 	var sched := move_schedule(ms, us, unit)
 	for k in sched.size():
 		if not bool(sched[k]["ok"]):
@@ -310,6 +327,9 @@ func sanitize(ms: MatchState, states: Array) -> int:
 				if l[k].needs_target():
 					l.remove_at(k)
 					dropped += 1
+		while repeated(i) >= 0:
+			remove(i, MOVE_LANE, repeated(i))
+			dropped += 1
 		# Removing a move changes where the next one starts: re-check until clean.
 		var clean := false
 		while not clean:

@@ -10,6 +10,9 @@ extends Node3D
 ##   glint / beam     sniper beams (Egret thin, Ibis thick with shock rings)
 ##   slash_arc        blade smears; spike: Scorpion's blade from the ground;
 ##                    bash: Raygust's wide guard swing
+##   drill            Gimlet: one block boring through a row of rings
+##   throw_blade      Raygust Throw: the blade itself, spinning
+##   whip             Mantis: a chain of blades snaking to the target
 ##   weight_drop      Lead Bullet's weight landing on the target
 ##   pixel_burst, trion_leak, ring, shield_flash, cloak, bail_out
 ##
@@ -221,6 +224,55 @@ func spike(at: Vector3, core: Color, edge: Color) -> void:
 func bash(user: Vector3, at: Vector3, core: Color, edge: Color) -> void:
 	slash_arc(at, at - user, core, edge, 0.75, -6.0)
 	shield_flash(user.lerp(at, 0.35), at - user, edge)
+
+
+## Gimlet: a block that bores through a row of rings on its way.
+func drill(from: Vector3, to: Vector3, core: Color, edge: Color) -> float:
+	var t := volley(from, to, core, edge, 1, "heavy", false)
+	var n := clampi(roundi(from.distance_to(to) / 1.2), 2, 8)
+	for k in n:
+		var at := from.lerp(to, (k + 0.5) / n)
+		var tw := create_tween()
+		tw.tween_interval(t * (k + 0.5) / n)
+		tw.tween_callback(func() -> void: ring(at, edge if k % 2 == 0 else core, 0.35 + 0.05 * k, false, to - from))
+	return t
+
+
+## Raygust Throw: a broad blade spinning from hand to target.
+func throw_blade(from: Vector3, to: Vector3, core: Color, edge: Color) -> float:
+	var time := clampf(from.distance_to(to) * 0.05, 0.12, 0.3)
+	var blade := _box(Vector3(1.1, 0.08, 0.42), core)
+	var rim := _box(Vector3(1.2, 0.05, 0.16), edge)
+	blade.add_child(rim)
+	blade.position = from
+	add_child(blade)
+	var tw := blade.create_tween()
+	tw.tween_method(_stepper(func(k: float) -> void:
+		blade.position = from.lerp(to, k)
+		blade.rotation.y = k * TAU * 2.0
+		_trail_dot(blade.position, edge, 0.14)), 0.0, 1.0, time)
+	tw.tween_callback(func() -> void: ring(to, core, 0.9, false, to - from))
+	tw.tween_callback(blade.queue_free)
+	return time
+
+
+## Mantis: blades joined into a whip that snakes out to the target.
+func whip(from: Vector3, to: Vector3, core: Color, edge: Color) -> float:
+	var side := (to - from).cross(Vector3.UP).normalized()
+	var n := 7
+	for k in range(1, n + 1):
+		var f := float(k) / n
+		var piece := _box(Vector3(0.2, 0.2, 0.62), core if k % 2 == 1 else edge)
+		piece.position = from.lerp(to, f) + side * sin(f * PI * 1.6) * 0.9
+		piece.visible = false
+		add_child(piece)
+		piece.look_at(piece.position + (to - from) + side * cos(f * PI * 1.6) * 2.6, _safe_up(to - from))
+		var tw := piece.create_tween()
+		tw.tween_interval(0.02 * k)
+		tw.tween_callback(func() -> void: piece.visible = true)
+		tw.tween_interval(0.26 - 0.01 * k)
+		tw.tween_callback(piece.queue_free)
+	return 0.15
 
 
 # --- Hits ---------------------------------------------------------------------

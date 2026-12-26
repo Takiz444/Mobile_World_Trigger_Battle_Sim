@@ -51,6 +51,9 @@ const TELEPORT_TIME := 0.8
 ## Thruster: how much faster than walking, and the longest dash (street).
 const DASH_BOOST := 2.5
 const DASH_RANGE := 9.0
+## Idaten: the same for its cutting dash.
+const CUT_BOOST := 4.0
+const CUT_RANGE := 6.0
 ## Spatial index cell size (metres).
 const INDEX_CELL := 4.0
 
@@ -461,18 +464,21 @@ func teleport_route(a: Vector2, la: int, b: Vector2, lb: int) -> Dictionary:
 
 ## A Thruster dash from a to b along the street: the walking route, each
 ## segment marked with `boost` (TurnPlan.segment_time divides by it). Only
-## on the street and up to DASH_RANGE of route. {ok, segments}.
-func dash_route(a: Vector2, la: int, b: Vector2, lb: int) -> Dictionary:
+## on the street and up to DASH_RANGE of route; a `cutting` dash (Idaten) is
+## one straight line of up to CUT_RANGE instead. {ok, segments}.
+func dash_route(a: Vector2, la: int, b: Vector2, lb: int, cutting: bool = false) -> Dictionary:
 	var fail := { "ok": false, "segments": [] }
 	if la != 0 or lb != 0:
 		return fail
 	var r := route(a, 0, b, 0)
-	if not bool(r["ok"]) or float(route_cost(r["segments"])["walk"]) > DASH_RANGE + 0.001:
+	if not bool(r["ok"]) or float(route_cost(r["segments"])["walk"]) > (CUT_RANGE if cutting else DASH_RANGE) + 0.001:
+		return fail
+	if cutting and not ground_clear(a, b):
 		return fail
 	var segs: Array = []
 	for s in r["segments"]:
 		var d: Dictionary = (s as Dictionary).duplicate()
-		d["boost"] = DASH_BOOST
+		d["boost"] = CUT_BOOST if cutting else DASH_BOOST
 		segs.append(d)
 	return { "ok": true, "segments": segs }
 

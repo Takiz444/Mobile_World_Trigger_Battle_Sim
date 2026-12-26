@@ -220,7 +220,11 @@ func _test_legality() -> void:
 	_check(d["hand"][2]["card"] == "Grasshopper" and d["act"][0]["card"] == "Shield", "a played card is replaced by the next one")
 	m.play(0, 3, ArenaRules.Aim.new())
 	m.play(0, 0, ArenaRules.Aim.new())
-	var late := m.play(0, 1, ArenaRules.Aim.new())
+	var late := {}
+	for k in 4:
+		late = m.play(0, k, ArenaRules.Aim.new())
+		if not late["ok"]:
+			break
 	_check(not late["ok"] and late["title"] == "Not enough time" and late["sub"] != "", "a card that no longer fits is refused with the reason")
 
 

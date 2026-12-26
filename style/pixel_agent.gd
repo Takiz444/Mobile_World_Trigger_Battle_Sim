@@ -59,6 +59,8 @@ static func kind_of(card: TriggerCard) -> int:
 				return Kind.BLADE_BROAD
 			return Kind.BLADE_SHORT if card.flexible else Kind.BLADE
 		TriggerCard.CardType.RANGED:
+			if card.staggers:
+				return Kind.BLADE_BROAD   # the blade itself is thrown
 			if UiTheme.category_of(card) == "sniper":
 				return Kind.RIFLE_HEAVY if card.demolish or card.power >= 8 else Kind.RIFLE
 			return Kind.CUBE
@@ -67,6 +69,8 @@ static func kind_of(card: TriggerCard) -> int:
 		TriggerCard.CardType.STEALTH:
 			return Kind.CLOAK
 		TriggerCard.CardType.UTILITY:
+			if card.cuts:
+				return Kind.BLADE
 			return Kind.JUMP if (card.jump or card.dash or card.teleport) else Kind.WIRE
 	return Kind.NONE
 

@@ -329,11 +329,11 @@ static func initials(unit_name: String) -> String:
 	return unit_name.strip_edges().left(2).to_upper()
 
 
-## The trigger's icon (ui/icons/triggers/<name>.svg), or null.
+## The trigger's icon (ui/icons/triggers/<id>.svg), or null.
 static func trigger_icon(card: TriggerCard) -> Texture2D:
 	if card == null:
 		return null
-	return icon("triggers/" + card.card_name.to_lower().replace(" ", "_"))
+	return icon("triggers/" + card.id)
 
 
 ## A white-stroked HUD icon (tint it with modulate / self_modulate).

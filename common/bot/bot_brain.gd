@@ -53,6 +53,13 @@ const THREAT := 7.0
 const THREAT_RANGE := Visibility.SIGHT_RANGE
 ## Worth of taking an enemy out, on top of the damage.
 const KILL_BONUS := 25.0
+## Worth of marking or rooting an enemy, as if it were damage.
+const EFFECT_WORTH := 14.0
+## How much its liking for each weapon varies from turn to turn, so that it
+## mixes attacks of about the same worth and isn't read easily.
+const MIX := 0.25
+## What it expects a shield to leave of a hit that shields can stop.
+const SHIELDED := 0.85
 ## Where to stop short of an enemy when closing in with a blade.
 const BLADE_GAP := 1.0
 ## Worth, per quiet turn, of going where it would have a line to an enemy.
@@ -94,6 +101,7 @@ var _contacts: Array = []     # [{index, pos, level, hp, sure, claimed}]
 var _taken: Array = []        # per squad mate planned so far: where it is every BEAT
 var _quiet := 0
 var _weapons: Array[TriggerCard] = []   # of the character being planned
+var _taste := {}                        # card -> how much it fancies it this turn (about 1)
 
 
 ## `city` only lends its map (public: every client draws it). `seed` is any
@@ -137,9 +145,10 @@ func plan(view: Dictionary, turn: int) -> TurnPlan:
 		var best := _best_option(own[i], turn)
 		for a in best["moves"]:
 			out.add(i, a)
+			hidden_cost += a.card.trion_use_cost
 		for a in best["acts"]:
 			out.add(i, a)
-			if a.card.card_type == TriggerCard.CardType.STEALTH:
+			if not a.is_attack():
 				hidden_cost += a.card.trion_use_cost
 		# Never submit something the rules would refuse.
 		if not out.is_unit_valid(_ms, own[i], i):
@@ -185,6 +194,9 @@ func observe(view: Dictionary, turn: int) -> void:
 				return int(p[0]) < turn and Vector2(p[1], p[2]).distance_to(e.ping_pos) <= 2.0 * Visibility.PING_MAX)
 			pings.append([turn, e.ping_pos.x, e.ping_pos.y])
 			var at := _place_ping(geo, pings, _quiet_turns(turn))
+			if float(_ms.radar_boost[team]) > 0.0:   # Radar Boost: the blip is the spot
+				at = { "pos": e.ping_pos if geo.ground_ok(e.ping_pos) else street_near(geo, e.ping_pos), "level": 0 }
+				pings = [pings.back(), pings.back(), pings.back(), pings.back()]
 			memory["seen"][str(i)] = { "pos": [at["pos"].x, at["pos"].y], "level": at["level"], "turn": turn,
 				"hp": int(last.get("hp", e.unit_data.base_trion_hp)), "sure": minf(0.8, PING + 0.1 * (pings.size() - 1)),
 				"pings": pings.slice(-5) }
@@ -273,6 +285,9 @@ func _quiet_turns(turn: int) -> int:
 func _best_option(us: UnitState, turn: int) -> Dictionary:
 	_weapons = _cards(us.unit_data).filter(func(c: TriggerCard) -> bool:
 		return c.card_type == TriggerCard.CardType.MELEE or c.card_type == TriggerCard.CardType.RANGED)
+	_taste.clear()
+	for card in _weapons:
+		_taste[card] = 1.0 + (_rng.randf() - 0.5) * 2.0 * MIX
 	var goal := _goal_for(us, turn)
 	var best := {}
 	for moves in _places(us, goal):
@@ -284,7 +299,7 @@ func _best_option(us: UnitState, turn: int) -> Dictionary:
 			best = o
 	if best.is_empty():
 		best = _play_out(us, [], goal)   # nowhere to go: staying always works
-	_maybe_hide(us, best)
+	_play_support(us, best)
 	return best
 
 
@@ -366,7 +381,9 @@ func _places(us: UnitState, goal: Dictionary) -> Array:
 		elif geo.interior_clear(us.pos, p, us.level):
 			out.append([_go(move, p, us.level)])
 	for card in _cards(data):
-		if card.dash and us.level == 0 and not legs.is_empty():
+		if card.cuts:
+			out.append_array(_dash_throughs(us, card, budget))
+		elif card.dash and us.level == 0 and not legs.is_empty():
 			var dash := _along(legs[0], data, CityGeometry.DASH_RANGE / TurnPlan.speed(data))
 			if int(dash["level"]) == 0:
 				out.append([_go(card, dash["pos"], 0)])
@@ -401,7 +418,8 @@ func _play_out(us: UnitState, moves: Array, goal: Dictionary) -> Dictionary:
 	var at: Array = []
 	for k in int(TurnPlan.TURN_SECONDS / BEAT) + 1:
 		at.append(TurnPlan.position_at(sched, us, k * BEAT, data))
-	if not moves.is_empty() and _bumps(us, at):
+	var cutting := not moves.is_empty() and (moves.back() as PlanAction).card.cuts
+	if not moves.is_empty() and not cutting and _bumps(us, at):
 		# Let the squad mate go first; if that is not enough, not this way.
 		if moves[0].delay > 0.0 or move_end + GIVE_WAY > MOVE_LIMIT:
 			return {}
@@ -425,11 +443,50 @@ func _play_out(us: UnitState, moves: Array, goal: Dictionary) -> Dictionary:
 	var acts := _fill_actions(us, at, move_end, clear, danger, goal)
 	var score: float = float(acts["worth"]) - float(acts["risk"])
 	score += _progress(us, end, clear.back(), goal)
+	if cutting:
+		score += _cut_worth(us, moves.back(), sched.back())
 	# Finding them comes before everything else once a fight has gone quiet.
 	if clear.any(func(row: Array) -> bool: return row.has(true)):
 		score += EYES_ON * _quiet
 	return { "moves": moves, "acts": acts["acts"], "claims": acts["claims"], "at": at,
 		"score": score, "shots": acts["shots"], "exposed": danger.max() > 0.0 }
+
+
+## Idaten: ways to run at an enemy in sight and dash on through it, straight
+## away or after closing in.
+func _dash_throughs(us: UnitState, card: TriggerCard, budget: float) -> Array:
+	var out: Array = []
+	var geo := _ms.geometry()
+	if us.level != 0 or us.trion_hp <= card.trion_use_cost + 20:
+		return out
+	for e in _contacts:
+		if float(e["sure"]) < SURE or int(e["level"]) != 0:
+			continue
+		var way: Vector2 = (e["pos"] - us.pos).normalized()
+		var gap := us.pos.distance_to(e["pos"])
+		for past in [1.6, -0.9]:   # out behind it, or right up to it when there is no room
+			var end: Vector2 = e["pos"] + way * float(past)
+			var walk := maxf(0.0, gap + float(past) - CityGeometry.CUT_RANGE + 0.1)
+			var from := us.pos + way * walk
+			if not geo.ground_ok(end) or not geo.ground_clear(us.pos, end) or walk / TurnPlan.speed(us.unit_data) + 0.7 > budget:
+				continue
+			var moves: Array = [_go(TriggerLibrary.get_move_card(), from, 0)] if walk > 0.3 else []
+			moves.append(_go(card, end, 0))
+			out.append(moves)
+			break
+	return out
+
+
+## What a cutting dash is worth on top of where it leads.
+func _cut_worth(us: UnitState, a: PlanAction, e: Dictionary) -> float:
+	var worth := 0.0
+	for c in _contacts:
+		if float(c["sure"]) < SURE or int(c["level"]) != 0:
+			continue
+		if Geometry2D.get_closest_point_to_segment(c["pos"], e["from_pos"], e["to_pos"]).distance_to(c["pos"]) <= TurnEngine.CUT_WIDTH:
+			var damage := _damage(us, a.card)
+			worth += (damage + (KILL_BONUS if damage >= int(c["hp"]) - float(c["claimed"]) else 0.0)) * maxf(0.3, 0.85 - 0.12 * float(e["start"]))
+	return worth * float(traits["aggression"]) - a.card.trion_use_cost * 0.5
 
 
 ## Whether a move runs into somebody. The engine stops both characters for as
@@ -594,7 +651,7 @@ func _best_shot(us: UnitState, at: Array, clear: Array, t: float, limit: float, 
 		var wreck := _hideout(us, card, at.back()["pos"]) if _quiet > 0 and claims.is_empty() else {}
 		if not wreck.is_empty() and start + time <= limit and best.is_empty():
 			best_rate = 14.0 / time
-			best = { "card": card, "start": start, "time": time, "cost": 0, "worth": 14.0, "damage": 1.0,
+			best = { "card": card, "start": start, "time": time, "cost": card.trion_use_cost, "worth": 14.0, "damage": 1.0,
 				"contact": wreck["contact"], "point": wreck["pos"], "sure": false }
 		while start + time <= limit:
 			var fires := start + time
@@ -604,12 +661,12 @@ func _best_shot(us: UnitState, at: Array, clear: Array, t: float, limit: float, 
 				var chance := _chance(card, p, e, clear[roundi(fires)][c], fires)
 				if chance <= 0.0:
 					continue
-				var worth := _shot_worth(us, card, e, float(claims.get(c, 0.0)) + float(e["claimed"]), trion) * chance
-				var rate := worth / (time + 0.7 * (start - t))
+				var worth := _shot_worth(us, card, e, float(claims.get(c, 0.0)) + float(e["claimed"]), trion, fires) * chance
+				var rate := worth * float(_taste.get(card, 1.0)) / (time + 0.7 * (start - t))
 				if rate > best_rate:
 					best_rate = rate
 					best = { "card": card, "start": start, "time": time, "cost": card.trion_use_cost, "worth": worth,
-						"damage": _damage(us, card) * chance, "contact": c, "sure": chance >= 0.6 }
+						"damage": maxf(1.0, _damage(us, card)) * chance, "contact": c, "sure": chance >= 0.6 }
 			start += BEAT
 	if best.is_empty():
 		return {}
@@ -643,6 +700,10 @@ func _hideout(us: UnitState, card: TriggerCard, p: Vector2) -> Dictionary:
 func _chance(card: TriggerCard, p: Dictionary, e: Dictionary, clear: bool, fires: float) -> float:
 	var d: float = (p["pos"] as Vector2).distance_to(e["pos"])
 	var steady := maxf(0.4, 1.0 - 0.1 * fires) * float(e["sure"])
+	if card.homing:
+		steady = minf(float(e["sure"]), steady * 1.2)
+	elif card.burrows and (_ms.teams[1 - team][int(e["index"])] as UnitState).weight_time < fires:
+		steady *= 0.7   # only finds someone standing still
 	# A blind try, in case they come round the corner (it costs nothing when
 	# they do not): late in the turn, or all through it once it has gone quiet.
 	# Never a reason to stay put, and less so the longer nothing happens.
@@ -662,13 +723,22 @@ func _chance(card: TriggerCard, p: Dictionary, e: Dictionary, clear: bool, fires
 	return blind
 
 
-func _shot_worth(us: UnitState, card: TriggerCard, e: Dictionary, claimed: float, trion: int) -> float:
+func _shot_worth(us: UnitState, card: TriggerCard, e: Dictionary, claimed: float, trion: int, fires: float) -> float:
 	if card.power <= 0:
-		# Lead Bullet, Starmaker: one is useful, more are not.
-		return 0.0 if claimed > 0.0 or float(e["sure"]) < SURE else 14.0
+		# Lead Bullet, Starmaker: one is useful, more are not, and none when
+		# nobody is left to follow it up this turn.
+		var foe: UnitState = _ms.teams[1 - team][int(e["index"])]
+		if claimed > 0.0 or float(e["sure"]) < SURE or fires > 2.5 or int(e["hp"]) < 45 \
+				or (card.effect == "weight" and foe.steady_time > fires) or (card.effect == "mark" and foe.mark_time > fires):
+			return 0.0
+		return EFFECT_WORTH
 	var damage := _damage(us, card)
 	var left := int(e["hp"]) - claimed
 	var worth := damage
+	if not (card.piercing or card.flexible or card.burrows):
+		worth *= SHIELDED
+	if card.staggers:
+		worth += 6.0
 	if left <= 0.0:
 		worth *= 0.35
 	elif damage >= left:
@@ -683,7 +753,7 @@ func _shot_worth(us: UnitState, card: TriggerCard, e: Dictionary, claimed: float
 
 
 static func _damage(us: UnitState, card: TriggerCard) -> float:
-	return float(TurnEngine.hit_damage(us.unit_data.attack_rating + card.power, 0.0)) if card.power > 0 else 0.0
+	return float(TurnEngine.hit_damage(us.unit_data.attack_rating + card.power + card.charge / 2.0, 0.0)) if card.power > 0 else 0.0
 
 
 ## The known enemy nearest to `us` (index into _contacts).
@@ -695,21 +765,212 @@ func _nearest(us: UnitState) -> int:
 	return best
 
 
+## The cards that are neither a weapon nor a shield, worked into the time its
+## plan leaves (see _slip_in). One a turn; none while its Trion is short.
+func _play_support(us: UnitState, option: Dictionary) -> void:
+	_swap_shields(us, option)
+	if us.trion_hp < us.unit_data.base_trion_hp * 0.35:
+		return
+	var cards := _cards(us.unit_data)
+	var first := _rng.randi_range(0, maxi(0, cards.size() - 1))
+	for k in cards.size():
+		var card: TriggerCard = cards[(first + k) % cards.size()]
+		var done := false
+		if card.off_radar:
+			done = _hide_from_radar(us, option, card)
+		elif card.invisible:
+			done = _fade_out(us, option, card)
+		elif card.places == "wire":
+			done = _string_wire(us, option, card)
+		elif card.places == "trap":
+			done = _set_trap(us, option, card)
+		elif card.places == "beacon":
+			done = _leave_beacon(us, option, card)
+		elif card.sharpens_radar:
+			done = _sharpen_radar(us, option, card)
+		if done:
+			return
+
+
+## With both kinds of shield: the wall (Raygust Guard) while it walks, the one
+## that covers all round (Shield) while it stands.
+func _swap_shields(us: UnitState, option: Dictionary) -> void:
+	var wall: TriggerCard = null
+	var full: TriggerCard = null
+	for card in _cards(us.unit_data):
+		if card.wall:
+			wall = card
+		elif card.full_guard:
+			full = card
+	if wall == null or full == null:
+		return
+	for e in _timed(us, option["acts"]):
+		var a: PlanAction = e["action"]
+		if a.card == wall or a.card == full:
+			var mid: Dictionary = option["at"][mini(roundi((float(e["start"]) + float(e["end"])) * 0.5 / BEAT), option["at"].size() - 1)]
+			a.card = wall if mid["moving_dir"] != Vector2.ZERO else full
+
+
+## Blades hidden where a known enemy would come past, away from its other ones.
+func _set_trap(us: UnitState, option: Dictionary, card: TriggerCard) -> bool:
+	var spot := _spot_towards_enemy(us, option, card, TurnEngine.PLACE_RANGE)
+	var index: int = _ms.teams[team].find(us)
+	var mine: Array = _ms.traps.filter(func(b: Dictionary) -> bool: return int(b["team"]) == team and int(b["unit"]) == index)
+	if spot == Vector2.INF or (mine.size() >= TurnEngine.MAX_TRAPS and _rng.randf() < 0.6):
+		return false
+	for b in mine:
+		if spot.distance_to(b["pos"]) < 2.0 * TurnEngine.TRAP_RADIUS:
+			return false
+	return _slip_in(us, option["acts"], _go(card, spot, 0)) >= 0
+
+
+## Unseen, it leaves a false blip on the side it is not going to.
+func _leave_beacon(us: UnitState, option: Dictionary, card: TriggerCard) -> bool:
+	var index: int = _ms.teams[team].find(us)
+	if bool(option["exposed"]) or _ms.beacons.any(func(b: Dictionary) -> bool:
+			return int(b["team"]) == team and int(b["unit"]) == index and us.pos.distance_to(b["pos"]) > 4.0):
+		return false
+	var fires := _slot_for(us, option["acts"], card)
+	if fires < 0.0:
+		return false
+	var here: Dictionary = option["at"][mini(roundi(fires / BEAT), option["at"].size() - 1)]
+	var end: Vector2 = option["at"].back()["pos"]
+	var best := Vector2.INF
+	for k in 10:
+		var p: Vector2 = here["pos"] + Vector2.from_angle(TAU * k / 10.0) * (TurnEngine.PLACE_RANGE - 0.4)
+		if _ms.geometry().ground_ok(p) and (best == Vector2.INF or p.distance_to(end) > best.distance_to(end)):
+			best = p
+	return best != Vector2.INF and _slip_in(us, option["acts"], _go(card, best, 0)) >= 0
+
+
+## Radar Boost, late in a turn that ends with nobody in sight: next turn's
+## blips are exact. Nothing to gain while it can see them, or none are on radar.
+func _sharpen_radar(us: UnitState, option: Dictionary, card: TriggerCard) -> bool:
+	if _ms.teams[1 - team].any(func(e: UnitState) -> bool: return not e.is_bailed and e.fog == Visibility.State.SIGHT):
+		return false
+	if not _ms.teams[1 - team].any(func(e: UnitState) -> bool: return not e.is_bailed and e.fog == Visibility.State.RADAR) \
+			or float(_ms.radar_boost[team]) > 2.0 or _rng.randf() >= 0.7:
+		return false
+	var a := PlanAction.new(card)
+	var acts: Array = option["acts"]
+	var at := _slip_in(us, acts, a)
+	if at < 0:
+		return false
+	# As late as it goes: behind the shield it was cut out of.
+	if at + 1 < acts.size() and acts[at + 1].uses_hold():
+		acts.remove_at(at)
+		acts.insert(at + 1, a)
+	return true
+
+
 ## On a turn without a shot, or anyone looking, it may slip off the radar.
-func _maybe_hide(us: UnitState, option: Dictionary) -> void:
-	var cloak := _card_of(us.unit_data, TriggerCard.CardType.STEALTH)
-	if cloak == null or int(option["shots"]) > 0 or bool(option["exposed"]) or _quiet > 1:
-		return
-	if us.trion_hp < us.unit_data.base_trion_hp / 2 or _rng.randf() >= float(traits["stealth"]):
-		return
-	var time := cloak.action_time / us.unit_data.tempo
-	for a in option["acts"]:
-		if a.card.card_type == TriggerCard.CardType.SHIELD:
-			if a.hold - time - 0.01 < TurnPlan.MIN_HOLD:
-				return
-			a.hold = snappedf(a.hold - time - 0.01, 0.01)
+func _hide_from_radar(us: UnitState, option: Dictionary, card: TriggerCard) -> bool:
+	if int(option["shots"]) > 0 or bool(option["exposed"]) or _quiet > 1 or _rng.randf() >= float(traits["stealth"]):
+		return false
+	return _slip_in(us, option["acts"], PlanAction.new(card)) >= 0
+
+
+## Chameleon: walk up on somebody unseen instead of behind a shield. Pays off
+## for a blade crossing open ground; the first attack ends it.
+func _fade_out(us: UnitState, option: Dictionary, card: TriggerCard) -> bool:
+	var acts: Array = option["acts"]
+	var time := card.action_time / us.unit_data.tempo
+	var sched := _timed(us, acts)
+	var first := -1
+	for k in range(1, acts.size()):
+		if acts[k].is_attack():
+			first = k
 			break
-	option["acts"].insert(1, PlanAction.new(cloak))
+	var free: float = float(sched[first]["start"]) - float(sched[0]["end"]) if first > 0 else 0.0
+	var blade: bool = first > 0 and acts[first].card.card_type == TriggerCard.CardType.MELEE
+	if not blade or free < time + 0.8 or not bool(option["exposed"]):
+		return false
+	if _rng.randf() >= float(traits["stealth"]) + 0.2:
+		return false
+	# No shield may give it away before the blade falls.
+	var rest: Array = acts.slice(first)
+	acts.resize(1)
+	acts.append(PlanAction.new(card))
+	rest[0].delay = snappedf(maxf(0.0, free - time - 0.01), 0.01)
+	acts.append_array(rest)
+	return true
+
+
+## A wire across the way a known enemy would come.
+func _string_wire(us: UnitState, option: Dictionary, card: TriggerCard) -> bool:
+	var spot := _spot_towards_enemy(us, option, card, TurnEngine.SPIDER_RANGE)
+	if spot == Vector2.INF or _rng.randf() >= 0.7:
+		return false
+	for w in _ms.wires:
+		if int(w["team"]) == team and spot.distance_to(w["pos"]) < 2.0 * MatchState.WIRE_RADIUS:
+			return false
+	return _slip_in(us, option["acts"], _go(card, spot, 0)) >= 0
+
+
+## A street spot on the way the nearest enemy it knows of would walk to where
+## `us` will be when it plays `card`, within `reach` of there; Vector2.INF
+## when there is none.
+func _spot_towards_enemy(us: UnitState, option: Dictionary, card: TriggerCard, reach: float) -> Vector2:
+	var fires := _slot_for(us, option["acts"], card)
+	if fires < 0.0:
+		return Vector2.INF
+	var here: Dictionary = option["at"][mini(roundi(fires / BEAT), option["at"].size() - 1)]
+	var best := Vector2.INF
+	var best_d := 16.0
+	for e in _contacts:
+		var d: float = (here["pos"] as Vector2).distance_to(e["pos"])
+		if d < 3.0 or d >= best_d:
+			continue
+		var way := _ms.geometry().route(here["pos"], int(here["level"]), e["pos"], int(e["level"]))
+		var left := minf(reach - 0.4, d * 0.6)
+		for s in way["segments"]:
+			var length := (s["from"] as Vector2).distance_to(s["to"])
+			if int(s["l0"]) == 0 and int(s["l1"]) == 0:
+				var p: Vector2 = (s["from"] as Vector2).move_toward(s["to"], left)
+				if p.distance_to(here["pos"]) > 1.8 and p.distance_to(here["pos"]) <= reach - 0.3 and _ms.geometry().ground_ok(p):
+					best = p
+					best_d = d
+			left -= length
+			if left <= 0.0:
+				break
+	return best
+
+
+## When `card` would go off if it were slipped into `acts`, or -1.
+func _slot_for(us: UnitState, acts: Array, card: TriggerCard) -> float:
+	var copy: Array = acts.map(func(a: PlanAction) -> PlanAction: return a.duplicate_action())
+	var at := _slip_in(us, copy, PlanAction.new(card))
+	return float(_timed(us, copy)[at]["end"]) if at >= 0 else -1.0
+
+
+## Puts `a` into the first shield or pause of the Action lane that has room
+## for it, or at its end. Returns where it went, or -1 when the lane is full.
+func _slip_in(us: UnitState, acts: Array, a: PlanAction) -> int:
+	var need := TurnPlan.action_time(us.unit_data, a) + 0.01
+	if acts.size() >= TurnPlan.MAX_ACTIONS:
+		return -1
+	for k in range(1, acts.size()):
+		var b: PlanAction = acts[k]
+		if b.delay >= need:
+			b.delay = snappedf(b.delay - need, 0.01)
+		elif b.card.card_type == TriggerCard.CardType.SHIELD and b.hold - need >= TurnPlan.MIN_HOLD:
+			b.hold = snappedf(b.hold - need, 0.01)
+		else:
+			continue
+		acts.insert(k, a)
+		return k
+	if float(_timed(us, acts).back()["end"]) + need <= TurnPlan.TURN_SECONDS - LANE_SLACK:
+		acts.append(a)
+		return acts.size() - 1
+	return -1
+
+
+## The Action lane `acts` with its times (TurnPlan.act_schedule).
+func _timed(us: UnitState, acts: Array) -> Array:
+	var lane := TurnPlan.new([us.unit_data] as Array[UnitData])
+	for a in acts:
+		lane.add(0, a, TurnPlan.ACT_LANE)
+	return lane.act_schedule(0)
 
 
 # --- Getting there ---------------------------------------------------------------

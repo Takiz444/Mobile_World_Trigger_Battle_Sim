@@ -12,6 +12,14 @@ const WIRE_RADIUS := 1.5
 var teams: Array = []            # teams[team] -> Array[UnitState]
 ## Spider wires: [{pos: Vector2, team: int}], each a circle of WIRE_RADIUS.
 var wires: Array = []
+## Dummy Beacons: [{pos, team, unit}]: the other team's radar shows squad
+## member `unit` there (Visibility.radar_spot).
+var beacons: Array = []
+## Switchbox blades: [{pos, team, unit, seen}]; the other team knows of one
+## only once `seen`.
+var traps: Array = []
+## Seconds of Radar Boost left, per team.
+var radar_boost: Array = [0.0, 0.0]
 var buildings: Dictionary = {}   # hex maps: map hex (Vector2i) -> floors (1..4)
 var tiles: Dictionary = {}       # hex maps: map hexes of the play area (bounds)
 ## Tokyo: the section's city (null on hex maps), and the section itself

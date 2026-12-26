@@ -370,12 +370,20 @@ static func encode_state(ms: MatchState) -> Dictionary:
 			"cloak": u.cloaked,
 			"weight": u.weight_time,
 			"mark": u.mark_time,
+			"steady": u.steady_time,
 		})
 	var wires: Array = []
 	for w in ms.wires:
 		wires.append([(w["pos"] as Vector2).x, (w["pos"] as Vector2).y, int(w["team"])])
 	# RNG state is a 64-bit int; send it as a string so JSON doubles can't round it.
-	return { "units": units, "wires": wires, "destroyed": ms.destroyed_list(), "rng_state": str(ms.rng.state) }
+	var beacons: Array = []
+	for b in ms.beacons:
+		beacons.append([(b["pos"] as Vector2).x, (b["pos"] as Vector2).y, int(b["team"]), int(b["unit"])])
+	var traps: Array = []
+	for b in ms.traps:
+		traps.append([(b["pos"] as Vector2).x, (b["pos"] as Vector2).y, int(b["team"]), int(b["unit"]), bool(b["seen"])])
+	return { "units": units, "wires": wires, "beacons": beacons, "traps": traps,
+		"radar": ms.radar_boost.duplicate(), "destroyed": ms.destroyed_list(), "rng_state": str(ms.rng.state) }
 
 
 static func apply_state(ms: MatchState, d: Dictionary) -> void:
@@ -394,10 +402,15 @@ static func apply_state(ms: MatchState, d: Dictionary) -> void:
 		u.cloaked = bool(row.get("cloak", false))
 		u.weight_time = float(row.get("weight", 0.0))
 		u.mark_time = float(row.get("mark", 0.0))
+		u.steady_time = float(row.get("steady", 0.0))
 	ms.wires.clear()
 	for w in d.get("wires", []):
 		if w is Array and w.size() >= 3:
 			ms.wires.append({ "pos": Vector2(float(w[0]), float(w[1])), "team": int(w[2]) })
+	ms.beacons = Visibility.placed_from(d.get("beacons", []))
+	ms.traps = Visibility.placed_from(d.get("traps", []))
+	var radar: Array = d.get("radar", [0.0, 0.0])
+	ms.radar_boost = [float(radar[0]), float(radar[1])]
 	ms.set_destroyed(d.get("destroyed", []))
 	if d.has("rng_state"):
 		ms.rng.state = str(d["rng_state"]).to_int()
@@ -412,10 +425,21 @@ static func state_matches(ms: MatchState, d: Dictionary) -> bool:
 
 # --- Results --------------------------------------------------------------
 
-static func encode_events(events: Array[CombatEvent]) -> Array:
+# {time, phase, kind, card, message, actor, target, a, t, damage, stopped}:
+# actor / target are display names for reading, a / t the same characters as
+# rows of the view (-1: none). Anything shown for an event goes by `kind`
+# (CombatEvent) and `card`.
+
+static func encode_events(events: Array[CombatEvent], ms: MatchState) -> Array:
 	var out: Array = []
+	var units := ms.all_units()
 	for ev in events:
 		out.append({
+			"kind": ev.kind,
+			"card": ev.card.card_name if ev.card != null else "",
+			"a": units.find(ev.actor),
+			"t": units.find(ev.target),
+			"stopped": ev.stopped,
 			"time": snappedf(ev.time, 0.01),
 			"phase": ev.phase,
 			"message": ev.message,
