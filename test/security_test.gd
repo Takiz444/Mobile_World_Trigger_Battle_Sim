@@ -34,6 +34,7 @@ func _run() -> void:
 	await get_tree().create_timer(0.5).timeout
 	await _test_http_surface()
 	await _test_accounts_and_resume()
+	_test_hidden_loadouts()
 	_test_limits()
 	await _test_slow_reader()
 
@@ -195,6 +196,52 @@ func _test_secret_compare() -> void:
 
 
 # --- Server -------------------------------------------------------------------
+
+## Nothing the server sends names a trigger or a talent of a rival that was
+## never in sight; one that was shows its loadout from that turn on.
+func _test_hidden_loadouts() -> void:
+	var squad := TriggerLibrary.sample_units()
+	for u in squad:
+		# Nothing of this is in the starter squad, so it can only come from here.
+		u.main_trigger_slots[2] = TriggerLibrary.get_card("Raygust")
+		u.sub_trigger_slots[0] = TriggerLibrary.get_card("Viper")
+		u.skin = ""
+	var unseen_turns := 0
+	var leaks: Array = []
+	var shown := 0
+	for i in 6:
+		var m := _server._new_match(PlanCodec.encode_squad(TriggerLibrary.sample_units()), 100 + i, false, "live")
+		_server._seat_second(m, PlanCodec.encode_squad(squad))
+		for t in 4:
+			var before: Array = (m["seen"][0] as Array).duplicate()
+			var body: Dictionary = _server._get_match(m["id"], m["tokens"][0])["body"]
+			for k in 3:
+				var told := JSON.stringify(body["teams"][1][k])
+				var in_view: bool = int(body["view"]["units"][3 + k]["vis"]) == Visibility.State.SIGHT
+				if k in before:
+					shown += 1
+					if not told.contains("Raygust"):
+						leaks.append("a seen rival stays unknown")
+				else:
+					unseen_turns += 1
+					if in_view or told.contains("Raygust") or told.contains("Viper") \
+							or body["teams"][1][k]["talents"] != { "stamina": 0, "hp": 0, "atk": 0 }:
+						leaks.append(told)
+			if before.is_empty() and (JSON.stringify(body).contains("Raygust") or JSON.stringify(body).contains("Viper")):
+				leaks.append("elsewhere in the answer")
+			if int(m["winner"]) != -1:
+				break
+			for team in 2:
+				_server._submit(m["id"], { "token": m["tokens"][team], "turn": m["turn"],
+					"plan": PlanCodec.encode_plan(EnemyAI.plan_for(m["ms"], team, m["turn"], "easy")) })
+	_check(unseen_turns > 10 and leaks.is_empty(), "rivals out of sight keep their loadout (%d looks, leaks: %s)" % [unseen_turns, str(leaks.slice(0, 2))])
+	_check(shown > 0, "rivals that were in sight show theirs (%d)" % shown)
+	var m := _server._new_match(PlanCodec.encode_squad(TriggerLibrary.sample_units()), 9, false, "live")
+	_server._seat_second(m, PlanCodec.encode_squad(squad))
+	m["seen"] = [[1], []]
+	var again: Dictionary = _server._deserialize(JSON.parse_string(JSON.stringify(_server._serialize(m))))
+	_check(again["seen"] == [[1], []], "what a team has seen survives a restart")
+
 
 func _test_http_surface() -> void:
 	var b := _backend()

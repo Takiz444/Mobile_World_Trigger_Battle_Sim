@@ -15,6 +15,7 @@ const TIPS := [
 	["Stamina", "Stamina makes every action faster, so more fits into one 5-second turn."],
 	["Shields", "Standing still with Shield up is a Full Guard all round."],
 	["Rooftops", "Grasshopper jumps onto roofs: snipers love the high ground."],
+	["Bots", "When nobody is searching, a bot plays. It sees only what its squad sees, like you."],
 	["Lead Bullet", "A Lead Bullet hit weighs the target down so it can't move for a while."],
 ]
 const TIP_SEC := 5.0
@@ -41,6 +42,11 @@ var _preview_cap: Label
 var _preview_place: Label
 var _battlefield_known := false
 var _enemy_card: Control
+var _enemy_cap: Label
+## When a bot steps in ("bot in 0:09"), and that it did.
+var _bot_note: Label
+var _bot_at := -1.0
+var _squad_card: Control
 var _enemy_box: VBoxContainer
 
 
@@ -55,18 +61,20 @@ func _init() -> void:
 	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(scrim)
 
-	_panel = UiKit.hbox(40)
+	var upright := UiKit.portrait
+	_panel = UiKit.flow_box(12 if upright else 40)
 	_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_panel.offset_left = 48
-	_panel.offset_right = -48
-	_panel.offset_top = 36
-	_panel.offset_bottom = -36
+	_panel.offset_left = 14 if upright else 48
+	_panel.offset_right = -14 if upright else -48
+	_panel.offset_top = 14 if upright else 36
+	_panel.offset_bottom = -14 if upright else -36
 	add_child(_panel)
 
 	# Left: the 3D battlefield preview, then the radar with the clock beside
 	# the headline.
 	var left := UiKit.vbox(12)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_panel.add_child(left)
 	_mode_cap = UiTheme.caption("", UiTheme.TEXT_DIM, 14)
 	_mode_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -77,7 +85,7 @@ func _init() -> void:
 	status_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	left.add_child(status_row)
 	var stack := Control.new()
-	stack.custom_minimum_size = Vector2(150, 150)
+	stack.custom_minimum_size = Vector2(110, 110) if upright else Vector2(150, 150)
 	status_row.add_child(stack)
 	_radar = BaseFx.Radar.new()
 	_radar.custom_minimum_size = stack.custom_minimum_size
@@ -88,26 +96,31 @@ func _init() -> void:
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(center)
-	_clock = UiTheme.display_label("0:00", 40)
+	_clock = UiTheme.display_label("0:00", 28 if upright else 40)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(_clock)
 	var words := UiKit.vbox(4)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	status_row.add_child(words)
-	_title = UiTheme.display_label("Searching for opponent", 34)
+	_title = UiTheme.display_label("Searching for opponent", 22 if upright else 34)
 	words.add_child(_title)
 	_usual = UiTheme.label("", 14, UiTheme.TEXT_DIM)
 	words.add_child(_usual)
 	_sub = UiTheme.label("", 15, UiTheme.TEXT_DIM)
 	words.add_child(_sub)
+	_bot_note = UiTheme.label("", 14, UiTheme.CAT_SHOOTER)
+	words.add_child(_bot_note)
+	for l in [_title, _usual, _sub, _bot_note]:
+		(l as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 	# Right: squad, tips, cancel.
 	var right := UiKit.vbox(14)
-	right.custom_minimum_size = Vector2(390, 0)
+	right.custom_minimum_size = Vector2(0 if upright else 390, 0)
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
 	_panel.add_child(right)
 	var squad := UiKit.card()
+	_squad_card = squad
 	right.add_child(squad)
 	var sq := UiKit.vbox(8)
 	squad.add_child(sq)
@@ -121,7 +134,8 @@ func _init() -> void:
 	right.add_child(_enemy_card)
 	var eq := UiKit.vbox(8)
 	_enemy_card.add_child(eq)
-	eq.add_child(UiTheme.caption("Opponent", UiTheme.DANGER))
+	_enemy_cap = UiTheme.caption("Opponent", UiTheme.DANGER)
+	eq.add_child(_enemy_cap)
 	_enemy_box = UiKit.vbox(8)
 	eq.add_child(_enemy_box)
 
@@ -161,7 +175,7 @@ func _init() -> void:
 func _build_preview() -> Control:
 	var frame := UiKit.card(UiTheme.BG_DEEP, Color(UiTheme.ACCENT, 0.45), 12, 0)
 	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	frame.custom_minimum_size = Vector2(0, 260)
+	frame.custom_minimum_size = Vector2(0, 150 if UiKit.portrait else 260)
 	frame.clip_contents = true
 	var stack := Control.new()
 	stack.clip_contents = true
@@ -196,7 +210,10 @@ func _build_preview() -> Control:
 
 ## Once matched: the real battlefield in the preview, and the opponent's
 ## characters as type colors (`enemy`: their UnitData; loadouts stay hidden).
-func show_battlefield(section: Dictionary, enemy: Array) -> void:
+## `bot`: they are played by a bot.
+func show_battlefield(section: Dictionary, enemy: Array, bot := false) -> void:
+	_enemy_cap.text = "BOT OPPONENT" if bot else "OPPONENT"
+	_squad_card.visible = not UiKit.portrait   # one squad card fits upright
 	if not section.is_empty() and not TokyoMap.is_sheet(section):
 		_battlefield_known = true
 		_preview_cap.text = "YOUR BATTLEFIELD"
@@ -224,6 +241,9 @@ func show_battlefield(section: Dictionary, enemy: Array) -> void:
 
 func open(mode: String, units: Array[UnitData]) -> void:
 	_found = false
+	_bot_at = -1.0
+	_bot_note.text = ""
+	_squad_card.visible = true
 	_battlefield_known = false
 	_preview_cap.text = "POSSIBLE BATTLEFIELD"
 	_preview_cap.add_theme_color_override("font_color", UiTheme.ACCENT)
@@ -281,10 +301,12 @@ func set_status(text: String) -> void:
 func update_ticket(t: Dictionary) -> void:
 	_elapsed = float(t.get("wait_sec", _elapsed))
 	var usual := float(t.get("estimated_wait", -1.0))
-	_usual.text = "Usual wait %s" % HangarUI.clock(usual) if usual >= 0.0 else "Finding a fair match"
+	_usual.text = "" if _found else ("Usual wait %s" % HangarUI.clock(usual) if usual >= 0.0 else "Finding a fair match")
 	_sub.text = HangarUI.search_status_text(t)
-	if str(t.get("status", "")) in ["found", "matched"] and not _found:
-		_on_found()
+	_bot_at = _elapsed + float(t["bot_in"]) if t.has("bot_in") else -1.0
+	if str(t.get("status", "")) in ["found", "matched"]:
+		if not _found:
+			_on_found(t["bot"] if t.get("bot") is Dictionary else {})
 
 
 ## Plays the "found" flash; awaitable.
@@ -295,10 +317,14 @@ func show_found() -> void:
 	await get_tree().create_timer(0.7).timeout
 
 
-func _on_found() -> void:
+func _on_found(bot: Dictionary = {}) -> void:
 	_found = true
 	_radar.found = true
-	_title.text = "Opponent found!"
+	_usual.text = ""
+	if not bot.is_empty():
+		_mode_cap.text = _mode_cap.text.replace("RANKED", "BOT MATCH")
+	_title.text = "Opponent found!" if bot.is_empty() else str(bot.get("name", "Bot"))
+	_bot_note.text = "" if bot.is_empty() else "BOT · %s" % BotLevels.name_of(str(bot.get("level", ""))).to_upper()
 	_title.add_theme_color_override("font_color", UiTheme.GOOD)
 	_clock.add_theme_color_override("font_color", UiTheme.GOOD)
 	UiKit.pop(_title, 1.08)
@@ -309,6 +335,7 @@ func _process(delta: float) -> void:
 		return
 	if not _found:
 		_elapsed += delta
+		_bot_note.text = "A bot steps in: %s" % HangarUI.clock(ceilf(maxf(0.0, _bot_at - _elapsed))) if _bot_at >= 0.0 else ""
 	_clock.text = HangarUI.clock(_elapsed)
 	_tip_t += delta
 	if _tip_t >= TIP_SEC:

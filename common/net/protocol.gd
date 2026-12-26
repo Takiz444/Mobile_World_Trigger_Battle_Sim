@@ -53,8 +53,13 @@ extends RefCounted
 ##     character skins in squads ("skin"), and the server-held wallet
 ##     (/account/wallet, /account/reward, /shop/buy, /shop/wear; matches
 ##     report "coins"). Older clients resolve turns differently.
-const VERSION := 17
-const MIN_SUPPORTED := 17
+## 18: a bot can take the other seat of a search nobody answered ("bot" in
+##     tickets, matches, history entries and resume info, "bot_in" while
+##     queued); Agent Level ("progress" and "picks" in the wallet, "xp" with a
+##     match's reward, "free" on /shop/buy). Older clients would show such a
+##     match without saying that the opponent is a bot, so they must update.
+const VERSION := 18
+const MIN_SUPPORTED := 18
 
 
 static func is_supported(client_version: int, min_supported: int = MIN_SUPPORTED) -> bool:

@@ -11,6 +11,8 @@ extends RefCounted
 static var last_error := ""
 ## Why the last match asked about paid nothing ("" = it paid, or unknown).
 static var last_note := ""
+## XP summary of the last match settled (Progression; {} = none).
+static var last_xp := {}
 ## Tests and recordings set this: never talk to a server (settle pays nothing).
 static var offline := false
 
@@ -18,10 +20,11 @@ static var offline := false
 ## The coins for a finished match, for its result screen. An online match
 ## (`match_id`) was paid by the server when it ended, so this reads what it
 ## paid; a match played without the server claims: `kind` "practice" or
-## "tutorial". Returns {paid, note}; `note` says why nothing was paid ("" =
-## nothing to say). `host` holds the request while it runs.
+## "tutorial". Returns {paid, note, xp}; `note` says why nothing was paid ("" =
+## nothing to say), `xp` is the match's Progression summary. `host` holds the request while it runs.
 static func settle(host: Node, result: String, kind: String, match_id := "") -> Dictionary:
 	var url := MatchSession.server_url if MatchSession.server_url != "" else ServerConfig.default_url()
+	last_xp = {}
 	if offline or url == "":
 		return { "paid": 0, "note": "" }
 	if match_id != "" and AccountStore.load_for(url).is_empty():
@@ -40,6 +43,7 @@ static func settle(host: Node, result: String, kind: String, match_id := "") -> 
 		out = got if not got.is_empty() else { "paid": 0, "note": last_error }
 	if is_instance_valid(backend):
 		backend.queue_free()
+	out["xp"] = last_xp
 	return out
 
 
@@ -70,16 +74,18 @@ static func refresh(backend: HttpBackend, match_id := "") -> int:
 		return -1
 	last_error = ""
 	last_note = str(res["body"].get("note", ""))
+	last_xp = res["body"]["xp"] if res["body"].get("xp") is Dictionary else {}
 	Wallet.apply(res["body"].get("wallet"))
 	return int(res["body"].get("reward", 0))
 
 
-## Buys Shop item `id`. Returns "" on success, else why not.
-static func buy(backend: HttpBackend, id: String, guest_name := "") -> String:
+## Buys Shop item `id` (`free`: with a free pick from a level). Returns "" on
+## success, else why not.
+static func buy(backend: HttpBackend, id: String, guest_name := "", free := false) -> String:
 	var acc := await account_for(backend, guest_name)
 	if acc.is_empty():
 		return last_error
-	var res := await backend.shop_buy(acc, id)
+	var res := await backend.shop_buy(acc, id, free)
 	if res["body"] is Dictionary and res["body"].has("wallet"):
 		Wallet.apply(res["body"]["wallet"])
 	last_error = "" if res.get("success", false) else _why(res)
@@ -113,6 +119,7 @@ static func claim(backend: HttpBackend, result: String, kind: String, key: Strin
 		last_error = _why(res)
 		return {}
 	last_error = ""
+	last_xp = res["body"]["xp"] if res["body"].get("xp") is Dictionary else {}
 	Wallet.apply(res["body"].get("wallet"))
 	return { "paid": int(res["body"].get("paid", 0)), "note": str(res["body"].get("note", "")) }
 

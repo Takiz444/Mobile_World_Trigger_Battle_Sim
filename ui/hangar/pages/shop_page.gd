@@ -341,7 +341,10 @@ func _refresh_detail() -> void:
 			UiKit.pop(big, 1.06)
 	# Buttons: buy when not owned; then the thing to do with it.
 	_buy.visible = not owned
-	if not owned:
+	if not owned and Wallet.can_pick(str(it["id"])):
+		_buy.text = "  Take it free (level reward)"
+		_buy.disabled = false
+	elif not owned:
 		var why := Wallet.cant_buy(str(it["id"]))
 		_buy.text = "  Buy for %s" % CoinCounter._fmt(int(it["price"]))
 		_buy.disabled = why != ""
@@ -409,14 +412,15 @@ func _on_buy() -> void:
 	if _picked.is_empty():
 		return
 	var it := _picked
-	var why := Wallet.cant_buy(str(it["id"]))
+	var free := Wallet.can_pick(str(it["id"]))
+	var why := "" if free else Wallet.cant_buy(str(it["id"]))
 	if why != "":
 		UiKit.shake(_buy)
 		_flash(why, true)
 		return
 	_buy.disabled = true
-	_flash("Buying…")
-	var err := await hub.buy_item(str(it["id"]))
+	_flash("Taking it…" if free else "Buying…")
+	var err := await hub.buy_item(str(it["id"]), free)
 	_buy.disabled = false
 	if not is_inside_tree():
 		return

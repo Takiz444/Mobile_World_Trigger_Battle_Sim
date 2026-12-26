@@ -14,7 +14,7 @@ var _resume_label: Label
 var _squad_card: PanelContainer
 var _preset_chip_box: HBoxContainer
 var _unit_rows: VBoxContainer
-var _steps: HBoxContainer
+var _steps: BoxContainer
 var _play_card: PanelContainer
 var _tabs: UiKit.SegmentedTabs
 var _mode_title: Label
@@ -32,9 +32,18 @@ var _slow_card: UiKit.HoverCard
 
 
 func build() -> void:
-	var row := UiKit.hbox(20)
-	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(row)
+	var row := UiKit.flow_box(12 if UiKit.portrait else 20)
+	if UiKit.portrait:
+		# Upright: one scrolling column, the play panel on top.
+		var scroll := ScrollContainer.new()
+		scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		add_child(scroll)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(row)
+	else:
+		row.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(row)
 
 	# --- Left: header, resume banner, squad, how a turn works -------------------
 	var left := UiKit.vbox(14)
@@ -42,6 +51,7 @@ func build() -> void:
 	row.add_child(left)
 	var head := UiKit.vbox(-4)
 	left.add_child(head)
+	head.visible = not UiKit.portrait
 	head.add_child(UiTheme.display_label("Ready for battle", 40))
 	_subtitle = UiTheme.label("", 14, UiTheme.TEXT_DIM)
 	head.add_child(_subtitle)
@@ -49,7 +59,7 @@ func build() -> void:
 	_resume_banner = PanelContainer.new()
 	_resume_banner.add_theme_stylebox_override("panel", UiTheme.box(Color(0.08, 0.2, 0.14, 0.95), Color(UiTheme.GOOD, 0.7), 12, 10))
 	_resume_banner.visible = false
-	left.add_child(_resume_banner)
+	(row if UiKit.portrait else left).add_child(_resume_banner)
 	var rrow := UiKit.hbox(12)
 	_resume_banner.add_child(rrow)
 	rrow.add_child(_LiveDot.new(UiTheme.GOOD))
@@ -91,7 +101,7 @@ func build() -> void:
 	var how_box := UiKit.vbox(8)
 	how.add_child(how_box)
 	how_box.add_child(UiTheme.caption("How a turn works"))
-	_steps = UiKit.hbox(10)
+	_steps = UiKit.flow_box(10)
 	how_box.add_child(_steps)
 	var steps := [
 		["01", "Plan", "Every character gets 5 seconds: a Movement lane and an Actions lane."],
@@ -115,8 +125,12 @@ func build() -> void:
 
 	# --- Right: the play panel ---------------------------------------------------
 	_play_card = UiKit.card(UiTheme.SURFACE, UiTheme.LINE, 18, 18)
-	_play_card.custom_minimum_size = Vector2(372, 0)
+	_play_card.custom_minimum_size = Vector2(0 if UiKit.portrait else 372, 0)
 	row.add_child(_play_card)
+	if UiKit.portrait:
+		# Over the squad: first a match to rejoin, then the play panel.
+		row.move_child(_resume_banner, 0)
+		row.move_child(_play_card, 1)
 	var play := UiKit.vbox(12)
 	_play_card.add_child(play)
 	_tabs = UiKit.SegmentedTabs.new(["Ranked", "Practice", "Friend"])
@@ -252,6 +266,7 @@ func _unit_row(i: int) -> Control:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(row)
 	row.add_child(UiKit.unit_badge(u, 48, i))
+	var upright := UiKit.portrait
 	var mid := UiKit.vbox(6)
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -263,12 +278,14 @@ func _unit_row(i: int) -> Control:
 	name_row.add_child(UiKit.chip(UiTheme.unit_type_name(u), col))
 	var stats := UiTheme.label("%d HP  ·  %d%% speed  ·  %d ATK" % [u.base_trion_hp, roundi(u.tempo * 100.0), u.attack_rating], 13, UiTheme.TEXT_DIM)
 	stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	name_row.add_child(stats)
+	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if upright else HORIZONTAL_ALIGNMENT_RIGHT
+	(mid if upright else name_row).add_child(stats)
 	var bottom := UiKit.hbox(14)
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid.add_child(bottom)
-	bottom.add_child(UiKit.trigger_strip(u, 30))
+	bottom.add_child(UiKit.trigger_strip(u, 24 if upright else 30))
+	if upright:
+		return card
 	var trion := UiKit.vbox(3)
 	trion.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	trion.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -297,7 +314,7 @@ func _set_mode(i: int) -> void:
 	match MODES[i]:
 		"ranked":
 			_mode_title.text = "Ranked online"
-			_mode_desc.text = "Matched against a player of your skill. Wins and losses move your trophies."
+			_mode_desc.text = "Matched against a player of your skill. If nobody is searching, a bot plays (marked BOT)."
 			_tiles.add_child(UiKit.stat_tile("Format", "3 v 3"))
 			_tiles.add_child(UiKit.stat_tile("Turn", "%d s" % Ladder.LIVE_TURN_SEC if _ranked_live else "Async"))
 			_tiles.add_child(UiKit.stat_tile("Trophies", str(int(acc.get("trophies", 0))) if acc.has("trophies") else "—", UiTheme.CAT_SHOOTER))
@@ -311,13 +328,25 @@ func _set_mode(i: int) -> void:
 			_mode_body.add_child(_slow_card)
 			_battle.set_text_lines("BATTLE", "Find a live ranked match" if _ranked_live else "Find a slow ranked match")
 		"practice":
-			_mode_title.text = "Practice vs AI"
-			_mode_desc.text = "Try your squad against the built-in AI. Offline, no account, no clock."
+			_mode_title.text = "Practice vs bot"
+			_mode_desc.text = "Try your squad against a bot. Offline, no account, no clock."
 			_tiles.add_child(UiKit.stat_tile("Format", "3 v 3"))
 			_tiles.add_child(UiKit.stat_tile("Turn", "Untimed"))
 			_tiles.add_child(UiKit.stat_tile("Ranked", "No"))
-			_mode_body.add_child(_bullet("vision", "Fog of war works exactly like ranked."))
-			_mode_body.add_child(_bullet("timer", "Take as long as you need on every plan."))
+			_mode_body.add_child(UiTheme.caption("Bot level"))
+			var choices: Array[String] = [PracticeLevel.AUTO]
+			choices.append_array(BotLevels.IDS)
+			var picker := UiKit.SegmentedTabs.new(["Auto"] + BotLevels.IDS.map(BotLevels.name_of), UiTheme.CAT_SHOOTER, 14)
+			picker.name = "BotLevelTabs"
+			picker.select(choices.find(PracticeLevel.pick()))
+			_mode_body.add_child(picker)
+			var about := UiKit.wrap_label("", 13)
+			about.custom_minimum_size.y = 52
+			_mode_body.add_child(about)
+			picker.changed.connect(func(k: int) -> void:
+				PracticeLevel.choose(choices[k])
+				about.text = _level_text())
+			about.text = _level_text()
 			# Other offline ways in: the guided tutorial and the portrait arena.
 			var more := UiKit.hbox(8)
 			_mode_body.add_child(more)
@@ -332,10 +361,11 @@ func _set_mode(i: int) -> void:
 			var arena := Button.new()
 			arena.name = "ArenaButton"
 			arena.text = "Arena (portrait)"
-			arena.tooltip_text = "Fast portrait battle vs AI: draw paths, play cards, one agent at a time"
+			arena.tooltip_text = "Fast portrait battle vs a bot: draw paths, play cards, one agent at a time"
 			arena.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			UiTheme.add_press_feedback(arena)
 			arena.pressed.connect(hub.start_arena)
+			arena.visible = not UiKit.portrait   # upright, BATTLE plays there anyway
 			more.add_child(arena)
 			_battle.set_text_lines("BATTLE", "Start a practice match")
 		"friend":
@@ -370,6 +400,13 @@ func _pick_ranked(live: bool) -> void:
 	var t := UiKit.stat_tile("Turn", "%d s" % Ladder.LIVE_TURN_SEC if live else "Async")
 	_tiles.add_child(t)
 	_tiles.move_child(t, 1)
+
+
+## What the picked bot level means.
+static func _level_text() -> String:
+	if PracticeLevel.pick() == PracticeLevel.AUTO:
+		return "Now %s. Three wins in a row bring a stronger bot, two losses a weaker one." % BotLevels.name_of(PracticeLevel.auto_level())
+	return str(BotLevels.LEVELS[PracticeLevel.pick()]["pitch"]) + " It sees only what its squad sees."
 
 
 ## A radio-style option card.

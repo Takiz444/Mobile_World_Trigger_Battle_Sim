@@ -22,6 +22,7 @@ func _ready() -> void:
 func _run() -> void:
 	Wallet.persist = false
 	SquadStore.persist = false
+	PracticeLevel.persist = false
 	_catalog()
 	_rules()
 	_copy()
@@ -167,8 +168,10 @@ func _server_wallet() -> void:
 	await _play_turns(id, [str(room["body"]["token"]), str(joined["body"]["token"])], Wallet.MIN_TURNS)
 	await _b.forfeit(id, str(joined["body"]["token"]))
 	var after := await _b.wallet(guest, id)
-	_check(int(after["body"]["reward"]) == ShopCatalog.reward("win")
-		and int(after["body"]["wallet"]["coins"]) == coins_before + ShopCatalog.reward("win"), "the winner is paid by the server")
+	var level_coins := (after["body"]["xp"]["levels"] as Array).size() * Progression.COINS_PER_LEVEL
+	_check(level_coins > 0 and int(after["body"]["reward"]) == ShopCatalog.reward("win")
+		and int(after["body"]["wallet"]["coins"]) == coins_before + ShopCatalog.reward("win") + level_coins,
+		"the winner is paid by the server, and for the levels reached")
 	_check(int((await _b.wallet(other, id))["body"]["reward"]) == ShopCatalog.reward("loss"), "the loser is paid less")
 	var m := await _b.get_match(id, str(room["body"]["token"]))
 	var coins: Array = m["body"].get("coins", [])

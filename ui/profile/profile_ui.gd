@@ -186,8 +186,10 @@ func _show_profile(p: Dictionary) -> void:
 		int(rank.get("players", 0)), int(p.get("season", 1))]))
 	tiles.add_child(_tile("WIN RATE", "%d%%" % roundi(float(stats.get("win_rate", 0.0)) * 100.0) if played > 0 else "–",
 		"%d W  ·  %d L  ·  %d D" % [int(stats.get("wins", 0)), int(stats.get("losses", 0)), int(stats.get("draws", 0))]))
-	tiles.add_child(_tile("MATCHES", "%d" % played, "streak %d  ·  best %d" % [
-		int(stats.get("streak", 0)), int(stats.get("best_streak", 0))]))
+	var vs_bots := int(stats.get("bot_played", 0))
+	tiles.add_child(_tile("MATCHES", "%d" % played, "streak %d  ·  best %d%s" % [
+		int(stats.get("streak", 0)), int(stats.get("best_streak", 0)),
+		"  ·  vs bots %d W of %d" % [int(stats.get("bot_wins", 0)), vs_bots] if vs_bots > 0 else ""]))
 	tiles.add_child(_tile("BAIL-OUTS", "%d" % int(stats.get("takedowns", 0)),
 		"forced  ·  %d damage dealt" % int(stats.get("damage", 0))))
 	var fav := str(stats.get("favorite_move", ""))
@@ -282,6 +284,13 @@ func _initial_avatar(player_name: String) -> Control:
 
 func _header_names(names: VBoxContainer, p: Dictionary, player_name: String) -> void:
 	names.add_child(UiTheme.label(player_name, 24))
+	if p.get("progress") is Dictionary:
+		var level := UiKit.hbox(10)
+		names.add_child(level)
+		var bar := LevelBar.new(300)
+		bar.show_at(p["progress"])
+		level.add_child(bar)
+		level.add_child(UiTheme.label(Progression.title(int(p["progress"].get("level", 1))), 16, LevelBar.LEVEL_COLOR))
 	var sub := ""
 	if bool(p.get("guest", true)):
 		sub = "Guest account  ·  progress is saved on this device and network"
@@ -455,7 +464,9 @@ func _history_row(e: Dictionary) -> Control:
 	mid.add_theme_constant_override("separation", 0)
 	row.add_child(mid)
 	var opponent := str(e.get("opponent", ""))
-	var head := UiTheme.label("vs %s   ·   %s" % [opponent if opponent != "" else "a guest", _mode_name(e)], 16)
+	var bot := str(e.get("bot", ""))
+	var head := UiTheme.label("vs %s   ·   %s" % ["%s%s" % ["BOT · " if bot != "" else "", opponent if opponent != "" else "a guest"],
+		_mode_name(e) if bot == "" else "%s bot match" % BotLevels.name_of(bot)], 16)
 	head.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	mid.add_child(head)
 	var bits: Array[String] = [_reason_name(str(e.get("reason", "")), result)]

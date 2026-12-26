@@ -25,6 +25,8 @@ var id := ""
 var turn := 1
 ## "" while the match runs, then "win", "loss" or "draw".
 var result := ""
+## How good the rival bot is (BotLevels).
+var level := BotLevels.EASY
 ## How it ended: "bailout" (a squad is out) or "turns" (turn limit).
 var ended_by := ""
 
@@ -43,7 +45,8 @@ var _known: Array = []
 
 ## A fresh match. `seed` decides the place, the spawns and the radar noise;
 ## it is never told to the client, which could work out hidden spawns from it.
-func _init(squad: Array[UnitData], seed: int) -> void:
+func _init(squad: Array[UnitData], seed: int, bot_level := BotLevels.EASY) -> void:
+	level = BotLevels.clean(bot_level)
 	var names := {}
 	for u in squad:
 		var mine: UnitData = u.duplicate()
@@ -121,6 +124,7 @@ func describe() -> Dictionary:
 			"speed": snappedf(TurnPlan.speed(u), 0.01), "cards": own })
 	return {
 		"match": id,
+		"level": level,
 		"place": TokyoMap.place_name(_ms.section),
 		"turn_seconds": TurnPlan.TURN_SECONDS,
 		"max_turns": ArenaRules.MAX_TURNS,
@@ -522,7 +526,7 @@ func lock() -> Dictionary:
 	if result != "":
 		return _refused("The match is over")
 	_plan.sanitize(_ms, _mine())
-	var rival_plan := EnemyAI.plan_for(_truth, 1 - PLAYER, turn)
+	var rival_plan := EnemyAI.plan_for(_truth, 1 - PLAYER, turn, level)
 	var recorded: Array = MatchRunner.record_turn(_truth, _plan, rival_plan, _salt, _tally)[PLAYER]
 	var frames: Array = []
 	for f in recorded:

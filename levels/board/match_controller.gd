@@ -47,6 +47,11 @@ var _ms: MatchState           # our view of the match
 var _truth: MatchState        # local mode: the real match (never shown)
 var _truth_turn_salt := 0
 var _enemy_plan: TurnPlan
+var _level := BotLevels.EASY  # local mode: how good the bot is this match
+## Who sits opposite in an online match: a name, and the bot's level if the
+## server's bot does ("" = a player).
+var _rival := ""
+var _rival_bot := ""
 var _resolving := false
 var _turn := 1
 var _hover_point := Vector2.INF
@@ -87,6 +92,7 @@ var _result_label: Label
 var _reward_row: HBoxContainer
 var _reward_coins: CoinCounter
 var _reward_note: Label
+var _xp: XpPanel
 var _turn_info: Label
 var _btn_row: HBoxContainer
 var _rematch_btn: Button
@@ -172,6 +178,7 @@ func setup(board: CityBoard, timeline: TimelineUI, event_log: EventLogUI, ui_lay
 ## Resets to a fresh local match (also used by the Rematch button).
 func _start_match() -> void:
 	var player_data := SquadStore.get_squad()
+	_level = PracticeLevel.current()
 	_enemy_data = TriggerLibrary.sample_units()
 	for u in _enemy_data:
 		u.ensure_slot_arrays()
@@ -202,10 +209,13 @@ func _start_match() -> void:
 	_live_over = {}
 	_reset_surrender_button()
 	_overlay.visible = false
+	_reward_row.visible = false
+	_xp.hide_all()
 	_btn_row.visible = true
 	_event_log.set_turn(_turn)
 	_event_log.clear()
 	_event_log.add_message("Match started — plan your turn (%.0f seconds per character)." % TurnPlan.TURN_SECONDS, Color(0.6, 0.9, 0.6))
+	_event_log.add_message("Your rival is a bot (%s)." % BotLevels.name_of(_level), Color(0.6, 0.85, 1.0))
 	_event_log.add_message(_battlefield_text(), Color(0.6, 0.85, 1.0))
 	_timeline.setup(_data_teams[_team])
 	_timeline.bind(_ms, _player_states)
@@ -430,11 +440,18 @@ func _setup_online() -> void:
 	_timeline.bind(_ms, _player_states)
 	_sync_unit_status()
 	_turn = int(body.get("turn", 1))
+	var names: Variant = body.get("players")
+	_rival = str(names[1 - _team]) if names is Array and (names as Array).size() == 2 else ""
+	if body.get("bot") is Dictionary and BotLevels.is_level(body["bot"].get("level")):
+		_rival_bot = str(body["bot"]["level"])
 	_overlay.visible = false
 	_btn_row.visible = true
 	_event_log.set_turn(_turn)
 	_event_log.clear()
 	_event_log.add_message("Online match %s — you are team %d." % [_match_id, _team], Color(0.6, 0.9, 0.6))
+	if _rival != "":
+		_event_log.add_message("Your opponent: %s%s" % [_rival, ", level %s" % BotLevels.name_of(_rival_bot).to_lower() if _rival_bot != "" else ""],
+			Color(1.0, 0.8, 0.4))
 	_event_log.add_message(_battlefield_text(), Color(0.6, 0.85, 1.0))
 	var winner := int(body.get("winner", -1))
 	if winner != -1:
@@ -1250,6 +1267,7 @@ func _catch_up(body: Dictionary) -> int:
 			continue
 		_turn = int(result["turn"])
 		_event_log.set_turn(_turn)
+		_units_view.learn_rivals(_enemy_states, result.get("rivals", []), _ms.all_units())
 		winner = await _replay_frames(result.get("frames", []))
 		if int(result.get("winner", -1)) != -1:
 			winner = int(result["winner"])
@@ -1448,6 +1466,8 @@ func _build_overlay(ui_layer: CanvasLayer) -> void:
 	_reward_note.modulate = Color(0.8, 0.85, 0.9)
 	_reward_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_reward_row.add_child(_reward_note)
+	_xp = XpPanel.new(420)
+	vbox.add_child(_xp)
 
 	_btn_row = HBoxContainer.new()
 	_btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1499,6 +1519,8 @@ func _show_match_over(winner: int) -> void:
 	_result_label.add_theme_color_override("font_color",
 		Color(0.85, 0.85, 0.6) if draw else (Color(0.4, 0.95, 0.5) if won else Color(1.0, 0.4, 0.4)))
 	_turn_info.text = "Match ended after %d turns" % _turn
+	if _rival != "":
+		_turn_info.text += "\nAgainst %s%s" % [_rival, " (%s)" % BotLevels.name_of(_rival_bot) if _rival_bot != "" else ""]
 	if not _live_over.is_empty():
 		_turn_info.text += _live_result_text(_live_over)
 	if _clock_label != null:
@@ -1517,7 +1539,13 @@ func _show_match_over(winner: int) -> void:
 	_event_log.add_message(
 		"Match over — %s!" % ("Draw" if draw else ("Victory" if won else "Defeat")),
 		Color(0.4, 0.95, 0.5) if won else Color(1.0, 0.4, 0.4))
-	_pay_out("draw" if draw else ("win" if won else "loss"))
+	var result := "draw" if draw else ("win" if won else "loss")
+	if not _online and not _tutorial_mode:
+		_turn_info.text += "\nAgainst a bot (%s)" % BotLevels.name_of(_level)
+		var next := PracticeLevel.record(_level, result)
+		if next != "":
+			_turn_info.text += "\n" + next
+	_pay_out(result)
 
 
 ## Shows the match's coins on the result panel and counts them up. Coins
@@ -1528,6 +1556,7 @@ func _pay_out(result: String) -> void:
 	var got := await WalletClient.settle(self, result, kind, MatchSession.match_id if _online else "")
 	if not is_inside_tree():
 		return
+	_xp.play(got.get("xp", {}))
 	var paid := int(got.get("paid", 0))
 	var note := str(got.get("note", ""))
 	if paid <= 0:
@@ -1596,7 +1625,7 @@ func _process(_delta: float) -> void:
 	var status := ""
 	if _resolving and not _live_replaying:
 		status = "  ·  locked in"
-	if _opponent_locked:
+	if _opponent_locked and _rival_bot == "":
 		status += "  ·  opponent locked in"
 	if not _opponent_online:
 		status += "  ·  opponent reconnecting…" if _opponent_seen else "  ·  opponent loading…"
@@ -1605,7 +1634,8 @@ func _process(_delta: float) -> void:
 	var clock := "--:--"
 	if left >= 0.0:
 		clock = "%d:%02d" % [int(left) / 60, int(left) % 60]
-	_clock_label.text = "Turn %d/%d   %s%s" % [_turn, Ladder.LIVE_MAX_TURNS, clock, status]
+	_clock_label.text = "Turn %d/%d   %s%s%s" % [_turn, Ladder.LIVE_MAX_TURNS, clock, status,
+		"\nvs %s" % _rival if _rival != "" else ""]
 	_clock_label.modulate = Color(1.0, 0.45, 0.4) if left >= 0.0 and left < 10.0 else Color(1, 1, 1)
 	# Buzzer: lock in whatever is planned (the server would otherwise fall
 	# back to "Stand Ground + Shield").
@@ -1624,6 +1654,10 @@ func _on_live_state(body: Dictionary) -> void:
 	if winner != -1 and _live_over.is_empty():
 		_live_over = { "winner": winner, "reason": body.get("end_reason", ""),
 			"rating_change": body.get("rating_change", [0, 0]), "trophy_change": body.get("trophy_change", [0, 0]) }
+	elif winner == -1 and _resolving and not _live_replaying and int(body.get("turn", 0)) == _turn:
+		# Locked in, but the plan may have been lost with the connection
+		# (the server ignores a second copy).
+		_live.submit(_turn, PlanCodec.encode_plan(_timeline.get_plan()))
 	_drain_live()
 
 
@@ -1867,7 +1901,7 @@ func _build_enemy_plan() -> void:
 		_enemy_plan = TurnPlan.new(data)
 		_build_tutorial_bot_plan()
 		return
-	_enemy_plan = EnemyAI.plan_for(_truth, ai_team, _turn)
+	_enemy_plan = EnemyAI.plan_for(_truth, ai_team, _turn, _level)
 
 
 ## Deterministic Training Bot script for the 3-turn tutorial.

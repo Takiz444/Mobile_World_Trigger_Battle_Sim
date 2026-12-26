@@ -20,7 +20,8 @@ func _init() -> void:
 
 
 ## `info`: {mode, opponent, note, rank?, enemy?: Array of UnitData (their
-## types are shown, not their loadouts), map?: the battlefield (TokyoMap
+## types are shown, not their loadouts), bot?: the level when a bot plays
+## them, map?: the battlefield (TokyoMap
 ## section; shown as an orbiting 3D preview)}.
 func play(info: Dictionary, units: Array[UnitData]) -> void:
 	add_child(BaseFx.backdrop())
@@ -33,26 +34,29 @@ func play(info: Dictionary, units: Array[UnitData]) -> void:
 	var col := UiKit.vbox(18)
 	col.set_anchors_preset(Control.PRESET_FULL_RECT)
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.offset_left = 60
-	col.offset_right = -60
+	var upright := UiKit.portrait
+	col.offset_left = 12 if upright else 60
+	col.offset_right = -12 if upright else -60
 	add_child(col)
 	var cap := UiTheme.caption(str(info.get("mode", "")), UiTheme.TEXT_DIM, 16)
 	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(cap)
-	var title := UiTheme.display_label("MATCH FOUND", 78, UiTheme.ACCENT, 8)
+	var title := UiTheme.display_label("MATCH FOUND", 40 if upright else 78, UiTheme.ACCENT, 2 if upright else 8)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
 
-	var sides := UiKit.hbox(28)
+	var sides := UiKit.flow_box(8 if upright else 28)
 	sides.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(sides)
 	var mine := _side("YOU", units, false)
 	sides.add_child(mine)
-	var vs := UiTheme.display_label("VS", 54, UiTheme.TEXT_DIM, 4)
+	var vs := UiTheme.display_label("VS", 34 if upright else 54, UiTheme.TEXT_DIM, 4)
+	vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	sides.add_child(vs)
 	var enemy: Array = info.get("enemy", [])
-	var theirs := _side(str(info.get("opponent", "Opponent")).to_upper(), units, true, enemy)
+	var bot := str(info.get("bot", ""))
+	var theirs := _side(str(info.get("opponent", "Opponent")).to_upper(), units, true, enemy, bot)
 	sides.add_child(theirs)
 
 	# The battlefield, built before the choreography starts (a build stalls a
@@ -61,7 +65,7 @@ func play(info: Dictionary, units: Array[UnitData]) -> void:
 	var where := ""
 	if not map.is_empty() and not TokyoMap.is_sheet(map):
 		var frame := UiKit.card(UiTheme.BG_DEEP, Color(UiTheme.ACCENT, 0.45), 12, 0)
-		frame.custom_minimum_size = Vector2(600, 250)
+		frame.custom_minimum_size = Vector2(364, 190) if upright else Vector2(600, 250)
 		frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		frame.clip_contents = true
 		col.add_child(frame)
@@ -74,12 +78,14 @@ func play(info: Dictionary, units: Array[UnitData]) -> void:
 			return
 	var note := UiTheme.label("%s  ·  Deploying to %s…" % [str(info.get("note", "")),
 		where if where != "" else "Tokyo"], 15, UiTheme.TEXT_DIM)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(note)
 	var bar_box := CenterContainer.new()
 	col.add_child(bar_box)
 	var bar := Panel.new()
-	bar.custom_minimum_size = Vector2(420, 6)
+	var bar_w := 340.0 if upright else 420.0
+	bar.custom_minimum_size = Vector2(bar_w, 6)
 	bar.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.LINE, Color(0, 0, 0, 0), 3, 0))
 	bar_box.add_child(bar)
 	_bar_fill = Panel.new()
@@ -117,19 +123,27 @@ func play(info: Dictionary, units: Array[UnitData]) -> void:
 	tw.tween_property(theirs, "modulate:a", 1.0, 0.3)
 	tw.chain().tween_property(vs, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(note, "modulate:a", 1.0, 0.25)
-	tw.tween_property(_bar_fill, "size:x", 420.0, HOLD_SEC).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(_bar_fill, "size:x", bar_w, HOLD_SEC).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await tw.finished
 	finished.emit()
 
 
 ## One team card: three badges with names. Hidden enemies show "?" in dashed
 ## rings of their type's color (`enemy`, when known; red-grey otherwise).
-func _side(heading: String, units: Array[UnitData], hidden: bool, enemy: Array = []) -> Control:
+## `bot`: a bot of this level plays them.
+func _side(heading: String, units: Array[UnitData], hidden: bool, enemy: Array = [], bot := "") -> Control:
 	var card := UiKit.card(UiTheme.SURFACE, Color(UiTheme.DANGER, 0.5) if hidden else Color(UiTheme.ACCENT, 0.5), 18, 18)
 	card.custom_minimum_size = Vector2(300, 0)
 	var b := UiKit.vbox(10)
 	card.add_child(b)
-	b.add_child(UiTheme.caption(heading, UiTheme.DANGER if hidden else UiTheme.ACCENT))
+	var head := UiKit.hbox(10)
+	b.add_child(head)
+	head.add_child(UiTheme.caption(heading, UiTheme.DANGER if hidden else UiTheme.ACCENT))
+	if bot != "":
+		head.add_child(UiKit.chip("Bot · %s" % BotLevels.name_of(bot), UiTheme.CAT_SHOOTER, true))
+	if UiKit.portrait:
+		b.add_child(_upright_row(units, hidden, enemy))
+		return card
 	var count := enemy.size() if hidden and not enemy.is_empty() else units.size()
 	for i in count:
 		var row := UiKit.hbox(12)
@@ -156,3 +170,29 @@ func _side(heading: String, units: Array[UnitData], hidden: bool, enemy: Array =
 			t.add_child(UiKit.bold(u.unit_name, 16))
 			t.add_child(UiTheme.label("%s · %d HP" % [UiTheme.unit_type_name(u), u.base_trion_hp], 12, col))
 	return card
+
+
+## Upright: the three characters next to each other, badge over name over type.
+func _upright_row(units: Array[UnitData], hidden: bool, enemy: Array) -> Control:
+	var row := UiKit.hbox(6)
+	var team: Array = enemy if hidden else Array(units)
+	for i in maxi(team.size(), units.size() if hidden else 0):
+		var u := team[i] as UnitData if i < team.size() else null
+		var cell := UiKit.vbox(2)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(cell)
+		var badge: Control
+		if hidden:
+			var hidden_badge := UiKit.UnitBadge.new("?", UiTheme.DANGER, 40, true)
+			if u != null:
+				hidden_badge.set_colors(UiTheme.unit_colors(u))
+			badge = hidden_badge
+		else:
+			badge = UiKit.unit_badge(u, 40, i)
+		badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		cell.add_child(badge)
+		for l in [UiKit.bold("Enemy %d" % (i + 1) if hidden else u.unit_name, 14),
+				UiTheme.label(UiTheme.unit_type_name(u) if u != null else "Hidden", 12, UiTheme.unit_color(u) if u != null else UiTheme.TEXT_FAINT)]:
+			(l as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			cell.add_child(l)
+	return row

@@ -9,7 +9,8 @@ extends RefCounted
 ##
 ##   1. The rules, as static functions on a wallet dictionary, run by both
 ##      the server (on the account) and the client (on its copy):
-##        { coins, owned: [item ids], icon, earned }
+##        { coins, owned: [item ids], icon, earned, picks: {kind: free
+##          picks left, from levels (Progression)} }
 ##      plus, server-side only, `rewards` (match key -> coins paid, so a
 ##      match pays once) and the practice-claim counter.
 ##   2. The device's copy for the UI (static vars, like SquadStore: no
@@ -24,8 +25,9 @@ const REWARDS_MAX := 60
 ## Practice / arena matches (not run by the server) pay at most this many
 ## times per UTC day; the tutorial pays once per account.
 const PRACTICE_DAILY := 10
-## Friendly rooms pay at most this many times per UTC day, and so do ranked
-## matches the rival quit before MIN_TURNS.
+## Friendly rooms and matches against an online bot together pay at most this
+## many times per UTC day, and so do ranked matches the rival quit before
+## MIN_TURNS.
 const FRIENDLY_DAILY := 10
 ## Turns a match must last before quitting it still pays (friendly rooms
 ## need them however they end).
@@ -37,6 +39,11 @@ static var coins := 0
 static var owned: Array[String] = []
 static var icon := ""
 static var earned := 0
+static var picks := {}
+## The player's Agent Level (Progression.view), sent along with the wallet.
+static var progress := Progression.clean_view(null)
+## Its ladder standing {trophies, best_trophies, arena}, {} until the server told.
+static var rank := {}
 ## Whether the copy has been confirmed by the server this session.
 static var synced := false
 static var _loaded := false
@@ -51,7 +58,7 @@ static var _listeners: Array[Callable] = []
 static func fresh() -> Dictionary:
 	return { "coins": ShopCatalog.STARTING_COINS, "owned": [], "icon": ShopCatalog.DEFAULT_ICON, "earned": 0,
 		"rewards": {}, "practice_day": "", "practice_count": 0,
-		"friendly_day": "", "friendly_count": 0, "tutorial_paid": false }
+		"friendly_day": "", "friendly_count": 0, "tutorial_paid": false, "picks": {} }
 
 
 ## `d` as a well-formed wallet: drops anything malformed or no longer for
@@ -81,6 +88,10 @@ static func clean(d: Variant) -> Dictionary:
 	w["friendly_day"] = str(d.get("friendly_day", ""))
 	w["friendly_count"] = maxi(0, int(d["friendly_count"])) if PlanCodec._is_number(d.get("friendly_count")) else 0
 	w["tutorial_paid"] = d.get("tutorial_paid") == true
+	if d.get("picks") is Dictionary:
+		for kind in d["picks"]:
+			if Progression.KIND_NAMES.has(kind) and PlanCodec._is_number(d["picks"][kind]) and int(d["picks"][kind]) > 0:
+				w["picks"][kind] = int(d["picks"][kind])
 	return w
 
 
@@ -89,7 +100,7 @@ static func view(w: Dictionary, today := "") -> Dictionary:
 	var used := int(w.get("practice_count", 0)) if str(w.get("practice_day", "")) == today else 0
 	return { "coins": int(w["coins"]), "owned": (w["owned"] as Array).duplicate(), "icon": str(w["icon"]),
 		"earned": int(w["earned"]), "practice_left": maxi(0, PRACTICE_DAILY - used),
-		"tutorial_paid": bool(w.get("tutorial_paid", false)) }
+		"tutorial_paid": bool(w.get("tutorial_paid", false)), "picks": (w.get("picks", {}) as Dictionary).duplicate() }
 
 
 ## Whether wallet `w` holds item `id` (starter triggers and the default
@@ -124,6 +135,41 @@ static func buy_into(w: Dictionary, id: String) -> String:
 	return ""
 
 
+## Free picks `w` has left for item `id`'s kind.
+static func picks_for(w: Dictionary, id: String) -> int:
+	return int((w.get("picks", {}) as Dictionary).get(id.get_slice(":", 0), 0))
+
+
+## Takes item `id` with a free pick instead of coins. "" or why not.
+static func pick_into(w: Dictionary, id: String) -> String:
+	if ShopCatalog.item(id).is_empty():
+		return "Not for sale."
+	if has_item(w, id):
+		return "Already yours."
+	if picks_for(w, id) <= 0:
+		return "No free pick left for this."
+	var kind := id.get_slice(":", 0)
+	w["picks"][kind] = int(w["picks"][kind]) - 1
+	if int(w["picks"][kind]) <= 0:
+		(w["picks"] as Dictionary).erase(kind)
+	(w["owned"] as Array).append(id)
+	return ""
+
+
+## What reaching `level` brings (Progression): coins, and maybe a free pick,
+## or more coins when nothing of that kind is left.
+static func level_up(w: Dictionary, level: int) -> void:
+	pay_into(w, Progression.COINS_PER_LEVEL, "level:%d" % level)
+	if not Progression.PICKS.has(level):
+		return
+	var kind: String = Progression.PICKS[level]
+	var open := ShopCatalog.items(kind).filter(func(it: Dictionary) -> bool: return not has_item(w, str(it["id"])))
+	if open.size() > int((w["picks"] as Dictionary).get(kind, 0)):
+		w["picks"][kind] = int(w["picks"].get(kind, 0)) + 1
+	else:
+		pay_into(w, Progression.PICK_COINS, "pick:%d" % level)
+
+
 ## Wears profile icon `key` ("" = initials). Returns "" or why not.
 static func wear_in(w: Dictionary, key: String) -> String:
 	if key != ShopCatalog.DEFAULT_ICON and ShopCatalog.icon(key).is_empty():
@@ -151,8 +197,9 @@ static func pay_into(w: Dictionary, amount: int, key: String) -> int:
 ## Whether a finished match pays coins: {why, capped}. `why` says why it pays
 ## nothing ("" = it pays); `capped` = it counts toward FRIENDLY_DAILY.
 ## `reason` is how it ended, `turns` how many turns were played, `both`
-## whether both seats had an account.
-static func match_terms(result: String, ranked: bool, reason: String, turns: int, both: bool) -> Dictionary:
+## whether both seats had an account, `bot` whether the server's bot sat in
+## the other one.
+static func match_terms(result: String, ranked: bool, reason: String, turns: int, both: bool, bot := false) -> Dictionary:
 	var quit := reason == "forfeit" or reason == "afk"
 	if reason == "afk" and result != "win":
 		return { "why": "No coins: you were away.", "capped": false }
@@ -160,6 +207,8 @@ static func match_terms(result: String, ranked: bool, reason: String, turns: int
 		return { "why": "No coins for leaving before turn %d." % (MIN_TURNS + 1), "capped": false }
 	if ranked:
 		return { "why": "", "capped": quit and turns < MIN_TURNS }
+	if bot:
+		return { "why": "", "capped": true }
 	if not both:
 		return { "why": "Friendly rooms pay coins when both players have an account.", "capped": true }
 	if turns < MIN_TURNS:
@@ -170,8 +219,8 @@ static func match_terms(result: String, ranked: bool, reason: String, turns: int
 ## Pays `w` for a match the server ran, once per `key` (see match_terms).
 ## Returns {paid, note}; `note` says why nothing was paid.
 static func pay_match(w: Dictionary, key: String, result: String, ranked: bool, reason: String, turns: int,
-		both: bool, today: String) -> Dictionary:
-	var terms := match_terms(result, ranked, reason, turns, both)
+		both: bool, today: String, bot := false) -> Dictionary:
+	var terms := match_terms(result, ranked, reason, turns, both, bot)
 	if terms["why"] != "":
 		return { "paid": 0, "note": terms["why"] }
 	if terms["capped"]:
@@ -179,7 +228,8 @@ static func pay_match(w: Dictionary, key: String, result: String, ranked: bool, 
 			w["friendly_day"] = today
 			w["friendly_count"] = 0
 		if int(w["friendly_count"]) >= FRIENDLY_DAILY:
-			return { "paid": 0, "note": "Daily friendly coins used up: play ranked to keep earning." }
+			return { "paid": 0, "note": "Daily bot coins used up: beat another player to keep earning." if bot \
+				else "Daily friendly coins used up: play ranked to keep earning." }
 	var paid := pay_into(w, ShopCatalog.reward(result, ranked), key)
 	if paid > 0 and terms["capped"]:
 		w["friendly_count"] = int(w["friendly_count"]) + 1
@@ -221,6 +271,8 @@ static func ensure_loaded() -> void:
 ## Back to a new player's wallet (tests, signing out).
 static func reset() -> void:
 	_take(fresh())
+	progress = Progression.clean_view(null)
+	rank = {}
 	synced = false
 	_loaded = true
 	save()
@@ -232,6 +284,8 @@ static func apply(d: Variant) -> void:
 	if not (d is Dictionary):
 		return
 	_take(clean(d))
+	progress = Progression.clean_view(d.get("progress"))
+	rank = d["rank"] if d.get("rank") is Dictionary else {}
 	synced = true
 	_loaded = true
 	save()
@@ -239,7 +293,13 @@ static func apply(d: Variant) -> void:
 
 
 static func as_dict() -> Dictionary:
-	return { "coins": coins, "owned": Array(owned), "icon": icon, "earned": earned }
+	return { "coins": coins, "owned": Array(owned), "icon": icon, "earned": earned, "picks": picks, "progress": progress }
+
+
+## Whether a free pick (from a level) would get item `id` now.
+static func can_pick(id: String) -> bool:
+	ensure_loaded()
+	return picks_for(as_dict(), id) > 0 and not owns(id)
 
 
 static func balance() -> int:
@@ -280,6 +340,7 @@ static func _take(w: Dictionary) -> void:
 	owned = list
 	icon = str(w["icon"])
 	earned = int(w["earned"])
+	picks = (w["picks"] as Dictionary).duplicate()
 
 
 # --- Change listeners ------------------------------------------------------------------
@@ -330,4 +391,5 @@ static func _load() -> bool:
 	if not (parsed is Dictionary):
 		return false
 	_take(clean(parsed))
+	progress = Progression.clean_view(parsed.get("progress"))
 	return true

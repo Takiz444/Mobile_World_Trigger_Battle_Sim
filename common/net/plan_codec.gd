@@ -32,6 +32,22 @@ static func encode_unit(u: UnitData) -> Dictionary:
 	return d
 
 
+## What a player is told of a rival their squad has not seen yet: the name,
+## the skin, and the basic weapon of its role in place of the loadout. No
+## talents, and nothing of what it really carries.
+static func encode_unseen(u: UnitData) -> Dictionary:
+	var stand_in := UnitData.new()
+	stand_in.unit_name = u.unit_name
+	stand_in.skin = u.skin
+	Talents.apply(stand_in)
+	stand_in.ensure_slot_arrays()
+	stand_in.main_trigger_slots[0] = TriggerLibrary.get_card(UNSEEN_WEAPON[ArenaRules.role(u)])
+	return encode_unit(stand_in)
+
+
+const UNSEEN_WEAPON := { "Attacker": "Kogetsu", "Shooter": "Asteroid", "Sniper": "Egret" }
+
+
 static func decode_squad(arr: Array) -> Array[UnitData]:
 	var out: Array[UnitData] = []
 	for entry in arr:

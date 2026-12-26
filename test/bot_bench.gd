@@ -8,13 +8,17 @@ extends Node
 ## map=zone   a whole battle zone, everyone at a random spot, up to 20 turns
 ## ai=PATH    plan with another script that has EnemyAI's plan_for (to
 ##            compare with an older version kept outside the project)
-## vs=PATH    the other side plans with that script instead: which side is
+## ai=LEVEL   plan at a BotLevels level (easy, normal, hard), or as the
+##            simple scripted player (naive), or with traits of its own:
+##            ai='{"reaction":1.5,"shots":2}'
+## vs=PATH    (or a level, or naive) the other side plans with that script instead: which side is
 ##            which changes with every seed, and wins are counted per script
 ## verbose=1  also prints every turn of a stalled match (2: of all)
 ##
 ## A match is "stalled" when STALL_TURNS turns in a row pass without damage
 ## from a hit (Trion spent on the bot's own triggers does not count).
 
+const Naive := preload("res://test/naive_player.gd")
 const STALL_TURNS := 3
 const CAPS := { "arena": 10, "zone": 20 }
 ## Where the arena puts team 0 (ArenaController: toward the camera, yaw 45).
@@ -27,8 +31,8 @@ func _ready() -> void:
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
 			opt[kv[0]] = kv[1]
-	var ai: GDScript = EnemyAI if opt["ai"] == "" else load(opt["ai"])
-	var vs: GDScript = ai if opt["vs"] == "" else load(opt["vs"])
+	var ai: Variant = side(opt["ai"])
+	var vs: Variant = ai if opt["vs"] == "" else side(opt["vs"])
 	if ai == null or vs == null:
 		get_tree().quit(1)
 		return
@@ -44,6 +48,30 @@ func _ready() -> void:
 				print("    " + line)
 	print("SUMMARY %s %s" % [opt["map"], JSON.stringify(summary(results))])
 	get_tree().quit(0)
+
+
+## What plays one side: something with plan_for (see `ai` above).
+static func side(what: String) -> Variant:
+	if what == "":
+		return EnemyAI
+	if what == "naive":
+		return Naive
+	if BotLevels.is_level(what):
+		return TraitSide.new(BotLevels.traits(what))
+	if what.begins_with("{"):
+		return TraitSide.new(JSON.parse_string(what))
+	return load(what)
+
+
+class TraitSide extends RefCounted:
+	var traits: Dictionary
+
+	func _init(p_traits: Dictionary) -> void:
+		traits = BotBrain.TRAITS.merged(p_traits, true)
+
+	func plan_for(truth: MatchState, team: int, turn: int) -> TurnPlan:
+		EnemyAI.brain(truth, team).traits = traits
+		return EnemyAI.plan_for(truth, team, turn)
 
 
 static func build(map: String, seed: int) -> MatchState:

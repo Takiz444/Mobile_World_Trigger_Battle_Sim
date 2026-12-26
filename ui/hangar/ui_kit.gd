@@ -6,13 +6,17 @@ extends RefCounted
 ## Everything is drawn in code (no scenes), like the rest of the UI.
 
 
+## The menus are laid out for a phone held upright (HangarUI decides).
+static var portrait := false
+
+
 # --- Cards and text ----------------------------------------------------------
 
 ## A surface panel; returns the PanelContainer (add one child to it).
 static func card(fill: Color = UiTheme.SURFACE, edge: Color = UiTheme.LINE, radius: int = 16,
 		margin: int = 18) -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := UiTheme.box(fill, edge, radius, margin)
+	var sb := UiTheme.box(fill, edge, radius, mini(margin, 10) if portrait else margin)
 	sb.shadow_color = Color(0, 0, 0, 0.28)
 	sb.shadow_size = 10
 	sb.shadow_offset = Vector2(0, 4)
@@ -22,6 +26,14 @@ static func card(fill: Color = UiTheme.SURFACE, edge: Color = UiTheme.LINE, radi
 
 static func vbox(sep: int = 8) -> VBoxContainer:
 	var b := VBoxContainer.new()
+	b.add_theme_constant_override("separation", sep)
+	return b
+
+
+## Side by side on a wide screen, one under the other on an upright phone.
+static func flow_box(sep: int) -> BoxContainer:
+	var b := BoxContainer.new()
+	b.vertical = portrait
 	b.add_theme_constant_override("separation", sep)
 	return b
 
@@ -189,7 +201,7 @@ static func hud_icon_rect(icon_name: String, px: float, color: Color = UiTheme.T
 
 ## The 8-slot strip (4 main | 4 sub) of a unit's triggers.
 static func trigger_strip(u: UnitData, tile: float = 34.0) -> HBoxContainer:
-	var row := hbox(5)
+	var row := hbox(3 if portrait else 5)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for i in UnitData.MAX_MAIN_SLOTS:
 		row.add_child(TriggerTile.new(u.get_slot(false, i), tile))

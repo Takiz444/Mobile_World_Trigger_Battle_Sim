@@ -6,6 +6,7 @@ extends Node
 ##   - legality: whatever is accepted is a plan the game server would accept
 ##     too (PlanCodec), a refusal or a preview changes nothing, and undo gives
 ##     back the exact plan and hand,
+##   - bot levels: easy unless asked, listed by GET /practice, anything else a 400,
 ##   - whole matches run to a result, over HTTP too,
 ##   - only this computer: other sites (Origin), other host names (Host) and
 ##     other network addresses are refused; malformed input is a 400.
@@ -28,6 +29,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	SquadStore.persist = false
+	PracticeLevel.persist = false
 	_test_no_leak()
 	_test_seen_cards()
 	_test_legality()
@@ -39,6 +41,7 @@ func _run() -> void:
 	add_child(_server)
 	await get_tree().process_frame
 	await _test_doors()
+	await _test_levels()
 	await _test_bad_input()
 	await _test_match_over_http()
 	print("PRACTICE TEST %s" % ("PASS" if not _failed else "FAIL"))
@@ -301,6 +304,27 @@ func _test_doors() -> void:
 			peer.poll()
 			await get_tree().process_frame
 		_check(peer.get_status() != StreamPeerTCP.STATUS_CONNECTED, "not reachable from the network")
+
+
+func _test_levels() -> void:
+	var about: Dictionary = (await _http("GET", "/practice", null, [PAGE]))["body"]
+	_check((about["levels"] as Array).map(func(l: Dictionary) -> String: return l["id"]) == Array(BotLevels.IDS)
+		and about["level"] == BotLevels.EASY, "the levels are listed, weakest first, with the default")
+	var plain: Dictionary = (await _http("POST", "/practice/new", {}, [PAGE]))["body"]
+	_check(plain["level"] == BotLevels.EASY, "a request without a level gets an easy bot")
+	for id in BotLevels.IDS:
+		var got: Dictionary = (await _http("POST", "/practice/new", { "level": id }, [PAGE]))["body"]
+		var again: Dictionary = (await _http("GET", "/practice/match?match=" + str(got["match"]), null, [PAGE]))["body"]
+		var m: PracticeMatch = _server._matches[got["match"]]
+		m.lock()
+		_check(got["level"] == id and again["level"] == id
+			and EnemyAI.brain(m._truth, 1).traits == BotBrain.new(TriggerLibrary.sample_units(), 1, m._truth, 1, BotLevels.traits(id)).traits,
+			"level %s is played and reported" % id)
+	var before := _server._matches.size()
+	var codes: Array = []
+	for bad in ["impossible", "", 2, null, ["easy"]]:
+		codes.append((await _http("POST", "/practice/new", { "level": bad }, [PAGE]))["code"])
+	_check(codes == [400, 400, 400, 400, 400] and _server._matches.size() == before, "an unknown level is a 400 and starts nothing (%s)" % str(codes))
 
 
 func _test_bad_input() -> void:

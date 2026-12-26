@@ -8,6 +8,8 @@ extends Node
 ##     squad and with random legal ones that use the whole catalog,
 ##   - it finds an enemy that hides from radar and never moves,
 ##   - squad mates standing side by side do not block each other,
+##   - every level (BotLevels) makes legal plans, keeps moving, and hard beats
+##     easy (bot_bench measures the steps between levels in bulk),
 ##   - whole bot-vs-bot matches keep moving: a sample of what bot_bench plays
 ##     in bulk, with the spawns no plain walking route connects among them.
 ##
@@ -47,6 +49,7 @@ func _run() -> void:
 	_test_search()
 	_test_squad_mates()
 	_test_matches()
+	_test_levels()
 	_check(_rejected == 0, "PlanCodec accepts every plan (%d rejected of %d)" % [_rejected, _plans])
 	print("BOT TEST %s" % ("PASS" if not _failed else "FAIL"))
 	get_tree().quit(1 if _failed else 0)
@@ -297,6 +300,22 @@ func _test_matches() -> void:
 		_check(results.all(func(r: Dictionary) -> bool: return int(r["first_hit"]) in [1, 2, 3, 4]), "%s: every match sees damage early" % map)
 		print("  %s: %.1f turns, wins %s, planning %.0f ms per squad and turn (worst %.0f)" % [
 			map, s["turns_avg"], str(s["wins"]), s["plan_ms_avg"], s["plan_ms_max"]])
+
+
+func _test_levels() -> void:
+	for level in BotLevels.IDS:
+		_check(BotLevels.traits(level).keys().all(func(k: String) -> bool: return BotBrain.TRAITS.has(k)), "%s only sets traits the bot has" % level)
+	var results: Array = []
+	for seed in range(1, 9):
+		results.append(Bench.play("arena", seed, [Bench.side("hard"), Bench.side("easy")]))
+	for seed in range(1, 5):
+		results.append(Bench.play("arena", seed, [Bench.side("easy"), Bench.side("normal")]))
+	var s := Bench.summary(results)
+	_plans += s["plans"]
+	_rejected += s["rejected"]
+	var hard := results.slice(0, 8).filter(func(r: Dictionary) -> bool: return int(r["winner"]) == 0).size()
+	_check(hard >= 6, "hard beats easy (%d of 8)" % hard)
+	_check(int(s["stalled"]) <= 1, "easy and normal bots keep moving too (%d of %d matches stalled)" % [s["stalled"], s["matches"]])
 
 
 # --- Helpers ------------------------------------------------------------------------------

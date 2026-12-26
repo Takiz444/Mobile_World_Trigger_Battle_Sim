@@ -61,8 +61,11 @@ var _feed: Label
 var _drag_layer: Control
 var _drag_proxy: CardView
 var _result: Control
+var _again: Button
+var _leave: Button
 var _result_title: Label
 var _result_sub: Label
+var _xp: XpPanel
 var _reward: CoinCounter
 var _reward_note: Label
 var _floating := false
@@ -187,7 +190,7 @@ func _build() -> void:
 
 func _build_result() -> void:
 	_result = ColorRect.new()
-	(_result as ColorRect).color = Color(0.0, 0.0, 0.0, 0.55)
+	(_result as ColorRect).color = Color(0.0, 0.0, 0.0, 0.72)
 	_result.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_result.mouse_filter = Control.MOUSE_FILTER_STOP
 	_result.visible = false
@@ -203,6 +206,8 @@ func _build_result() -> void:
 	_result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_result_sub = _label("", 14, TEXT)
 	_result_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_result_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_result_sub.custom_minimum_size.x = DESIGN.x - 30.0
 	box.add_child(_result_title)
 	box.add_child(_result_sub)
 	_reward = CoinCounter.new(0, 32, 24, ACTIVE)
@@ -213,11 +218,15 @@ func _build_result() -> void:
 	_reward_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_reward_note.visible = false
 	box.add_child(_reward_note)
+	_xp = XpPanel.new(300)
+	box.add_child(_xp)
 	var again := _flat_button("REMATCH", 18)
+	_again = again
 	again.custom_minimum_size = Vector2(200, 52)
 	again.pressed.connect(func() -> void: rematch_pressed.emit())
 	box.add_child(again)
 	var leave := _flat_button("Exit", 14)
+	_leave = leave
 	leave.custom_minimum_size = Vector2(200, 40)
 	leave.pressed.connect(func() -> void: exit_pressed.emit())
 	box.add_child(leave)
@@ -378,7 +387,11 @@ func show_result(title: String, sub: String, color: Color) -> void:
 	tw.tween_property(_result_title, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## Coins the match paid, counting up under the result (0 hides the row).
+## The XP the match brought (a Progression summary; {} = none).
+func show_xp(summary: Dictionary) -> void:
+	_xp.play(summary)
+
+
 ## Counts up the coins the match paid; `note` says why it paid none.
 func show_reward(coins: int, note := "") -> void:
 	_reward_note.text = note
@@ -393,6 +406,28 @@ func show_reward(coins: int, note := "") -> void:
 
 func hide_result() -> void:
 	_result.visible = false
+	_xp.hide_all()
+	_reward.visible = false
+	_reward_note.visible = false
+
+
+## A match on the server: there is no rematch, the Hangar finds the next one.
+func set_online() -> void:
+	_again.visible = false
+	_leave.text = "BACK TO HANGAR"
+	_leave.custom_minimum_size = Vector2(200, 52)
+
+
+## Who the rival is, over its pips ("BOT · EASY", a player's name).
+func set_rival(text: String) -> void:
+	if _top.rival_name != text:
+		_top.rival_name = text
+		_top.queue_redraw()
+
+
+## One more line under the result (e.g. the next bot's level).
+func add_result_line(text: String) -> void:
+	_result_sub.text += "\n" + text
 
 
 ## The part of the screen that shows the map: between the top bar (and the
@@ -609,6 +644,7 @@ class TopView extends Control:
 	var clock := ""
 	var own: Array = []
 	var rival: Array = []
+	var rival_name := "RIVAL"
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
@@ -618,7 +654,7 @@ class TopView extends Control:
 		draw_rect(Rect2(0, size.y - 3, size.x, 3), ArenaHUD.PANEL_LINE)
 		ArenaHUD.text(self, Vector2(58, 18), "YOU", 11, ArenaHUD.BLUE)
 		_pips(Vector2(58, 26), own, ArenaHUD.BLUE)
-		ArenaHUD.text(self, Vector2(size.x - 92, 18), "RIVAL", 11, ArenaHUD.RED, 84, HORIZONTAL_ALIGNMENT_RIGHT)
+		ArenaHUD.text(self, Vector2(size.x - 128, 18), rival_name, 11, ArenaHUD.RED, 120, HORIZONTAL_ALIGNMENT_RIGHT)
 		_pips(Vector2(size.x - 8 - rival.size() * 16, 26), rival, ArenaHUD.RED)
 		ArenaHUD.text(self, Vector2(0, 21), "TURN %d" % turn, 16, ArenaHUD.TEXT, size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		ArenaHUD.text(self, Vector2(0, 40), clock, 12, ArenaHUD.ACTIVE, size.x, HORIZONTAL_ALIGNMENT_CENTER)
