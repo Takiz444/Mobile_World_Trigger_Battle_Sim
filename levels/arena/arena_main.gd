@@ -33,8 +33,8 @@ func _setup_board() -> void:
 	var board := CityBoard.new()
 	board.name = "CityBoard"
 	board.hex_size = HEX_SIZE
-	# Large figures and drawn paths need a wider see-through hole.
-	board.cutaway_radius = 5.0
+	# Large figures need a wider lens.
+	board.cutaway_radius = 3.3
 	board.overlays_on_top = true
 	add_child(board)
 	_board = board

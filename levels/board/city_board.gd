@@ -13,9 +13,12 @@ signal point_hovered(point: Vector2, level: int)
 signal point_selected(point: Vector2, level: int, building: int)
 
 @export var hex_size: float = 1.0
-## Screen-space radius (m) of the see-through hole cut in buildings in front
-## of the selected character (cosmetic; LOS and physics are unchanged).
-@export var cutaway_radius: float = TokyoCity.CUTAWAY_RADIUS
+## Screen-space radius (m) of the lens cut in front of the selected character
+## when something hides it (LensCutouts; LOS and physics are unchanged).
+@export var cutaway_radius: float = TokyoCity.CUTAWAY_RADIUS:
+	set(v):
+		cutaway_radius = v
+		_lenses.radius = v
 ## Draw planning overlays (routes, rings, markers) over buildings instead of
 ## hidden by them (the portrait arena's path indicator).
 @export var overlays_on_top := false
@@ -49,24 +52,7 @@ var last_tap_wall := false
 ## The point point_selected reports for a tap that misses the board.
 const OFF_BOARD := Vector2(100000, 100000)
 var _hover := Vector2.INF
-
-
-## Keeps the Tokyo cutaway on the selected character (BoardUnits child).
-func _process(_delta: float) -> void:
-	if _tokyo == null:
-		return
-	var cam := get_viewport().get_camera_3d()
-	var at := Vector3.INF
-	for c in get_children():
-		if c is BoardUnits:
-			at = (c as BoardUnits).selected_focus()
-			break
-	if cam == null or at == Vector3.INF:
-		_tokyo.set_focus(Vector3.ZERO, 0.0)
-	else:
-		# The view origin includes h_offset / v_offset (get_camera_transform),
-		# which is what the shader's INV_VIEW_MATRIX sees; global_position doesn't.
-		_tokyo.set_focus(at, cutaway_radius, cam.get_camera_transform().origin)
+var _lenses := LensCutouts.new()
 
 
 func _ready() -> void:
@@ -79,6 +65,19 @@ func _ready() -> void:
 	_wires = Node3D.new()
 	_wires.name = "Wires"
 	add_child(_wires)
+	_lenses.radius = cutaway_radius
+	_lenses.cover = _covered
+	add_child(_lenses)
+
+
+## The first building or tree on the way from `from` to a camera in direction
+## `dir`, or Vector3.INF.
+func _covered(from: Vector3, dir: Vector3) -> Vector3:
+	var query := PhysicsRayQueryParameters3D.create(from, from + dir * 200.0, TokyoCity.COLLISION_LAYER)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		return hit["position"]
+	return _tokyo.crown_on(from, dir) if _tokyo != null else Vector3.INF
 
 
 ## A click/tap selects on release, and only if the pointer barely moved,
@@ -187,6 +186,7 @@ func set_city(ms: MatchState) -> void:
 			_tokyo = TokyoCity.new()
 			add_child(_tokyo)
 		_tokyo.build(ms.layout)
+		_lenses.materials = _tokyo.lens_materials()
 		return
 	if _tokyo != null:
 		_tokyo.queue_free()
@@ -244,6 +244,7 @@ func set_buildings(buildings: Dictionary) -> void:
 		_city.name = "City"
 		add_child(_city)
 	_city.build(buildings, hex_size)
+	_lenses.materials = _city.lens_materials()
 	_decorate_streets(buildings)
 	if _roofs != null:
 		_roofs.queue_free()

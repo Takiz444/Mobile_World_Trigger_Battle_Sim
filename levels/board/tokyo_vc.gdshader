@@ -4,6 +4,7 @@ shader_type spatial;
 // Outside the play area everything is shaded out (tokyo_common).
 
 #include "res://levels/board/tokyo_common.gdshaderinc"
+#include "res://levels/board/lens_cutout.gdshaderinc"
 
 uniform float roughness_value = 0.85;
 uniform float specular_value = 0.3;
@@ -15,6 +16,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (lens_cuts(wpos, VERTEX, VIEW_MATRIX, INV_VIEW_MATRIX[3].xyz)) {
+		discard;
+	}
 	vec3 alb;
 	vec3 em;
 	fog_out(outside_shade(grade(COLOR.rgb), wpos), vec3(0.0), wpos, alb, em);

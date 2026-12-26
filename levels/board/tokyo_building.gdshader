@@ -16,17 +16,11 @@ shader_type spatial;
 // result is converted to linear at the end.
 //
 // Outside the battle zone buildings are plain grey boxes, shaded in a
-// gradient; near the edge of the map data they fade into fog (tokyo_common). Around the
-// selected character (`focus`: world position, w = radius), walls and roofs
-// between it and the camera are cut away, so it and the street around it
-// stay visible.
+// gradient; near the edge of the map data they fade into fog (tokyo_common).
+// In front of a hidden fighter a round hole opens (lens_cutout).
 
 #include "res://levels/board/tokyo_common.gdshaderinc"
-
-uniform vec4 focus = vec4(0.0, 0.0, 0.0, 0.0);
-// The camera the cutaway is for (shadow passes render from the light and
-// must not cut holes in the shadows).
-uniform vec3 cut_camera = vec3(0.0);
+#include "res://levels/board/lens_cutout.gdshaderinc"
 
 uniform float floor_height = 1.0;
 uniform float ground_y = 0.175;
@@ -183,19 +177,8 @@ void fragment() {
 			}
 		}
 	}
-	if (focus.w > 0.0 && distance(INV_VIEW_MATRIX[3].xyz, cut_camera) < 0.5) {
-		// Cutaway: VERTEX is the fragment in view space (the camera looks
-		// down -z); cut what is nearer the camera than the character and
-		// within `focus.w` of it on screen: a hard cut with a solid dark rim
-		// band (a dithered rim read as noise at the 1/3 pixel scale, UX-308).
-		vec3 fv = (VIEW_MATRIX * vec4(focus.xyz, 1.0)).xyz;
-		float d = length(VERTEX.xy - fv.xy);
-		if (VERTEX.z > fv.z + 0.4 && d < focus.w) {
-			if (d < focus.w * 0.9) {
-				discard;
-			}
-			col *= 0.4;
-		}
+	if (lens_cuts(wpos, VERTEX, VIEW_MATRIX, INV_VIEW_MATRIX[3].xyz)) {
+		discard;
 	}
 	// Outside the zone: plain grey boxes, no windows or lights.
 	float o = outside_amount(wpos);

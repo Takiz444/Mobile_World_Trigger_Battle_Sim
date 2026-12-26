@@ -4,6 +4,7 @@ render_mode unshaded;
 // panels): colors above 1 bloom. Dimmed outside the play area.
 
 #include "res://levels/board/tokyo_common.gdshaderinc"
+#include "res://levels/board/lens_cutout.gdshaderinc"
 
 varying vec3 wpos;
 
@@ -12,6 +13,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (lens_cuts(wpos, VERTEX, VIEW_MATRIX, INV_VIEW_MATRIX[3].xyz)) {
+		discard;
+	}
 	vec3 c = grade(COLOR.rgb);
 	float o = outside_amount(wpos);
 	c = mix(c, c * 0.3, o);
