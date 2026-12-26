@@ -500,15 +500,26 @@ func head_pos(u: UnitState) -> Vector3:
 	return _world_pos(u) + Vector3(0, 1.75 * unit_scale, 0)
 
 
-## Where the selected character is drawn right now (mid-step included), at
-## chest height, or Vector3.INF when nobody is selected.
-func selected_focus() -> Vector3:
-	if _selected == null or _selected.is_bailed or not _markers.has(_selected):
-		return Vector3.INF
-	var root := _markers[_selected] as Node3D
-	if not root.is_inside_tree() or not root.visible:
-		return Vector3.INF
-	return root.global_position + Vector3(0, 0.8, 0)
+## Everyone the player is shown right now, for LensCutouts: one lens_subject
+## each. Whoever fog of war hides, and whoever bailed out, is not in it.
+func lens_subjects() -> Array:
+	var out: Array = []
+	for u in _markers:
+		var s := lens_subject(u)
+		if not s.is_empty():
+			out.append(s)
+	return out
+
+
+## Where `u` is drawn (mid-step included): { unit, feet, height, color, main
+## (it is the selected one) }, or {} when the player doesn't see it.
+func lens_subject(u: UnitState) -> Dictionary:
+	var root: Node3D = _markers.get(u)
+	var pose: Node3D = _poses.get(u)
+	if root == null or pose == null or u.is_bailed or u.fog != Visibility.State.SIGHT or not pose.is_visible_in_tree():
+		return {}
+	return { "unit": u, "feet": pose.global_position, "color": team_color(u.team), "main": u == _selected,
+		"height": 1.95 * unit_scale * float(_emphasis_now.get(u, 1.0)) }
 
 
 func has_marker(u: UnitState) -> bool:

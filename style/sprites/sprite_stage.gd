@@ -14,7 +14,7 @@ extends CanvasLayer
 ## timers: a fighter never shows a frame later than its marker.
 
 ## Geometry that hides fighters. A node may carry the depth-only material to
-## use in meta OCCLUDER_MATERIAL (TokyoCity's buildings: the cutaway).
+## use in meta OCCLUDER_MATERIAL (the city's, with its lens cutouts).
 const OCCLUDERS := &"sprite_occluder"
 const OCCLUDER_MATERIAL := &"occluder_material"
 const OCCLUDER_SHADER := preload("res://style/sprites/sprite_occluder.gdshader")

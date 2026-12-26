@@ -6,6 +6,7 @@ extends Control
 ##   Squad    per-character talents, Trion breakdown, and triggers
 ##   Loadout  fill the 8-slot Trigger Holder (4 Main + 4 Sub) slot by slot
 ##   Presets  save and apply whole squads
+##   Cards    every trigger as a deck to look through (CardDeck, over the page)
 ##   Shop     spend battle coins on triggers, skins and profile icons
 ##   Profile  (its own scene) rank, history, account
 ## Ranked search runs in a full-screen radar overlay; any match start plays
@@ -20,6 +21,7 @@ const NAV := [
 	{ "id": "squad", "label": "Squad", "icon": "squad" },
 	{ "id": "loadout", "label": "Loadout", "icon": "loadout" },
 	{ "id": "presets", "label": "Presets", "icon": "presets" },
+	{ "id": "cards", "label": "Cards", "icon": "cards" },
 	{ "id": "shop", "label": "Shop", "icon": "shop" },
 	{ "id": "profile", "label": "Profile", "icon": "profile" },
 ]
@@ -47,6 +49,7 @@ var _player_name: Label
 var _player_rank: Label
 var _level_bar: LevelBar
 var _levels: LevelsOverlay
+var _deck: CardDeck
 var _coins: CoinCounter
 var _sign_in_btn: Button
 var _delete_btn: Button
@@ -412,6 +415,9 @@ func _paint_nav() -> void:
 
 ## Opens page `id`. `opts` is passed to the page (e.g. {"unit": 1, "slot": [true, 2]}).
 func go(id: String, opts: Dictionary = {}, animate := true) -> void:
+	if id == "cards":
+		open_cards()
+		return
 	if not _pages.has(id) or _searching:
 		return
 	if opts.has("unit"):
@@ -436,6 +442,13 @@ func go(id: String, opts: Dictionary = {}, animate := true) -> void:
 		tw.tween_property(page, "modulate:a", 1.0, 0.22)
 		tw.tween_property(page, "position:x", x, 0.3)
 		page.animate_in.call_deferred()
+
+
+## The card collection, over whatever page is open.
+func open_cards() -> void:
+	if _searching or (_deck != null and is_instance_valid(_deck)):
+		return
+	_deck = CardDeck.open(self, units)
 
 
 func current_page() -> String:

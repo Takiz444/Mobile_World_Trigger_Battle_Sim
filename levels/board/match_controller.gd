@@ -84,6 +84,8 @@ var _clock_label: Label
 # Surrender (all modes): two taps within SURRENDER_CONFIRM_MS.
 const SURRENDER_CONFIRM_MS := 3000
 var _surrender_btn: Button
+var _cards_btn: Button
+var _deck: CardDeck   # the card collection, while it is open
 var _surrender_armed_until := 0
 
 # Match-over / waiting overlay
@@ -271,6 +273,7 @@ func _start_tutorial() -> void:
 	_live_over = {}
 	if _surrender_btn != null:
 		_surrender_btn.visible = false
+		_cards_btn.visible = false   # one thing at a time
 	_overlay.visible = false
 	_btn_row.visible = true
 	_event_log.set_turn(_turn)
@@ -1524,6 +1527,7 @@ func _show_match_over(winner: int) -> void:
 	if _clock_label != null:
 		_clock_label.visible = false
 	_surrender_btn.visible = false
+	_cards_btn.visible = false
 	# Rematch replays the local AI match; online matches go back to the Hangar.
 	_rematch_btn.visible = not _online
 	_btn_row.visible = true
@@ -1825,7 +1829,24 @@ func _build_surrender_button(ui_layer: CanvasLayer) -> void:
 	_surrender_btn.icon = _white_flag_icon()
 	_surrender_btn.pressed.connect(_on_surrender_pressed)
 	ui_layer.add_child(_surrender_btn)
+	_cards_btn = Button.new()
+	_cards_btn.name = "CardsButton"
+	_cards_btn.text = "Cards"
+	_cards_btn.focus_mode = Control.FOCUS_NONE
+	_cards_btn.custom_minimum_size = Vector2(80, 44)
+	_cards_btn.position = _surrender_btn.position + Vector2(170, 0)
+	_cards_btn.pressed.connect(_open_deck)
+	ui_layer.add_child(_cards_btn)
 	_reset_surrender_button()
+
+
+## The card collection over the match: nothing is planned or stopped by it.
+func _open_deck() -> void:
+	if _deck != null and is_instance_valid(_deck):
+		return
+	_deck = CardDeck.open(self, _data_teams[_team], func() -> String:
+		var clock := " · " + _clock_label.text if _clock_label != null and _clock_label.visible and _clock_label.text != "" else ""
+		return "TURN %d%s" % [_turn, clock])
 
 
 ## A small white flag on a pole, drawn in code (no asset needed).
@@ -1846,6 +1867,7 @@ func _reset_surrender_button() -> void:
 	_surrender_btn.text = "Surrender"
 	_surrender_btn.disabled = false
 	_surrender_btn.visible = true
+	_cards_btn.visible = true
 	_surrender_btn.modulate = Color(1, 1, 1)
 	_surrender_armed_until = 0
 

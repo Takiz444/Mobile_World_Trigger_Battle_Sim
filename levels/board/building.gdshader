@@ -7,6 +7,8 @@ shader_type spatial;
 // All edges are anti-aliased analytically (fwidth), so windows stay crisp
 // without shimmering when the camera zooms out.
 
+#include "res://levels/board/lens_cutout.gdshaderinc"
+
 instance uniform vec3 tint : source_color = vec3(0.8, 0.8, 0.82);
 uniform vec3 glass_color : source_color = vec3(0.32, 0.52, 0.72);
 uniform vec3 roof_color : source_color = vec3(0.36, 0.38, 0.42);
@@ -92,5 +94,8 @@ void fragment() {
 		// Cool sky rim on wall silhouettes keeps blocks readable in shadow.
 		float fres = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0);
 		EMISSION += rim_color * fres * 0.05 * (1.0 - window);
+	}
+	if (lens_cuts(world_pos, VERTEX, VIEW_MATRIX, INV_VIEW_MATRIX[3].xyz)) {
+		discard;
 	}
 }

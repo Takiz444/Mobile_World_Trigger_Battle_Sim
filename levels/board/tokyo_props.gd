@@ -91,7 +91,7 @@ static func _trees(root: Node3D, rows: Array, lit: Material) -> void:
 	for t in rows:
 		var s := float(t[2])
 		var h := _hash(t[0], t[1])
-		xf.append(Transform3D(Basis(Vector3.UP, h * TAU) * Basis.from_scale(Vector3(s, s * (0.9 + 0.25 * h), s)), _ground(t[0], t[1])))
+		xf.append(Transform3D(Basis(Vector3.UP, h * TAU) * Basis.from_scale(Vector3(s, s * _tree_height(h), s)), _ground(t[0], t[1])))
 		# Mostly greens; avenue trees (smaller) are often ginkgo, gold in
 		# autumn, and a few maples turn red.
 		var c := Color(0.3, 0.52, 0.24).lerp(Color(0.2, 0.42, 0.22), h)
@@ -102,6 +102,16 @@ static func _trees(root: Node3D, rows: Array, lit: Material) -> void:
 		cols.append(c)
 	_mm(root, "TreeTrunks", trunk.commit(), xf, [], lit)
 	_mm(root, "TreeCrowns", crown.commit(), xf, cols, lit)
+
+
+static func _tree_height(h: float) -> float:
+	return 0.9 + 0.25 * h
+
+
+## The crown of tree row `t` as a ball: centre, w = radius.
+static func crown(t: Array) -> Vector4:
+	var s := float(t[2])
+	return Vector4(t[0], HexCoord.GROUND_Y + 0.95 * s * _tree_height(_hash(t[0], t[1])), t[1], 0.5 * s)
 
 
 static func _lamps(root: Node3D, rows: Array, lit: Material, glow: Material, play: Rect2) -> void:

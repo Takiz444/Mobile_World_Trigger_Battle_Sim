@@ -43,8 +43,8 @@ const PALETTES := {
 	21: [Color(0.66, 0.66, 0.65)],
 }
 
-## Radius (world units, on screen) of the cutaway around the selected
-## character.
+## Radius (world units, on screen) of the lens cut in front of the selected
+## character when it is hidden (LensCutouts).
 const CUTAWAY_RADIUS := 2.6
 
 ## Height (m) of the Trion wall on the zone border: above the facades that
@@ -61,7 +61,7 @@ var _mat: ShaderMaterial
 var _lit: ShaderMaterial
 var _ground: ShaderMaterial   # _lit, without the look's grade
 var _glow: ShaderMaterial
-## The buildings' depth-only stand-in for sprite fighters (SpriteStage).
+## The city's depth-only stand-in for sprite fighters (SpriteStage).
 var _occluder: ShaderMaterial
 var _water: ShaderMaterial
 ## Collapse bookkeeping (set_destroyed): the box MultiMesh (building i of
@@ -73,6 +73,10 @@ var _picks: Array = []
 var _roof_inst: Array = []
 var _roof_props: MeshInstance3D
 var _down := {}
+## Tree crowns in and around the play area by map cell (Vector2i of
+## CROWN_CELL metres): Array of Vector4 (centre, radius).
+var _crowns := {}
+const CROWN_CELL := 2.0
 
 
 func _ready() -> void:
@@ -97,10 +101,13 @@ func build(layout: CityLayout) -> void:
 		(m as ShaderMaterial).set_shader_parameter("zone_pts", pts)
 		(m as ShaderMaterial).set_shader_parameter("zone_n", pts.size())
 		(m as ShaderMaterial).set_shader_parameter("data_rect", Vector4(0.0, 0.0, district.size.x, district.size.y))
-	set_focus(Vector3.ZERO, 0.0)
 	_build_boxes(layout)
 	TokyoGround.build(self, district, play, _ground, _water)
 	TokyoProps.build(self, district, play, _lit, _glow, layout)
+	for n in find_children("*", "GeometryInstance3D", true, false):
+		if n.is_in_group(SpriteStage.OCCLUDERS):
+			n.set_meta(SpriteStage.OCCLUDER_MATERIAL, _occluder)
+	_find_crowns()
 	_build_frame()
 
 
@@ -177,12 +184,53 @@ static func zone_mask(poly: PackedVector2Array, area: Rect2, ppu: float) -> Imag
 	return ImageTexture.create_from_image(img)
 
 
-## Cuts away buildings between `camera` and `at` (radius 0: off).
-func set_focus(at: Vector3, radius: float, camera := Vector3.ZERO) -> void:
-	for m in [_mat, _occluder]:
-		if m != null:
-			(m as ShaderMaterial).set_shader_parameter("focus", Vector4(at.x, at.y, at.z, radius))
-			(m as ShaderMaterial).set_shader_parameter("cut_camera", camera)
+## The materials that can hide a fighter (LensCutouts.materials): not the
+## ground's.
+func lens_materials() -> Array[ShaderMaterial]:
+	return [_mat, _lit, _glow, _occluder]
+
+
+func _find_crowns() -> void:
+	_crowns = {}
+	var near := play.grow(6.0)
+	for t in district.props.get("tree", []):
+		var p := Vector2(t[0], t[1])
+		if near.has_point(p):
+			var cell := Vector2i((p / CROWN_CELL).floor())
+			if not _crowns.has(cell):
+				_crowns[cell] = []
+			_crowns[cell].append(TokyoProps.crown(t))
+
+
+## Where a tree's crown stands in the way from `from` along `dir` (up and
+## toward the camera), or Vector3.INF. Buildings are physics solids; trees
+## are only drawn.
+func crown_on(from: Vector3, dir: Vector3) -> Vector3:
+	var level := Vector2(dir.x, dir.z).length()
+	if _crowns.is_empty() or dir.y <= 0.01:
+		return Vector3.INF
+	# Up to where the ray leaves the tallest crown.
+	var reach := minf((HexCoord.GROUND_Y + 3.0 - from.y) / dir.y, 40.0)
+	var seen := {}
+	var t := 0.0
+	while t <= reach:
+		var p := from + dir * t
+		var c := Vector2i((Vector2(p.x, p.z) / CROWN_CELL).floor())
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				var cell := c + Vector2i(dx, dz)
+				if seen.has(cell):
+					continue
+				seen[cell] = true
+				for s: Vector4 in _crowns.get(cell, []):
+					var to := Vector3(s.x, s.y, s.z) - from
+					var along := to.dot(dir)
+					if along > 0.0 and to.length_squared() - along * along < s.w * s.w:
+						return from + dir * along
+		if level < 0.01:
+			break
+		t += CROWN_CELL / level
+	return Vector3.INF
 
 
 func _make_materials() -> void:
@@ -237,7 +285,6 @@ func _build_boxes(layout: CityLayout) -> void:
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "Boxes"
 	mmi.add_to_group(SpriteStage.OCCLUDERS)
-	mmi.set_meta(SpriteStage.OCCLUDER_MATERIAL, _occluder)
 	mmi.multimesh = mm
 	mmi.material_override = _mat
 	add_child(mmi)
@@ -390,6 +437,7 @@ func _build_roof_props(inst: Array) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "RoofProps"
 	mi.add_to_group(SpriteStage.OCCLUDERS)
+	mi.set_meta(SpriteStage.OCCLUDER_MATERIAL, _occluder)
 	mi.mesh = st.commit()
 	mi.material_override = _lit
 	add_child(mi)

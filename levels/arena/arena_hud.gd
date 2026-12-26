@@ -17,6 +17,7 @@ signal block_tapped(lane: int, index: int)
 signal lock_pressed
 signal exit_pressed
 signal rematch_pressed
+signal deck_pressed
 
 const DESIGN := Vector2(390, 844)
 const TOP_H := 48.0
@@ -50,6 +51,7 @@ var _lanes: LanesView
 var _hand: Control
 var _cards: Array[CardView] = []
 var _next: CardView
+var _deck_btn: Button
 var _trion: TrionView
 var _lock_btn: Button
 var _toast: PanelContainer
@@ -155,6 +157,10 @@ func _build() -> void:
 	_next.hud = self
 	_next.mini = true
 	_hand.add_child(_next)
+	# The whole deck, to look a card up (also while the turn plays).
+	_deck_btn = _flat_button("CARDS", 11)
+	_deck_btn.pressed.connect(func() -> void: deck_pressed.emit())
+	_hand.add_child(_deck_btn)
 	for k in 4:
 		var c := CardView.new()
 		c.hud = self
@@ -243,7 +249,9 @@ func _layout() -> void:
 	_lanes.size = Vector2(minf(w, DESIGN.x), LANES_H)
 	_hand.position = Vector2(x0, STRIP_H + LANES_H)
 	_hand.size = Vector2(minf(w, DESIGN.x), HAND_H)
-	_next.position = Vector2(8, 52)
+	_deck_btn.position = Vector2(5, 0)
+	_deck_btn.size = Vector2(50, 44)
+	_next.position = Vector2(8, 62)
 	_next.size = MINI_SIZE
 	_next.pivot_offset = MINI_SIZE * 0.5
 	for k in 4:
@@ -270,6 +278,11 @@ func set_top(turn: int, clock_text: String, own_alive: Array, rival_alive: Array
 	_top.own = own_alive
 	_top.rival = rival_alive
 	_top.queue_redraw()
+
+
+## What the top bar's clock says now.
+func clock_text() -> String:
+	return _top.clock
 
 
 ## chips: [{name, hp, max_hp, done, bailed}], active index.

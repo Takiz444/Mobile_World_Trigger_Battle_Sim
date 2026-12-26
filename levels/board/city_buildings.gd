@@ -21,8 +21,10 @@ const TINTS: Array[Color] = [
 var rects: Array = []   # [{c0, c1, top, bot, floors}] in hex-size-1 units
 var _hex_size := 1.0
 var _facade: ShaderMaterial
-var _trim: StandardMaterial3D
-var _equipment: StandardMaterial3D
+var _trim: ShaderMaterial
+var _equipment: ShaderMaterial
+## The city's depth-only stand-in for sprite fighters (SpriteStage).
+var _occluder: ShaderMaterial
 
 
 ## Rebuilds all buildings from `buildings` (axial hex -> floors).
@@ -37,6 +39,12 @@ func build(buildings: Dictionary, hex_size: float) -> void:
 	for c in get_children():
 		if c is MeshInstance3D and not c.is_queued_for_deletion():
 			c.add_to_group(SpriteStage.OCCLUDERS)
+			c.set_meta(SpriteStage.OCCLUDER_MATERIAL, _occluder)
+
+
+## The materials that can hide a fighter (LensCutouts.materials).
+func lens_materials() -> Array[ShaderMaterial]:
+	return [_facade, _trim, _equipment, _occluder]
 
 
 # --- Footprints ---------------------------------------------------------------
@@ -183,12 +191,9 @@ func _make_materials() -> void:
 	_facade.shader = GfxLite.shader("res://levels/board/building.gdshader")
 	_facade.set_shader_parameter("floor_height", HexCoord.FLOOR_HEIGHT)
 	_facade.set_shader_parameter("ground_y", HexCoord.GROUND_Y)
-	_trim = StandardMaterial3D.new()
-	_trim.albedo_color = Color(0.58, 0.6, 0.64)
-	_trim.roughness = 0.8
-	GfxLite.lit(_trim)
-	_equipment = StandardMaterial3D.new()
-	_equipment.albedo_color = Color(0.5, 0.52, 0.55)
-	_equipment.roughness = 0.6
-	_equipment.metallic = 0.3
-	GfxLite.lit(_equipment)
+	_trim = ShaderMaterial.new()
+	_trim.shader = GfxLite.shader("res://levels/board/building_trim.gdshader")
+	_equipment = _trim.duplicate()
+	_equipment.set_shader_parameter("albedo", Color(0.5, 0.52, 0.55))
+	_equipment.set_shader_parameter("roughness_value", 0.6)
+	_occluder = SpriteStage.occluder_material()
