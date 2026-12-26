@@ -183,6 +183,19 @@ static func card_info(c: TriggerCard) -> Dictionary:
 	}
 
 
+## Every trigger there is, for a page that shows the whole deck: what card_info
+## tells, its numbers, and the card's picture (DosStyle.ART: 16 rows of palette
+## digits) with the name of its combat effect.
+static func library() -> Array:
+	return TriggerLibrary.all_cards().map(func(c: TriggerCard) -> Dictionary:
+		var out := card_info(c)
+		var art: Dictionary = DosStyle.ART.get(c.card_name, {})
+		out.merge({ "time": snappedf(c.action_time, 0.01), "power": c.power, "equip": c.trion_equip_cost, "role": c.role,
+			"sprite": art.get("sprite", []), "frame": art.get("frame", DosStyle.LGRAY), "core": art.get("core", DosStyle.WHITE), "edge": art.get("edge", DosStyle.LGRAY),
+			"fx": art.get("fx", ""), "word": art.get("word", "") })
+		return out)
+
+
 ## The map as the rules use it: what stands on it, in metres (a floor is one
 ## metre high), and the outlines of what lies on the ground, for drawing.
 ## Boxes are {c, h, a, y0, y1}: centre, half size, angle, bottom, top.

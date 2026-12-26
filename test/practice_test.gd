@@ -292,6 +292,12 @@ func _test_doors() -> void:
 	_check(ok["headers"].get("access-control-allow-origin") == "http://localhost:5173", "and is named in the CORS answer, never *")
 	var none := await _http("GET", "/practice", null, [])
 	_check(none["code"] == 200 and not none["headers"].has("access-control-allow-origin"), "a program without an Origin may ask too")
+	var deck: Array = (await _http("GET", "/practice/cards", null, [PAGE]))["body"].get("cards", [])
+	var named := {}
+	for c in deck:
+		named[c["name"]] = true
+	_check(deck.size() == TriggerLibrary.all_cards().size() and named.size() == deck.size(), "the deck lists every trigger once")
+	_check(deck.all(func(c: Dictionary) -> bool: return (c["sprite"] as Array).size() == 16 and c["fx"] != "" and c["text"] is String), "each with its picture and its effect")
 	var pre := await _http("OPTIONS", "/practice/new", null, [PAGE])
 	_check(pre["code"] == 204 and str(pre["headers"].get("access-control-allow-headers")) == "Content-Type", "preflight is answered")
 	var before := _server._matches.size()

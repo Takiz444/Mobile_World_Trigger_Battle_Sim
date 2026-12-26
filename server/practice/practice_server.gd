@@ -19,6 +19,7 @@ extends Node
 ## TT_PRACTICE_LEVEL sets the bot's level when a request names none.
 ##
 ## GET  /practice           {service, version, levels: [{id, name, pitch}], level}
+## GET  /practice/cards     {cards}: every trigger, with its numbers and picture
 ## POST /practice/new       {level?: "easy" | "normal" | "hard"}
 ##                          a fresh match; without a level an easy bot. The
 ##                          answer and GET /practice/match say which: "level"
@@ -95,6 +96,8 @@ func _route(method: String, path: String, body: Dictionary) -> Dictionary:
 		return _ok({ "service": "trion-practice", "version": VERSION, "level": default_level,
 			"levels": BotLevels.IDS.map(func(id: String) -> Dictionary:
 				return { "id": id, "name": BotLevels.LEVELS[id]["name"], "pitch": BotLevels.LEVELS[id]["pitch"] }) })
+	if method == "GET" and path == "/practice/cards":
+		return _ok({ "cards": PracticeMatch.library() })
 	if method == "POST" and path == "/practice/new":
 		if body.has("level") and not BotLevels.is_level(body["level"]):
 			return _error(400, "level must be one of: %s" % ", ".join(BotLevels.IDS))
